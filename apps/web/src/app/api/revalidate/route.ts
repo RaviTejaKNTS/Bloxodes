@@ -30,9 +30,10 @@ const EVENT_TYPES = new Set<PublicCacheEventType>([
 ]);
 
 // Route patterns for revalidatePath(pattern, "page"), which marks every page
-// of that route stale. Next can't invalidate a concrete URL's subtree.
-const PUZZLE_ARCHIVE_ROUTE = "/puzzles/[slug]/[date]";
-const WIKI_COLLECTION_PAGINATION_ROUTE = "/wiki/[slug]/[collection]/page/[page]";
+// of that route stale. Next can't invalidate a concrete URL's subtree, and the
+// pattern must include route groups such as (site), as Next tags pages with them.
+const PUZZLE_ARCHIVE_ROUTE = "/(site)/puzzles/[slug]/[date]";
+const WIKI_COLLECTION_PAGINATION_ROUTE = "/(site)/wiki/[slug]/[collection]/page/[page]";
 
 const MUSIC_CATALOG_CODES = new Set(["roblox-music-ids"]);
 const DECAL_CATALOG_CODE = "roblox-decal-ids";
@@ -864,8 +865,7 @@ async function collectRevalidationTargets(payload: SinglePayload) {
       {
         // A puzzle page edit also changes its cached dated archive pages. Next
         // only invalidates a subtree by route pattern, not by concrete URL, so
-        // this marks every puzzle's archive pages stale (they're noindex and
-        // rarely visited).
+        // this marks every puzzle's archive pages stale.
         const [puzzleSlug, answerDate] = normalizeSlug(slug).split("/");
         if (puzzleSlug && !answerDate) revalidatePath(PUZZLE_ARCHIVE_ROUTE, "page");
       }
@@ -881,7 +881,8 @@ async function collectRevalidationTargets(payload: SinglePayload) {
       // Cached list pages can go past the 39 continuation paths listed above.
       // Next only invalidates by route pattern, so this marks every wiki
       // collection's list pages (page 2 onward) stale.
-      if (slug.includes("/")) revalidatePath(WIKI_COLLECTION_PAGINATION_ROUTE, "page");
+      const [wikiSlug, collectionSlug] = slug.split("/");
+      if (wikiSlug && collectionSlug) revalidatePath(WIKI_COLLECTION_PAGINATION_ROUTE, "page");
       break;
     }
     case "tool":
