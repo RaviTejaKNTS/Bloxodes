@@ -29,6 +29,11 @@ const EVENT_TYPES = new Set<PublicCacheEventType>([
   "stats"
 ]);
 
+// Route patterns for revalidatePath(pattern, "page"), which marks every page
+// of that route stale. Next can't invalidate a concrete URL's subtree.
+const PUZZLE_ARCHIVE_ROUTE = "/puzzles/[slug]/[date]";
+const WIKI_COLLECTION_PAGINATION_ROUTE = "/wiki/[slug]/[collection]/page/[page]";
+
 const MUSIC_CATALOG_CODES = new Set(["roblox-music-ids"]);
 const DECAL_CATALOG_CODE = "roblox-decal-ids";
 const DECAL_BASE_PATH = `/catalog/${DECAL_CATALOG_CODE}`;
@@ -825,6 +830,9 @@ async function collectRevalidationTargets(payload: SinglePayload) {
       // A collection can shrink or become hidden. Invalidate its subtree too,
       // including previously cached pages beyond the new runtime's page count.
       for (const path of targets.collectionPaths) revalidatePath(path, "layout");
+      // A concrete-path "layout" call doesn't reach pages below it in Next, so
+      // also mark Roblox-style wiki list pages stale by route pattern.
+      if (targets.collectionPaths.length) revalidatePath(WIKI_COLLECTION_PAGINATION_ROUTE, "page");
       purgePaths = applyRevalidation(targets.paths, targets.tags, false);
       purgeTags = targets.tags;
       paginationPrefixes = targets.collectionPaths.map(path => `${path}/page/`);
@@ -854,9 +862,12 @@ async function collectRevalidationTargets(payload: SinglePayload) {
     case "puzzle":
       purgePaths = revalidateForPuzzle(slug);
       {
-        // A puzzle page edit also changes its cached dated archive pages.
+        // A puzzle page edit also changes its cached dated archive pages. Next
+        // only invalidates a subtree by route pattern, not by concrete URL, so
+        // this marks every puzzle's archive pages stale (they're noindex and
+        // rarely visited).
         const [puzzleSlug, answerDate] = normalizeSlug(slug).split("/");
-        if (puzzleSlug && !answerDate) revalidatePath(`/puzzles/${puzzleSlug}`, "layout");
+        if (puzzleSlug && !answerDate) revalidatePath(PUZZLE_ARCHIVE_ROUTE, "page");
       }
       break;
     case "wiki":
@@ -867,10 +878,10 @@ async function collectRevalidationTargets(payload: SinglePayload) {
       break;
     case "wiki_collection": {
       purgePaths = revalidateForWikiCollection(slug);
-      // Cached list pages can go past the 39 continuation paths listed above,
-      // so refresh the collection's whole subtree, as game_content does.
-      const [wikiSlug, collectionSlug] = slug.split("/");
-      if (wikiSlug && collectionSlug) revalidatePath(`/wiki/${wikiSlug}/${collectionSlug}`, "layout");
+      // Cached list pages can go past the 39 continuation paths listed above.
+      // Next only invalidates by route pattern, so this marks every wiki
+      // collection's list pages (page 2 onward) stale.
+      if (slug.includes("/")) revalidatePath(WIKI_COLLECTION_PAGINATION_ROUTE, "page");
       break;
     }
     case "tool":
