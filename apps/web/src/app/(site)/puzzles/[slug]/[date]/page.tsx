@@ -10,6 +10,13 @@ type PageProps = {
 
 export const revalidate = 900;
 
+// An empty list makes Next cache each page for `revalidate` seconds the first
+// time it's requested. Without it, Next renders the page on every request and
+// sends `private, no-store`, so Cloudflare never caches it either.
+export async function generateStaticParams() {
+  return [];
+}
+
 function isIsoDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }

@@ -2,6 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { generateWikiCollectionMetadata, renderWikiCollectionPage } from "../../page";
 
+// Same as the collection page (`../../page.tsx`).
+export const revalidate = 21600;
+
+// An empty list makes Next cache each page for `revalidate` seconds the first
+// time it's requested. Without it, Next renders the page on every request and
+// sends `private, no-store`, so Cloudflare never caches it either.
+export async function generateStaticParams() {
+  return [];
+}
+
 type PageProps = {
   params: Promise<{ slug: string; collection: string; page: string }>;
 };
