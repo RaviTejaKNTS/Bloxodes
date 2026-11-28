@@ -853,6 +853,11 @@ async function collectRevalidationTargets(payload: SinglePayload) {
       break;
     case "puzzle":
       purgePaths = revalidateForPuzzle(slug);
+      {
+        // A puzzle page edit also changes its cached dated archive pages.
+        const [puzzleSlug, answerDate] = normalizeSlug(slug).split("/");
+        if (puzzleSlug && !answerDate) revalidatePath(`/puzzles/${puzzleSlug}`, "layout");
+      }
       break;
     case "wiki":
       purgePaths = revalidateForWiki(slug);
@@ -860,9 +865,14 @@ async function collectRevalidationTargets(payload: SinglePayload) {
     case "stats":
       purgePaths = revalidateForStats(slug);
       break;
-    case "wiki_collection":
+    case "wiki_collection": {
       purgePaths = revalidateForWikiCollection(slug);
+      // Cached list pages can go past the 39 continuation paths listed above,
+      // so refresh the collection's whole subtree, as game_content does.
+      const [wikiSlug, collectionSlug] = slug.split("/");
+      if (wikiSlug && collectionSlug) revalidatePath(`/wiki/${wikiSlug}/${collectionSlug}`, "layout");
       break;
+    }
     case "tool":
       purgePaths = revalidateForTools(slug);
       break;

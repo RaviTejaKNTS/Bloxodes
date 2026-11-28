@@ -26,6 +26,10 @@ function hasDynamicSegment(file: string): boolean {
     .some((segment) => segment.startsWith("["));
 }
 
+const EXPORTS_STATIC_PARAMS = /export\s+(?:async\s+)?(?:function\s+generateStaticParams\b|const\s+generateStaticParams\b)/;
+const FORCE_STATIC = /export\s+const\s+dynamic\s*=\s*["']force-static["']/;
+const FORCE_DYNAMIC = /export\s+const\s+dynamic\s*=\s*["']force-dynamic["']/;
+
 function revalidateSeconds(source: string): number | null {
   const match = source.match(/export\s+const\s+revalidate\s*=\s*(\d+)/);
   return match ? Number(match[1]) : null;
@@ -38,12 +42,23 @@ describe("dynamic route ISR", () => {
     expect(pages.length).toBeGreaterThan(0);
   });
 
+  it("recognises the export forms", () => {
+    expect(EXPORTS_STATIC_PARAMS.test("export async function generateStaticParams() {")).toBe(true);
+    expect(EXPORTS_STATIC_PARAMS.test("export function generateStaticParams() {")).toBe(true);
+    expect(EXPORTS_STATIC_PARAMS.test("// add generateStaticParams here")).toBe(false);
+    expect(revalidateSeconds("export const revalidate = 3600;")).toBe(3600);
+    expect(revalidateSeconds("const x = 1;")).toBeNull();
+  });
+
   it("exports generateStaticParams on every dynamic page that sets revalidate", () => {
     const missing = pages
       .filter((file) => {
         const source = readFileSync(file, "utf8");
         const seconds = revalidateSeconds(source);
-        return seconds !== null && seconds > 0 && !source.includes("generateStaticParams");
+        if (seconds === null || seconds <= 0) return false;
+        // Pages that read the query or ask for dynamic rendering are dynamic on purpose.
+        if (source.includes("searchParams") || FORCE_DYNAMIC.test(source)) return false;
+        return !EXPORTS_STATIC_PARAMS.test(source) && !FORCE_STATIC.test(source);
       })
       .map((file) => relative(APP_DIR, file));
     expect(
