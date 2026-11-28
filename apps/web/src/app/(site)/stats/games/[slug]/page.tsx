@@ -14,6 +14,13 @@ import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export const revalidate = 3600;
 
+// An empty list makes Next cache each game page for `revalidate` seconds the
+// first time it's requested. Without it, Next renders the page on every
+// request and sends `private, no-store`, so Cloudflare never caches it either.
+export async function generateStaticParams() {
+  return [];
+}
+
 type PageProps = {
   params: Promise<{ slug: string }>;
 };

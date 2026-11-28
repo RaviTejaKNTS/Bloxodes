@@ -9,6 +9,13 @@ import { StatsReportChart } from '@/components/reports/StatsReportChart';
 import { StatsContentLayout } from '../../components/StatsContentLayout';
 
 export const revalidate = 3600;
+
+// An empty list makes Next cache each page for `revalidate` seconds the first
+// time it's requested. Without it, Next renders the page on every request and
+// sends `private, no-store`, so Cloudflare never caches it either.
+export async function generateStaticParams() {
+  return [];
+}
 type Props = { params: Promise<{ slug: string; }>; };
 const jumpLabels = ['Players', 'Top games', 'Gainers and losers', 'Genres', 'Ratings and session length', 'Events and updates', 'Top 100 table'];
 
