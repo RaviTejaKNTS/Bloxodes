@@ -22,11 +22,12 @@ export async function loadPublishedMovedGamePages(db: Database, kind: string, si
   const visibleRoots = new Set(games.filter(game => !game.parent_id).map(game => game.namespace));
   const ids = games.filter(game => visibleRoots.has(game.namespace)).map(game => game.id);
   const rows: Row[] = [];
-  // Bound IN filters as well as response pages.
-  for (let start = 0; start < ids.length; start += 200) {
+  // Bound IN filters as well as response pages. 100 game IDs keep the URL
+  // near 4,000 characters, well under the gateway's 8 KB limit (200 was 7,600).
+  for (let start = 0; start < ids.length; start += 100) {
     for (let offset = 0;; offset += 500) {
       let query = db.from(`game_${kind}_pages_view`).select("id,title,canonical_path")
-        .in("game_id", ids.slice(start, start + 200))
+        .in("game_id", ids.slice(start, start + 100))
         .eq(kind === "checklist" ? "is_public" : "is_published", true);
       query = kind === "checklist" ? query.lte("published_at", now)
         : query.or(`published_at.is.null,published_at.lte.${now}`);

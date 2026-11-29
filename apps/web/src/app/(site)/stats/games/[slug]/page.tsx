@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { StatsGameDetailView, StatsPageShell } from "../../components/StatsViews";
 import {
   getStatsGameBySlug,
@@ -62,7 +62,8 @@ export default async function StatsGameDetailPage({ params }: PageProps) {
 
   const game = data.game;
   if (slug !== game.slug) {
-    redirect(`/stats/games/${game.slug}`);
+    // A renamed game keeps its new slug, so tell search engines the move is permanent (308).
+    permanentRedirect(`/stats/games/${game.slug}`);
   }
   const dateModified = statsGameLastModifiedAt(game);
 

@@ -44,7 +44,7 @@ it("cold HTML requests share one policy load before setting Google's header", as
   }
 });
 
-it("after two seconds cold requests use exactly the static policy, then recover when the load finishes", async () => {
+it("after two seconds cold game paths stay open to Google, then follow the policy when the load finishes", async () => {
   const pending = deferredLoad();
   state.policy.mockImplementation(createGameIndexPolicyCache(pending.load));
   const paths = [
@@ -54,13 +54,27 @@ it("after two seconds cold requests use exactly the static policy, then recover 
   ];
   const responses = paths.map(path => proxy(request(path)));
   await vi.advanceTimersByTimeAsync(2_000);
-  for (const [index, response] of (await Promise.all(responses)).entries()) {
-    expect(response.headers.get("X-Robots-Tag")).toBe(googleIndexHeader(paths[index]));
+  for (const response of await Promise.all(responses)) {
+    expect(response.headers.get("X-Robots-Tag")).toBeNull();
   }
   expect(pending.load).toHaveBeenCalledTimes(1);
   pending.resolve();
   await vi.advanceTimersByTimeAsync(0);
   expect((await proxy(request("/wiki/published-game"))).headers.get("X-Robots-Tag")).toBeNull();
+  expect((await proxy(request("/maps/unlisted"))).headers.get("X-Robots-Tag")).toBe(googleIndexHeader("/maps/unlisted"));
+});
+
+it("a policy that never loads leaves game paths open and keeps the static policy elsewhere", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  state.policy.mockImplementation(createGameIndexPolicyCache(() => Promise.reject(new Error("HTTP 414"))));
+  for (const path of ["/maps/gta-6", "/wiki/aion-2/cloaks", "/quizzes/gta-6"]) {
+    const response = proxy(request(path));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect((await response).headers.get("X-Robots-Tag")).toBeNull();
+  }
+  // Outside the game page prefixes the URL-only allowlist still applies.
+  expect((await proxy(request("/events/unlisted"))).headers.get("X-Robots-Tag")).toBe(googleIndexHeader("/events/unlisted"));
+  expect(googleIndexHeader("/events/unlisted")).not.toBeNull();
 });
 
 it("warm requests use the last good policy while a refresh is pending", async () => {
