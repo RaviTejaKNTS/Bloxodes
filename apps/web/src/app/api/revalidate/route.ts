@@ -35,6 +35,12 @@ const EVENT_TYPES = new Set<PublicCacheEventType>([
 const PUZZLE_ARCHIVE_ROUTE = "/(site)/puzzles/[slug]/[date]";
 const WIKI_COLLECTION_PAGINATION_ROUTE = "/(site)/wiki/[slug]/[collection]/page/[page]";
 
+// Public pages live under app/(site), so a pattern such as "/codes/page/[page]"
+// only matches once the group is in front. Concrete URLs don't need it.
+function siteRoutePattern(pattern: string) {
+  return pattern.startsWith("/(") ? pattern : `/(site)${pattern}`;
+}
+
 const MUSIC_CATALOG_CODES = new Set(["roblox-music-ids"]);
 const DECAL_CATALOG_CODE = "roblox-decal-ids";
 const DECAL_BASE_PATH = `/catalog/${DECAL_CATALOG_CODE}`;
@@ -101,7 +107,7 @@ function applyRevalidation(paths: string[], tags: string[] = [], inferNamespaces
 
   for (const path of uniquePaths) {
     if (/\[[^/\]]+\]/.test(path)) {
-      revalidatePath(path, "page");
+      revalidatePath(siteRoutePattern(path), "page");
     } else {
       revalidatePath(path);
     }
