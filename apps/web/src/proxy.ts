@@ -136,8 +136,8 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   if (registry) return registryRedirectResponse(registry, url, hostname);
 
   // Cold HTML game pages briefly wait for publication evidence. Redirects never do.
-  const waitForPolicy = isGooglePolicyHtmlPath(url.pathname)
-    && /^\/(?:games|wiki|maps|checklists|quizzes|tools|codes|catalog)\//.test(url.pathname);
+  const gamePolicyPath = /^\/(?:games|wiki|maps|checklists|quizzes|tools|codes|catalog)\//.test(url.pathname);
+  const waitForPolicy = isGooglePolicyHtmlPath(url.pathname) && gamePolicyPath;
   const gameIndexPaths = await readGameIndexPaths(event ? work => event.waitUntil(work) : undefined, waitForPolicy);
 
   // Pass a header downstream for routes that need request-time consent context.
@@ -147,7 +147,11 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
 
   const response = applySecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), url.pathname, hostname);
   // An existing all-engine robots header (private routes, indexing disabled) already covers Google.
-  const googleRobots = googleIndexHeader(`${url.pathname}${url.search}`, gameIndexPaths);
+  // Until the published game page list has loaded once (null), leave paths that
+  // could be game pages open: a failed load must not hide them all from Google.
+  const googleRobots = gameIndexPaths === null && gamePolicyPath
+    ? null
+    : googleIndexHeader(`${url.pathname}${url.search}`, gameIndexPaths ?? undefined);
   if (googleRobots && !response.headers.has("X-Robots-Tag")) {
     response.headers.set("X-Robots-Tag", googleRobots);
   }

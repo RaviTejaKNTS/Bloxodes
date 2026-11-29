@@ -7,8 +7,10 @@ export const SITE_ROUTE_SNAPSHOT_TTL = 5 * 60_000;
 export const SITE_ROUTE_INITIAL_TIMEOUT = 2_000;
 export const SITE_ROUTE_INITIAL_RETRY = 2_000;
 const PAGE_SIZE = 500;
+/** A failure whose message is ours and safe to log (no transport details). */
+export class SnapshotLoadError extends Error {}
 /** Cold readers share a bounded initial load; warm readers use stale-while-revalidate. */
-export function createRedirectSnapshotCache(load: (signal: AbortSignal) => Promise<RedirectRoute[]>, now = Date.now, initialTimeout = SITE_ROUTE_INITIAL_TIMEOUT) {
+export function createRedirectSnapshotCache(load: (signal: AbortSignal) => Promise<RedirectRoute[]>, now = Date.now, initialTimeout = SITE_ROUTE_INITIAL_TIMEOUT, label = 'Redirect snapshot') {
   let snapshot: RedirectSnapshot = buildRedirectSnapshot([]);
   let loaded = false;
   let failures = 0;
@@ -28,10 +30,11 @@ export function createRedirectSnapshotCache(load: (signal: AbortSignal) => Promi
           snapshot = buildRedirectSnapshot(rows);
           loaded = true;
           failures = 0;
-        }).catch(() => {
+        }).catch(error => {
           failures++;
-          // Transport errors may contain credentials. Never log their details.
-          console.error('[site-routes] Redirect snapshot refresh failed; retaining last good snapshot.');
+          // Transport errors may contain credentials. Log only our own messages.
+          const reason = error instanceof SnapshotLoadError ? ` ${error.message}.` : '';
+          console.error(`[site-routes] ${label} refresh failed; retaining last good snapshot.${reason}`);
         }).finally(() => {
           clearTimeout(timer!);
           nextRefresh = now() + (loaded ? SITE_ROUTE_SNAPSHOT_TTL : Math.min(30_000, SITE_ROUTE_INITIAL_RETRY * 2 ** Math.min(failures - 1, 4)));
@@ -52,7 +55,7 @@ const REDIRECT_COLUMNS = 'path,status,match_type,tail_mode,match_self,page_id,pa
 // makes each page slow, and reading pages one after another timed out.
 async function loadRedirectRows(signal: AbortSignal): Promise<RedirectRoute[]> {
   const client = supabaseAdmin();
-  const unavailable = () => new Error('Redirect snapshot unavailable');
+  const unavailable = () => new SnapshotLoadError('Redirect rows unavailable');
   // Round 1: the redirect count (cheap, base table) and the few prefix rules.
   const [counted, prefixRows] = await Promise.all([
     client.from('site_routes').select('path', { count: 'exact', head: true }).eq('status', 'old').abortSignal(signal),
@@ -101,10 +104,12 @@ export const readRedirectSnapshot = cache.read;
 
 // Policy refresh has its own timeout, last-good state and failure handling.
 // Never await it on a redirect request, including the first cold request.
+// Resolves to null until the first load succeeds, so the proxy can tell
+// "no published game pages" apart from "not known yet".
 export function createGameIndexPolicyCache(load: (signal: AbortSignal) => Promise<RedirectRoute[]>, now = Date.now) {
-  const cache = createRedirectSnapshotCache(load, now, 15_000);
+  const cache = createRedirectSnapshotCache(load, now, 15_000, 'Game index policy');
   let paths: ReadonlySet<string> | undefined;
-  return async (background?: (work: Promise<void>) => void, waitForInitial = false): Promise<ReadonlySet<string>> => {
+  return async (background?: (work: Promise<void>) => void, waitForInitial = false): Promise<ReadonlySet<string> | null> => {
     const work = cache.read(background).then(snapshot => {
       if (cache.isLoaded()) paths = snapshot.indexableGamePaths;
     });
@@ -117,25 +122,31 @@ export function createGameIndexPolicyCache(load: (signal: AbortSignal) => Promis
         clearTimeout(timer);
       }
     }
-    return paths ?? new Set();
+    return paths ?? null;
   };
 }
 export async function loadGameIndexPolicyRows(signal: AbortSignal): Promise<RedirectRoute[]> {
   const client = supabaseAdmin();
   const rows: RedirectRoute[] = [];
   for (const kind of MOVED_PAGE_KINDS) {
-    const pages = await loadPublishedMovedGamePages(client, kind, signal);
-    if (signal.aborted) throw new Error("Game policy timed out");
-    for (let start = 0; start < pages.length; start += 200) {
-      const batch = pages.slice(start, start + 200);
-      const { data, error } = await client.from("site_routes")
+    const pages = await loadPublishedMovedGamePages(client, kind, signal).catch(() => {
+      throw new SnapshotLoadError(`Published game pages unavailable (${kind})`);
+    });
+    if (signal.aborted) throw new SnapshotLoadError("Game policy timed out");
+    if (!pages.length) continue;
+    const published = new Map(pages.map(page => [page.canonical_path, page.id]));
+    // Read every live route of this kind page by page. Filtering by a list of
+    // paths put them all in the URL, and 200 long collection paths passed the
+    // gateway's limit (HTTP 414), which left every game page noindex for Google.
+    for (let offset = 0;; offset += PAGE_SIZE) {
+      const { data, error, status } = await client.from("site_routes")
         .select("path,page_id").eq("source", "game").eq("status", "live").eq("page_type", kind)
-        .in("path", batch.map(page => page.canonical_path)).abortSignal(signal);
-      if (error) throw new Error("Published game policy routes unavailable");
-      const published = new Map(batch.map(page => [page.canonical_path, page.id]));
+        .order("path").range(offset, offset + PAGE_SIZE - 1).abortSignal(signal);
+      if (error) throw new SnapshotLoadError(`Published game policy routes unavailable (${kind}, HTTP ${status})`);
       for (const route of data ?? []) {
         if (published.get(route.path) === route.page_id) rows.push({ path: route.path, status: "live", match_type: "exact", indexableGamePath: true } as RedirectRoute);
       }
+      if (!data || data.length < PAGE_SIZE) break;
     }
   }
   return rows;
