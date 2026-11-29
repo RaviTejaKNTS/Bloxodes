@@ -54,6 +54,12 @@ const EVENTS: Array<[string, string]> = [
   ["catalog", "roblox-decal-ids"],
   ["catalog", "free-roblox-items"],
   ["catalog", "roblox-items-and-bundles"],
+  ["catalog", "roblox-items-and-bundles/roblox-accessories"],
+  ["catalog", "roblox-music-ids/games/some-game"],
+  ["catalog", "roblox-music-ids/genres/pop"],
+  ["catalog", "roblox-decal-ids/games/some-game"],
+  ["catalog", "roblox-decal-ids/categories/anime"],
+  ["catalog", "free-roblox-items/hats/cowboy-hats"],
   ["game_content", "wiki/gta/items"]
 ];
 
@@ -70,7 +76,7 @@ it.each(EVENTS)("%s %s only sends route patterns that match a real page", async 
   expect(wrong, "revalidatePath(pattern, \"page\") needs the full route under app/, including (site).").toEqual([]);
 });
 
-it("covers the patterns that used to miss the (site) group", async () => {
+it("maps patterns with a real value onto their route template", async () => {
   for (const [type, slug] of EVENTS) {
     await POST(new Request("https://bloxodes.com/api/revalidate", {
       method: "POST",
@@ -84,7 +90,11 @@ it("covers the patterns that used to miss the (site) group", async () => {
     "/(site)/articles/[slug]/page/[page]",
     "/(site)/codes/page/[page]",
     "/(site)/catalog/roblox-music-ids/genres/[genre]/page/[page]",
-    "/(site)/catalog/free-roblox-items/[category]/[subcategory]/page/[page]"
+    "/(site)/catalog/free-roblox-items/[category]/[subcategory]/page/[page]",
+    "/(site)/catalog/free-roblox-items/page/[page]",
+    "/(site)/catalog/roblox-items-and-bundles/[[...segments]]",
+    "/(site)/catalog/roblox-music-ids/games/[game]/page/[page]",
+    "/(site)/catalog/roblox-decal-ids/categories/[category]/page/[page]"
   ]) {
     expect(patterns.has(expected), expected).toBe(true);
   }

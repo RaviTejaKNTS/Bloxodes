@@ -35,10 +35,56 @@ const EVENT_TYPES = new Set<PublicCacheEventType>([
 const PUZZLE_ARCHIVE_ROUTE = "/(site)/puzzles/[slug]/[date]";
 const WIKI_COLLECTION_PAGINATION_ROUTE = "/(site)/wiki/[slug]/[collection]/page/[page]";
 
-// Public pages live under app/(site), so a pattern such as "/codes/page/[page]"
-// only matches once the group is in front. Concrete URLs don't need it.
+// revalidatePath(pattern, "page") only matches a page's exact route template
+// under app/, group included. Some patterns here mix a real value with a
+// placeholder ("/articles/games/gta-6/page/[page]"), so map them onto the
+// template they belong to. A template segment "[x]" stands for any one
+// segment and "[[...x]]" or "[...x]" for the rest. Unmatched patterns are
+// already templates. revalidate-route-patterns.test.ts checks the results.
+// Built on first use: AVATAR_CATALOG_PREFIXES is declared further down.
+let routeTemplates: string[][] | null = null;
+function getRouteTemplates() {
+  routeTemplates ??= [
+    "/articles/games/[slug]",
+    "/articles/games/[slug]/page/[page]",
+    "/articles/[slug]/page/[page]",
+    "/catalog/roblox-music-ids/genres/[genre]",
+    "/catalog/roblox-music-ids/genres/[genre]/page/[page]",
+    "/catalog/roblox-music-ids/artists/[artist]",
+    "/catalog/roblox-music-ids/artists/[artist]/page/[page]",
+    "/catalog/roblox-music-ids/games/[game]",
+    "/catalog/roblox-music-ids/games/[game]/page/[page]",
+    "/catalog/roblox-decal-ids/categories/[category]",
+    "/catalog/roblox-decal-ids/categories/[category]/page/[page]",
+    "/catalog/roblox-decal-ids/games/[game]",
+    "/catalog/roblox-decal-ids/games/[game]/page/[page]",
+    "/catalog/free-roblox-items/[category]",
+    "/catalog/free-roblox-items/[category]/page/[page]",
+    "/catalog/free-roblox-items/[category]/[subcategory]",
+    "/catalog/free-roblox-items/[category]/[subcategory]/page/[page]",
+    ...AVATAR_CATALOG_PREFIXES.map(prefix => `/catalog/${prefix}/[[...segments]]`)
+  ].map(template => template.split("/").filter(Boolean));
+  return routeTemplates;
+}
+
+function matchesTemplate(segments: string[], template: string[]) {
+  for (let index = 0; index < template.length; index += 1) {
+    const part = template[index];
+    if (part.startsWith("[[...")) return true;
+    if (part.startsWith("[...")) return segments.length > index;
+    if (index >= segments.length) return false;
+    const segment = segments[index];
+    // A placeholder takes a real value or the same placeholder, never another one.
+    if (part.startsWith("[") ? segment.startsWith("[") && segment !== part : part !== segment) return false;
+  }
+  return segments.length === template.length;
+}
+
 function siteRoutePattern(pattern: string) {
-  return pattern.startsWith("/(") ? pattern : `/(site)${pattern}`;
+  if (pattern.startsWith("/(")) return pattern;
+  const segments = pattern.split("/").filter(Boolean);
+  const template = getRouteTemplates().find(candidate => matchesTemplate(segments, candidate));
+  return `/(site)/${(template ?? segments).join("/")}`;
 }
 
 const MUSIC_CATALOG_CODES = new Set(["roblox-music-ids"]);
