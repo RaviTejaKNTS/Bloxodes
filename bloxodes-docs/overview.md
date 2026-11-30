@@ -44,8 +44,8 @@ See [machines](infrastructure/machines.md) for access and [schedules](automation
 | Articles | MacBook Pro (Content Factory) | T3 schedules: Roblox articles once a day, game articles twice a day |
 | New codes pages | MacBook Pro (Content Factory); games found on homelab | T3 schedule every 12 hours; homelab finder 4 times a day |
 | Codes updates | VPS | cron, 4 times a day |
-| Roblox wiki and collections | MacBook Pro | Content Factory T3 schedule, every 2 days |
-| Franchise wiki and collections | MacBook Pro | Content Factory T3 schedule, every 2 days, from the Other Games Queue |
+| Roblox wiki and collections | MacBook Pro | Content Factory T3 schedule, daily at 21:00 IST, on alternate days with franchise wikis |
+| Franchise wiki and collections | MacBook Pro | Content Factory T3 schedule, daily at 21:00 IST, on alternate days with Roblox wikis, from the Other Games Queue |
 | Universe and item stats, catalog items, music, decals, puzzles, promo rewards, free items | VPS | cron |
 | HOT universe stats | Northflank | hourly cron job |
 | Catalog, quizzes, checklists, tools | Any machine, by hand | owner request |
