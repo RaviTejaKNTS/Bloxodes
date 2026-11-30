@@ -34,7 +34,7 @@ This queue is a claim log, not a to-do list. It stops two runs from building the
 
 New non-Roblox games only. The owner updates games we already cover (like ARC Raiders) by hand.
 
-Rows come from the owner, or from the run itself: with no `Ready` row, the run finds one popular uncovered game with at least 3 real collections, writes its plan into a new row with Added by `Agent` and Priority 900, and builds it in the same run (see [franchise](../content/franchise.md#scheduled-run-macbook-pro-every-2-days)). Owner `Ready` rows always come first. Added by is `Owner` or `Agent`; empty means the owner.
+Rows come from the owner, or from the run itself: with no `Ready` row, the run finds one popular uncovered game with at least 3 real collections, writes its plan into a new row with Added by `Agent` and Priority 900, and builds it in the same run (see [franchise](../content/franchise.md#scheduled-run-macbook-pro-every-second-day)). Owner `Ready` rows always come first. Added by is `Owner` or `Agent`; empty means the owner.
 
 One row per game. Its page holds the whole approved plan: pages, URLs, sources and per-page notes. Don't split a game into several rows. A run follows the plan without re-planning. It builds the plan's wiki hubs and collections; other page types in the plan are listed in the Run report for a manual run. Skipped pages and the reasons go in the Run report.
 
