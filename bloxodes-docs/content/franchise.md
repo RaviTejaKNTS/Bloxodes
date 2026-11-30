@@ -4,9 +4,9 @@ Last verified: 2026-11-16
 
 Non-Roblox games: GTA, Red Dead, Minecraft, ARC Raiders, Mario Kart and whatever comes next. They share one set of `game_*` tables and one route system. Roblox content stays separate.
 
-## Scheduled run (MacBook Pro, every 2 days)
+## Scheduled run (MacBook Pro, every second day)
 
-The T3 schedule "Bloxodes other games every 2 days (Content Factory)" runs in the [Content Factory](roblox-wiki.md#content-factory) with its `franchise-wiki-main` skill:
+The T3 schedule "Bloxodes wiki daily (Content Factory)" runs at 21:00 IST in the [Content Factory](roblox-wiki.md#content-factory). On the days the factory's `bin/wiki-turn` prints `other` (every second day from 2026-12-01, by IST date) it uses the `franchise-wiki-main` skill; the days between are [Roblox wiki](roblox-wiki.md#scheduled-run-macbook-pro-every-second-day) days:
 
 1. Takes the lowest-Priority `Ready` row from the [Other Games Queue](../automation/notion-queues.md#other-games-queue) and sets it to `In progress`. The row's page holds the approved plan. The owner's `Ready` rows always come first.
    - **No `Ready` row:** the run finds one worthy non-Roblox game that Bloxodes doesn't cover yet, writes its plan into a new row the way an owner plan reads (identity, pages and URLs, sources, notes), marks it Added by `Agent` with Priority 900, sets it `In progress` and builds it in the same run. One game per run. Worthy means a popular game players search for now or soon (a recent release still in a store's top-sellers or most-played chart or above about 5,000 Steam players, a release in the next 30 days near the top of a most-wishlisted list with confirmed content, or a game that stays in the most-played charts, plus wikis, guides, Reddit or YouTube coverage of its items), at least 3 real collections with full rosters in its sources, official art, and no Bloxodes game row or queue row for it in any status. Competition from other sites is fine. If nothing qualifies it adds nothing, and if a self-found game ends up with fewer than 3 collections it publishes nothing for it. Owner rows skip these tests. The exact rules are in the factory's `franchise-wiki-main` skill (step 1b).
