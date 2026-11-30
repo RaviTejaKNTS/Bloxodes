@@ -8,7 +8,7 @@ Roblox wiki content is built in the [Bloxodes Content Factory](#content-factory)
 
 ## Scheduled run (MacBook Pro, every 2 days)
 
-The T3 schedule "Bloxodes Roblox wiki every 2 days (Content Factory)" runs in the factory's root checkout with its `roblox-wiki-main` skill. It picks the highest-ranked game in the live top 100 with no hub and no [Roblox Wiki Queue](../automation/notion-queues.md) row, builds the hub and collections, and publishes them as one `roblox-wiki@1` bundle with `content:publish` (see [publishing](#publishing)). New games and collections register themselves in the database, so no code PR is needed. A game too thin to publish is marked `Blocked` and the run tries the next one, up to 3.
+The T3 schedule "Bloxodes Roblox wiki every 2 days (Content Factory)" runs in the factory's root checkout with its `roblox-wiki-main` skill. It goes down the live top 100 and picks the highest-ranked game with no hub and no [Roblox Wiki Queue](../automation/notion-queues.md) row that passes two game tests: players look things up for it (a wiki, guides, Reddit or YouTube coverage of its items), and it has at least 3 real collections with full rosters in its sources. Competition from other sites is fine. It builds the hub and collections and publishes them as one `roblox-wiki@1` bundle with `content:publish` (see [publishing](#publishing)). New games and collections register themselves in the database, so no code PR is needed. A game that fails the tests gets a `Blocked` row with "Not picked: <reason>" so later runs skip it. After 8 failures, or if a picked game ends up with fewer than 3 collections, the run publishes nothing. The exact rules are in the factory's `roblox-wiki-main` skill.
 
 ## Workflow
 

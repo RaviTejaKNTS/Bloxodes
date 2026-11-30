@@ -12,7 +12,7 @@ Five Notion databases coordinate the scheduled content runs. Agents read and upd
 
 This queue is a claim log, not a to-do list. It stops two runs from building the same game.
 
-1. Pick the highest-ranked game in the live top 100 (`/api/stats/games?sort=playing`) that has no live wiki hub and no row here. Any row, whatever its status, means skip that game.
+1. Pick the highest-ranked game in the live top 100 (`/api/stats/games?sort=playing`) that has no live wiki hub and no row here, and that passes the game tests (players look things up for it; at least 3 real collections). Any row, whatever its status, means skip that game. A game that fails the tests gets a row with Status `Blocked` and Run report `Not picked: <reason>`.
 2. Before any research, add a row: Game, Universe ID, Rank, Status `In progress`, Device, Worktree, Started.
 3. Query again. If an earlier row has the same Universe ID, set yours to `Duplicate` and take the next game.
 4. When the hub and its collections are published and checked live, set `Done` with a short Run report, even if an extra code PR is still waiting for approval.
@@ -34,7 +34,7 @@ This queue is a claim log, not a to-do list. It stops two runs from building the
 
 New non-Roblox games only. The owner updates games we already cover (like ARC Raiders) by hand.
 
-Rows come from the owner, or from the run itself: with no `Ready` row, the run finds one worthy uncovered game, writes its plan into a new row with Added by `Agent` and Priority 900, and builds it in the same run (see [franchise](../content/franchise.md#scheduled-run-macbook-pro-every-6-hours)). Owner `Ready` rows always come first. Added by is `Owner` or `Agent`; empty means the owner.
+Rows come from the owner, or from the run itself: with no `Ready` row, the run finds one popular uncovered game with at least 3 real collections, writes its plan into a new row with Added by `Agent` and Priority 900, and builds it in the same run (see [franchise](../content/franchise.md#scheduled-run-macbook-pro-every-2-days)). Owner `Ready` rows always come first. Added by is `Owner` or `Agent`; empty means the owner.
 
 One row per game. Its page holds the whole approved plan: pages, URLs, sources and per-page notes. Don't split a game into several rows. A run follows the plan without re-planning. It builds the plan's wiki hubs and collections; other page types in the plan are listed in the Run report for a manual run. Skipped pages and the reasons go in the Run report.
 
