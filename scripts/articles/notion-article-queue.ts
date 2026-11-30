@@ -216,6 +216,11 @@ export function articleQueueClaimExpired(row: ArticleQueueRow, now = Date.now())
   if (row.status === "blocked") return Boolean(row.next_attempt_at) && Date.parse(row.next_attempt_at) <= now;
   return row.status === "processing" && Date.parse(row.locked_at || row.created_at) < now - ARTICLE_QUEUE_CLAIM_TTL_MS;
 }
+// Rows a run may pick up: the asked status, and for pending also expired claims and Blocked rows due again.
+export const ARTICLE_QUEUE_PICKUP_STATUSES = ["Pending", "Processing", "Blocked"] as const;
+export function articleQueueRowsToPick(rows: ArticleQueueRow[], status: string, now = Date.now()) {
+  return rows.filter(row => row.status === status || status === "pending" && articleQueueClaimExpired(row, now));
+}
 
 export class NotionArticleQueue {
   constructor(readonly api: Pick<CodesQueue, "call" | "callCreate">, readonly source = ARTICLE_QUEUE_SOURCE, readonly database = ARTICLE_QUEUE_DATABASE,

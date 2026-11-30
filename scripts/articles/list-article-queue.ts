@@ -1,6 +1,6 @@
 import "./load-notion-article-env";
 
-import { createNotionArticleQueue } from "./notion-article-queue";
+import { ARTICLE_QUEUE_PICKUP_STATUSES, articleQueueRowsToPick, createNotionArticleQueue } from "./notion-article-queue";
 import { parseArticleQueueStatus, type ArticleQueueStatus } from "./article-queue-status";
 
 type Options = {
@@ -49,7 +49,9 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const queue = createNotionArticleQueue();
   await queue.validate();
-  const rows = (await queue.list({ property: "Status", select: { equals: options.status[0].toUpperCase() + options.status.slice(1) } }))
+  const statuses = options.status === "pending" ? ARTICLE_QUEUE_PICKUP_STATUSES : [options.status[0].toUpperCase() + options.status.slice(1)];
+  const filter = { or: statuses.map(name => ({ property: "Status", select: { equals: name } })) };
+  const rows = articleQueueRowsToPick(await queue.list(filter), options.status)
     .filter(row => row.workflow_mode === "agent_runner" && row.curated_at)
     .sort((a, b) => String(b.source_published_at ?? "").localeCompare(String(a.source_published_at ?? "")) || a.created_at.localeCompare(b.created_at))
     .slice(0, options.limit);
