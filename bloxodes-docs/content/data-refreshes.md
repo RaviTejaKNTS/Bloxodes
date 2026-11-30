@@ -25,7 +25,8 @@ Every data-backed catalog page's date (`catalog_pages.updated_at`, shown as "Upd
 ## Music IDs
 
 - **Schedule:** 06:20 daily: `collect:top-songs` → `collect:music-ids-curated` → `rerank:music-ids`.
-- **Data:** `roblox_music_ids` and its views. 60,144 rows.
+- **Data:** `roblox_music_ids` and its views. About 61,000 rows.
+- **Artist and genre lists:** `roblox_music_artists_view` and `roblox_music_genres_view` are stored (materialized), not rebuilt per page view, because rebuilding from every song timed out at busy hours. `collect:top-songs`, `collect:music-ids-curated`, `collect:music-ids`, `enrich:music-ids`, `verify:music-ids` and `rerank:music-ids` refresh them when they finish, even after a failure (the `verify` and `rerank` dry runs skip it; the others have no dry run), through `refresh_roblox_music_option_lists()`. After loading or editing songs any other way, run `npm run refresh:music-option-lists`, or new artists and genres won't appear.
 - **Page date:** see [catalog page dates](#catalog-page-dates).
 - `collect:top-songs` writes the new ranks first, then clears ranks for songs that left the list, so the trending list is never empty mid-run.
 - Game-specific music and decal usage is by hand: `sync:game-specific-id-sources` writes `data/game-specific-ids/source-backed.json`, then `seed:game-specific-id-usage` loads `roblox_music_id_game_usage` and `roblox_decal_id_game_usage`.

@@ -130,6 +130,7 @@
     "collect:music-ids-curated": "tsx scripts/music/collect-curated-roblox-music-ids.ts",
     "collect:top-songs": "tsx scripts/music/collect-top-100-songs.ts",
     "rerank:music-ids": "tsx scripts/music/rerank-roblox-music-ids.ts",
+    "refresh:music-option-lists": "tsx scripts/music/refresh-music-option-lists.ts",
     "enrich:music-ids": "tsx scripts/music/enrich-roblox-music-ids.ts",
     "thumbnails:music-ids": "tsx scripts/music/backfill-roblox-music-thumbnails.ts",
     "verify:music-ids": "tsx scripts/music/verify-roblox-music-ids.ts",
