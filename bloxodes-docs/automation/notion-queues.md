@@ -73,7 +73,7 @@ One row per Roblox universe (`Universe ID`). Columns: Game, Universe ID, Place I
 - Database: https://app.notion.com/p/4197bc97c44381f9acb8e00d51ed7a12
 - Data source: `collection://4197bc97-c443-8125-977a-000b7ede5751`
 - Filled by: the article run's own topics (`articles:queue:add`), through the Notion API with `NOTION_ARTICLE_QUEUE_TOKEN`. The homelab topic finder that also added rows was switched off on 2026-11-30 ([articles](../content/articles.md#topic-discovery-retired)).
-- Used by: the Content Factory's article run, only through `articles:queue:list`, `articles:queue:add`, `articles:queue:update` and `content:publish` (the factory's `bin/article`). Don't edit rows by hand while a run holds them.
+- Used by: the Content Factory's article run, only through `articles:queue:list`, `articles:queue:add`, `articles:queue:update` and `content:publish` (the factory's `bin/article`). Don't edit rows by hand while a run holds them. Add rows only with `articles:queue:add`: it sets Curated, and `articles:queue:list` leaves out rows without it, so a row made by hand in Notion is never picked up.
 
 One row per topic. The CLI shows statuses in lowercase (`pending`) and row IDs as Notion page IDs. Columns: Title, Status, Type, Topic key, Idempotency key, Universe ID, Event ID, Source name, Source URL, Source URLs, Source published, Discovered, Curation model, Curation reason, Curation confidence, Curated, Attempts, Worker, Claimed, Retry after, Run report, Result slug, Result path, Live page, Completed, Published, Dev queue ID. The page body holds the full source evidence as JSON. Dev queue ID is set on rows copied from the old managed-development `article_generation_queue` table.
 
