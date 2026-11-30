@@ -72,8 +72,8 @@ One row per Roblox universe (`Universe ID`). Columns: Game, Universe ID, Place I
 
 - Database: https://app.notion.com/p/4197bc97c44381f9acb8e00d51ed7a12
 - Data source: `collection://4197bc97-c443-8125-977a-000b7ede5751`
-- Filled by: the homelab topic discovery (`bloxodes-article-discovery.timer`, `articles:curate`), and by the article run's own topics (`articles:queue:add`). Both use the Notion API with `NOTION_ARTICLE_QUEUE_TOKEN`. See [articles](../content/articles.md#topic-discovery-homelab).
-- Used by: the Content Factory's article run, only through `articles:queue:list`, `articles:queue:add`, `articles:queue:update` and `content:publish` (the factory's `bin/article`). Don't edit rows by hand while a run holds them.
+- Filled by: the article run's own topics (`articles:queue:add`), through the Notion API with `NOTION_ARTICLE_QUEUE_TOKEN`. The homelab topic finder that also added rows was switched off on 2026-11-30 ([articles](../content/articles.md#topic-discovery-retired)).
+- Used by: the Content Factory's article run, only through `articles:queue:list`, `articles:queue:add`, `articles:queue:update` and `content:publish` (the factory's `bin/article`). Don't edit rows by hand while a run holds them. Add rows only with `articles:queue:add`: it sets Curated, and `articles:queue:list` leaves out rows without it, so a row made by hand in Notion is never picked up.
 
 One row per topic. The CLI shows statuses in lowercase (`pending`) and row IDs as Notion page IDs. Columns: Title, Status, Type, Topic key, Idempotency key, Universe ID, Event ID, Source name, Source URL, Source URLs, Source published, Discovered, Curation model, Curation reason, Curation confidence, Curated, Attempts, Worker, Claimed, Retry after, Run report, Result slug, Result path, Live page, Completed, Published, Dev queue ID. The page body holds the full source evidence as JSON. Dev queue ID is set on rows copied from the old managed-development `article_generation_queue` table.
 
@@ -108,7 +108,7 @@ Adding a topic to either article queue (`articles:queue:add`, `game-articles:que
 
 Article topics for non-Roblox games, one row per topic. Columns: Title, Status, Game, Type (`guide`, `tier_list`, `explainer`, `news`), Added by (`Owner`, `Agent`), Namespace, Game slug, Game kind, Live page, Run report, Curation reason, Source URLs, Source URL, Source name, Curation model, Topic key, Idempotency key, Worker, Attempts, Curated, Claimed, Retry after, Completed, Published, Result slug, Result path, Snapshot. It uses the Article Queue's code with its own settings (`scripts/articles/game-article-queue.ts`), so claims, readback checks and duplicate handling work the same way.
 
-To add a topic by hand: a new row with Title and Game, and Status `Pending` or empty. Type and notes in the page body are optional; the run reads the notes and picks the type if it's empty. An empty Added by means the owner. The run claims owner rows before anything else, fills in Namespace, Game slug and Game kind, and adds its own rows (Added by `Agent`) only when fewer than 3 good rows are waiting.
+To add a topic by hand: a new row with Title and Game, and Status `Pending` or empty. Type and notes in the page body are optional; the run reads the notes and picks the type if it's empty. An empty Added by means the owner. The run claims owner rows before anything else, fills in Namespace, Game slug and Game kind, and then adds its own rows (Added by `Agent`) for topics that pass its [topic tests](../content/articles.md#topic-tests), up to 7 rows a run in all.
 
 | Status | Set by | Meaning |
 | --- | --- | --- |
