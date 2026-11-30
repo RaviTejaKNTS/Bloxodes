@@ -1,4 +1,5 @@
 import "../shared/load-env";
+import { refreshMusicOptionLists } from "../shared/music-option-lists";
 import { writeFile } from "node:fs/promises";
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -304,7 +305,15 @@ async function run() {
   });
 }
 
-run().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+run()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  // The reranker rewrites artist with the value it read, so it can undo an
+  // artist change made meanwhile. Refresh after it too, even after a failure.
+  // Exit explicitly so work still in flight after a failure stops, as before.
+  .finally(async () => {
+    if (!DRY_RUN) await refreshMusicOptionLists();
+    process.exit(process.exitCode ?? 0);
+  });

@@ -1,4 +1,5 @@
 import "../shared/load-env";
+import { refreshMusicOptionLists } from "../shared/music-option-lists";
 import { writeFile } from "node:fs/promises";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getExistingMusicAssetIds } from "../shared/music-catalog-freshness";
@@ -516,7 +517,14 @@ async function run() {
     console.log(`   - All other songs: Rank cleared (set to NULL)`);
 }
 
-run().catch((error) => {
+run()
+  .catch((error) => {
     console.error("❌ Error:", error);
-    process.exit(1);
-});
+    process.exitCode = 1;
+  })
+  // Runs after a failure too: a partial run may have written songs. Exit
+  // explicitly so work still in flight after a failure stops, as before.
+  .finally(async () => {
+    await refreshMusicOptionLists();
+    process.exit(process.exitCode ?? 0);
+  });

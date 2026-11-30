@@ -1,4 +1,5 @@
 import "../shared/load-env";
+import { refreshMusicOptionLists } from "../shared/music-option-lists";
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
@@ -508,7 +509,14 @@ async function run() {
   console.log(`Done. Total enriched: ${processed}.`);
 }
 
-run().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+run()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  // Runs after a failure too: a partial run may have written songs. Exit
+  // explicitly so work still in flight after a failure stops, as before.
+  .finally(async () => {
+    await refreshMusicOptionLists();
+    process.exit(process.exitCode ?? 0);
+  });
