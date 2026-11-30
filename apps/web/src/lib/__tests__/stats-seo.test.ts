@@ -78,11 +78,13 @@ describe("stats games SEO policy", () => {
 
   it("builds only the approved sitemap matrix", () => {
     const paths = listStatsGamesIndexPaths(taxonomy.genres, taxonomy.subgenres);
-    expect(paths).toHaveLength(12);
+    expect(paths).toHaveLength(8);
     expect(paths).toContain("/stats/games");
     expect(paths).toContain("/stats/games?sort=growth_24h");
     expect(paths).toContain("/stats/games?genre=Action");
-    expect(paths).toContain("/stats/games?genre=Action&sort=visits");
+    expect(paths).toContain("/stats/games?sort=visits");
+    expect(paths).not.toContain("/stats/games?genre=Action&sort=visits");
+    expect(paths.some((path) => path.includes("subgenre=") && path.includes("sort="))).toBe(false);
     expect(paths).toContain("/stats/games?genre=Action&subgenre=Battlegrounds+%26+Fighting");
     expect(paths).not.toContain("/stats/games?genre=Action&sort=growth_24h");
     expect(paths.some((path) => path.includes("sort=favorites"))).toBe(false);

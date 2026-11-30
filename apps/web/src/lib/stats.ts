@@ -896,6 +896,9 @@ export function getStatsGamesSeoState(
   };
 }
 
+// Sitemap list: the main games list in each indexable sort, plus one page per
+// genre and subgenre. Sorted genre and subgenre views stay live and indexable,
+// but they repeat the same games, so they stay out of the sitemap.
 export function listStatsGamesIndexPaths(genres: string[], subgenres: StatsGamesSeoTaxonomy["subgenres"]) {
   const paths = new Set<string>();
   for (const sort of STATS_GAMES_INDEXABLE_SORTS) {
@@ -907,14 +910,12 @@ export function listStatsGamesIndexPaths(genres: string[], subgenres: StatsGames
   const canonicalGenreSet = new Set(canonicalGenres);
   for (const genre of canonicalGenres) {
     paths.add(buildStatsGamesIndexPath({ genre }));
-    paths.add(buildStatsGamesIndexPath({ genre, sort: "visits" }));
   }
   for (const option of subgenres) {
     const genre = cleanStatsTaxonomyLabel(option.genre);
     const subgenre = cleanStatsTaxonomyLabel(option.subgenre);
     if (!genre || !subgenre || !canonicalGenreSet.has(genre)) continue;
     paths.add(buildStatsGamesIndexPath({ genre, subgenre }));
-    paths.add(buildStatsGamesIndexPath({ genre, subgenre, sort: "visits" }));
   }
   return Array.from(paths);
 }
