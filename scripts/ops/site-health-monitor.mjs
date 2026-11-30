@@ -32,10 +32,10 @@ const VPS_TARGET = process.env.VPS_SSH_TARGET || "ravitejaknts@187.124.68.197";
 const VPS_KEY = process.env.VPS_SSH_KEY || path.join(os.homedir(), ".ssh", "bloxodes_deploy_ed25519");
 // Bloxodes containers only; the VPS also runs unrelated apps.
 const WATCHED_CONTAINER = /^(supabase-|realtime-dev\.supabase-|bloxodes-web)/;
-// Three bad checks in a row (about 15 minutes) before opening, so a container
+// Three bad checks in a row (at least 10 minutes) before opening, so a container
 // that is restarting on purpose doesn't open an issue.
 const CONTAINER_CHECKS_TO_OPEN = 3;
-// Six failed SSH reads in a row (about 30 minutes) fail the unit, so a broken
+// Six failed SSH reads in a row (at least 25 minutes) fail the unit, so a broken
 // key or a moved server shows on the dashboard instead of silently skipping.
 const SSH_FAILURES_TO_FAIL = 6;
 const containerStateFile = path.join(stateDir, "container-health.json");
@@ -126,12 +126,18 @@ async function checkContainers() {
   }
 }
 
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+
 function readContainerState() {
   try {
     const value = JSON.parse(fs.readFileSync(containerStateFile, "utf8"));
+    const streaks = {};
+    if (value.streaks && typeof value.streaks === "object" && !Array.isArray(value.streaks)) {
+      for (const [name, count] of Object.entries(value.streaks)) if (isCount(count)) streaks[name] = count;
+    }
     return {
-      sshFailures: Number.isInteger(value.sshFailures) ? value.sshFailures : 0,
-      streaks: value.streaks && typeof value.streaks === "object" ? value.streaks : {},
+      sshFailures: isCount(value.sshFailures) ? value.sshFailures : 0,
+      streaks,
       reported: typeof value.reported === "string" ? value.reported : ""
     };
   } catch {
@@ -231,15 +237,27 @@ function reportContainers() {
     const reported = due.map((container) => container.name).sort().join(",");
     if (reported !== state.reported || !findOpenIncident(CONTAINER_KEY)) {
       const body = [
-        "A container on the VPS has been unhealthy or restarting for at least 15 minutes. The site may still load while the service behind it is degraded.",
+        "A container on the VPS has been unhealthy or restarting in 3 or more checks in a row (at least 10 minutes). The site may still load while the service behind it is degraded.",
         "",
-        ...due.map((container) => `- \`${container.name}\`: ${container.status} (bad in ${streaks[container.name]} checks in a row, about ${streaks[container.name] * 5} minutes)`),
+        ...due.map((container) => `- \`${container.name}\`: ${container.status} (bad in ${streaks[container.name]} checks in a row, 5 minutes apart)`),
         `- Checked: ${new Date().toISOString()}`,
         "",
         "`supabase-rest` unhealthy: run `docker restart supabase-rest`, then `docker restart supabase-rest-proxy` (see `bloxodes-docs/data/supabase.md`, PostgREST health). Anything else: start with `docker logs --tail 200 <name>` on the VPS."
       ].join("\n");
-      const opened = openIncident({ key: CONTAINER_KEY, title: "A VPS container is unhealthy", body });
+      // Save the set before commenting: a kill after this line can skip one
+      // update comment on an open issue, but never posts it twice. If no issue
+      // is open, the next run opens one anyway.
+      const previous = state.reported;
       state.reported = reported;
+      writeContainerState(state);
+      let opened;
+      try {
+        opened = openIncident({ key: CONTAINER_KEY, title: "A VPS container is unhealthy", body });
+      } catch (error) {
+        state.reported = previous;
+        writeContainerState(state);
+        throw error;
+      }
       console.log(`Unhealthy containers (${reported}); ${opened.created ? "opened" : "updated"} issue #${opened.number}.`);
     } else {
       console.log(`Unhealthy containers (${reported}); issue already open.`);
@@ -254,7 +272,9 @@ function reportContainers() {
   writeContainerState(state);
 }
 
-for (const [name, report] of [["Health", reportHealth], ["Error page cache", reportErrorCache], ["Containers", reportContainers]]) {
+// Containers first: their counters are saved before any GitHub call, so slow
+// GitHub calls in the other reports can't stop them from being recorded.
+for (const [name, report] of [["Containers", reportContainers], ["Health", reportHealth], ["Error page cache", reportErrorCache]]) {
   try {
     report();
   } catch (error) {
