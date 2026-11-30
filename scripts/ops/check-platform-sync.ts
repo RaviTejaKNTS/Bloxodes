@@ -109,7 +109,8 @@ if (!localOnly) {
   const discoveryTimer = discoveryTimerRaw.trim();
   add(
     "homelab",
-    homelabSha === originProduction && homelabDirty === "0" && discoveryTimer === "active" && articleBackend === "notion-local-state",
+    // The article topic finder was switched off on 2026-11-30; the article runs pick their own topics.
+    homelabSha === originProduction && homelabDirty === "0" && discoveryTimer === "inactive" && articleBackend === "notion-local-state",
     `sha=${homelabSha?.slice(0, 12)} dirty_paths=${homelabDirty} discovery_timer=${discoveryTimer} article_backend=${articleBackend}`
   );
 

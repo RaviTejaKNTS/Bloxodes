@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
-import { NotionArticleQueue, ARTICLE_QUEUE_SOURCE, articleQueueNewestGeneration, ARTICLE_QUEUE_DATABASE, articleQueueProperties, articleQueueBody, articleQueueBodyData, articleQueueFromPage, duplicateQueueRow, notionRichText, type ArticleQueueRow } from "../notion-article-queue";
+import { NotionArticleQueue, ARTICLE_QUEUE_SOURCE, articleQueueNewestGeneration, ARTICLE_QUEUE_DATABASE, articleQueueProperties, articleQueueBody, articleQueueBodyData, articleQueueFromPage, duplicateQueueRow, notionRichText, articleQueueRowsToPick, type ArticleQueueRow } from "../notion-article-queue";
 import { CodesQueue } from "../../codes/discovery-io";
 import { migrateArticleQueue } from "../migrate-article-queue-to-notion";
 
@@ -385,4 +385,20 @@ test("migration duplicate reconciliation retains a newly completed copy", async 
   const result = await migrateArticleQueue([row({ id: devId, status: "completed", result_path: "tmp/final.json", result_slug: "guide" })], f.queue, true);
   assert.equal((await f.queue.get(result.id_map[devId])).status, "completed");
   assert.equal((await f.queue.get(olderId)).status, "skipped");
+});
+
+test("the pending list also offers expired claims and Blocked rows that are due", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const row = (id: string, extra: Partial<ArticleQueueRow>) => ({ id, created_at: "2026-11-29T00:00:00Z", locked_at: null, next_attempt_at: null, ...extra }) as ArticleQueueRow;
+  const rows = [
+    row("pending", { status: "pending" }),
+    row("fresh-claim", { status: "processing", locked_at: "2026-11-30T09:00:00Z" }),
+    row("old-claim", { status: "processing", locked_at: "2026-11-30T05:00:00Z" }),
+    row("blocked-due", { status: "blocked", next_attempt_at: "2026-11-30T11:00:00Z" }),
+    row("blocked-later", { status: "blocked", next_attempt_at: "2026-11-30T15:00:00Z" }),
+    row("blocked-no-retry", { status: "blocked" }),
+    row("published", { status: "published" }),
+  ];
+  assert.deepEqual(articleQueueRowsToPick(rows, "pending", now).map(r => r.id), ["pending", "old-claim", "blocked-due"]);
+  assert.deepEqual(articleQueueRowsToPick(rows, "processing", now).map(r => r.id), ["fresh-claim", "old-claim"]);
 });

@@ -1,6 +1,6 @@
 # Schedules
 
-Last verified: 2026-11-16
+Last verified: 2026-11-30
 
 Every recurring job, by where it runs. If you add, move or remove a schedule, update this file and [monitoring.json](monitoring.json) in the same change. Build it the way Cockpit's `workflow/runners.md` says, so it survives restarts, crashes and overloads. `monitoring.json` gives each job its name and description in the automation dashboard at `https://monitor.ravitejaknts.com`.
 
@@ -8,16 +8,16 @@ Time zones: homelab timers and T3 schedules use IST. VPS cron, Northflank and Gi
 
 ## T3 schedules (MacBook Pro)
 
-All run with full access in the "Bloxodes Content Factory" project on the MacBook Pro, in its root checkout, except the game article run, which gets its own worktree. The article run uses Codex `gpt-6.1-sol` high; the game article, other games, Roblox wiki and codes runs use Claude Opus 5.5 high. They have standing permission to publish (wikis and articles with `content:publish`, codes pages with `codes:publish`) and to commit and push the factory repo. None opens code PRs.
+All run with full access in the "Bloxodes Content Factory" project on the MacBook Pro, in its root checkout, except the game article run, which gets its own worktree. The Roblox article run uses Codex `gpt-6.1-sol` high; the game article, other games, Roblox wiki and codes runs use Claude Opus 5.5 high. They have standing permission to publish (wikis and articles with `content:publish`, codes pages with `codes:publish`) and to commit and push the factory repo. None opens code PRs.
 
 
 | Schedule | Time | Does |
 | --- | --- | --- |
 | Bloxodes other games every 6 hours (Content Factory) | Every 6 hours, about 01:19, 07:19, 13:19, 19:19 IST | `franchise-wiki-main`: takes the lowest-Priority `Ready` row from the [Other Games Queue](notion-queues.md#other-games-queue) and builds and publishes its wiki hubs and collections. With no `Ready` row it finds one worthy uncovered game, plans it in a new row (Added by `Agent`) and builds it. One game per run. |
 | Bloxodes Roblox wiki every 2 days (Content Factory) | Every 2 days, about 13:19 IST | `roblox-wiki-main`: claims the top-ranked uncovered Roblox game in the [Roblox Wiki Queue](notion-queues.md) and builds and publishes its hub and collections. |
-| Bloxodes articles every 6 hours (Content Factory) | Every 6 hours, about 01:19, 07:19, 13:19, 19:19 IST | `article-main`: takes 3 curated topics from the Notion [Article Queue](notion-queues.md#article-queue) (or finds its own when fewer than 3 are good), has the builder (the `researcher` role) research them and Haiku write them, and publishes them through the factory's `bin/article publish` (`content:publish` from the MacBook Pro's Bloxodes checkout). |
-| Bloxodes game articles every 6 hours (Content Factory) | Every 6 hours, about 01:19, 07:19, 13:19, 19:19 IST | `game-article-main`: writes up to 3 articles about non-Roblox games from the Notion [Game Article Queue](notion-queues.md#game-article-queue), the owner's rows first. When fewer than 3 good rows wait it finds its own topics, adds them to the queue (Added by `Agent`) and writes them in the same run. Publishes through `bin/article game-publish`. |
-| Bloxodes codes pages every 12 hours (Content Factory) | Every 12 hours, about 01:19 and 13:19 IST | `codes-main`: builds and publishes a codes page for every `New` row in the [Codes Queue](notion-queues.md#codes-queue), plus `Claimed` rows older than 12 hours. The builder (the `researcher` role) researches, Haiku writes through `bin/haiku-write`, and `bin/codes publish` publishes. |
+| Bloxodes Roblox articles daily (Content Factory) | Daily, 19:30 IST (09:00 US Eastern, ahead of US evening play) | `article-main`: picks fresh Roblox topics itself with the [topic tests](../content/articles.md#topic-tests) (new or rising, players looking for it, room to compete on Bing, enough facts), also judging rows still waiting in the Notion [Article Queue](notion-queues.md#article-queue). Writes 0 to 7 a run: the builder (the `researcher` role) researches them, Haiku writes them, and the factory's `bin/article publish` publishes them (`content:publish` from the MacBook Pro's Bloxodes checkout). |
+| Bloxodes game articles twice a day (Content Factory) | Every 12 hours, about 10:52 and 22:52 IST | `game-article-main`: writes the owner's rows from the Notion [Game Article Queue](notion-queues.md#game-article-queue) first, then finds its own topics for non-Roblox games that pass the [topic tests](../content/articles.md#topic-tests), adds them to the queue (Added by `Agent`) and writes them in the same run. Up to 7 a run. Publishes through `bin/article game-publish`. |
+| Bloxodes codes pages every 12 hours (Content Factory) | Every 12 hours, about 01:19 and 13:19 IST | `codes-main`: builds and publishes a codes page for every `New` row in the [Codes Queue](notion-queues.md#codes-queue), plus `Claimed` rows older than 12 hours. The builder (the `researcher` role) researches, Haiku writes through `bin/haiku-write`, and `bin/codes publish` publishes. Paused by the owner (disabled in T3). |
 
 The prompts live in the T3 scheduler, not the repo. Keep them short: the selection rule, the skill and the publishing go-ahead. A new T3 schedule copies its model, effort, runtime and workspace from the thread that creates it, and an agent can't change those afterward. So create it from a Full access thread, then have the owner set the rest in T3's schedule settings. These runs need the root checkout and full access: in a sandbox `content:publish` can't reach the database.
 
@@ -35,7 +35,7 @@ All units run from `/srv/data/bloxodes-automation-runtime/current`. Article disc
 
 | Unit | When | Does |
 | --- | --- | --- |
-| `bloxodes-article-discovery.timer` | 00:00, 06:00, 12:00, 18:00 IST | `articles:curate`, then `articles:discover`, sharing a kernel lock (needs Python 3). Curation adds `Pending` rows to the [Article Queue](notion-queues.md#article-queue) the Content Factory article run writes from. State in `/srv/data/bloxodes-automation-runtime/state/articles/state.json`. 45-minute limit, 512 MB memory. Starts nothing else. |
+| `bloxodes-article-discovery.timer` | Switched off on 2026-11-30 | Was `articles:curate`, then `articles:discover`, adding `Pending` rows to the [Article Queue](notion-queues.md#article-queue). The article runs now pick their own topics. The unit files stay installed and disabled; the installer keeps it disabled. |
 | `bloxodes-codes-discovery.timer` | 01:15, 07:15, 13:15, 19:15 IST, up to 5 minutes later | `codes:discover`: adds new Beebom and RobloxDen codes games to the [Codes Queue](notion-queues.md#codes-queue). Needs `NOTION_CODES_QUEUE_TOKEN`. State in `/srv/data/bloxodes-automation-runtime/state/codes-discovery/`. Enable once with `sudo systemctl enable --now bloxodes-codes-discovery.timer`. |
 | `bloxodes-site-health.timer` | every 5 minutes | `node scripts/ops/site-health-monitor.mjs`: opens a `[site-health]` GitHub issue after two failed `/api/health` checks and closes it on recovery. The health check also fails when an IndexNow send failed in the last 24 hours. It also requests two made-up URLs twice each and opens an `[error-page-cache]` issue (and exits 1) if Cloudflare serves a 4xx/5xx from its cache; see [Cloudflare](../infrastructure/cloudflare.md#caching). Needs no env file; uses the `teja` `gh` login. The installer installs it but, like any new timer, it must be enabled once with `sudo systemctl enable --now bloxodes-site-health.timer`. |
 
