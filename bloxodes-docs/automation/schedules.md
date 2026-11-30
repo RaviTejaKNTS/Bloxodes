@@ -1,6 +1,6 @@
 # Schedules
 
-Last verified: 2026-11-30
+Last verified: 2026-12-01
 
 Every recurring job, by where it runs. If you add, move or remove a schedule, update this file and [monitoring.json](monitoring.json) in the same change. Build it the way Cockpit's `workflow/runners.md` says, so it survives restarts, crashes and overloads. `monitoring.json` gives each job its name and description in the automation dashboard at `https://monitor.ravitejaknts.com`.
 
@@ -36,7 +36,7 @@ All units run from `/srv/data/bloxodes-automation-runtime/current`. Article disc
 | --- | --- | --- |
 | `bloxodes-article-discovery.timer` | Switched off on 2026-11-30 | Was `articles:curate`, then `articles:discover`, adding `Pending` rows to the [Article Queue](notion-queues.md#article-queue). The article runs now pick their own topics. The unit files stay installed and disabled; the installer keeps it disabled. |
 | `bloxodes-codes-discovery.timer` | 01:15, 07:15, 13:15, 19:15 IST, up to 5 minutes later | `codes:discover`: adds new Beebom and RobloxDen codes games to the [Codes Queue](notion-queues.md#codes-queue). Needs `NOTION_CODES_QUEUE_TOKEN`. State in `/srv/data/bloxodes-automation-runtime/state/codes-discovery/`. Enable once with `sudo systemctl enable --now bloxodes-codes-discovery.timer`. |
-| `bloxodes-site-health.timer` | every 5 minutes | `node scripts/ops/site-health-monitor.mjs`: opens a `[site-health]` GitHub issue after two failed `/api/health` checks and closes it on recovery. The health check also fails when an IndexNow send failed in the last 24 hours. It also requests two made-up URLs twice each and opens an `[error-page-cache]` issue (and exits 1) if Cloudflare serves a 4xx/5xx from its cache; see [Cloudflare](../infrastructure/cloudflare.md#caching). Needs no env file; uses the `teja` `gh` login. The installer installs it but, like any new timer, it must be enabled once with `sudo systemctl enable --now bloxodes-site-health.timer`. |
+| `bloxodes-site-health.timer` | every 5 minutes | `node scripts/ops/site-health-monitor.mjs`: opens a `[site-health]` GitHub issue after two failed `/api/health` checks and closes it on recovery. The health check also fails when an IndexNow send failed in the last 24 hours. It also requests two made-up URLs twice each and opens an `[error-page-cache]` issue (and exits 1) if Cloudflare serves a 4xx/5xx from its cache; see [Cloudflare](../infrastructure/cloudflare.md#caching). It also reads `docker ps` on the VPS over SSH (the homelab's `~/.ssh/bloxodes_deploy_ed25519`) and keeps a `[container-health]` issue open while a `supabase-*`, `realtime-dev.supabase-*` or `bloxodes-web` container is unhealthy or restarting in 3 checks in a row (at least 10 minutes); containers without a health check, such as `supabase-meta`, only count when restarting. Six failed SSH reads in a row (at least 25 minutes) fail the unit. Needs no env file; uses the `teja` `gh` login. The installer installs it but, like any new timer, it must be enabled once with `sudo systemctl enable --now bloxodes-site-health.timer`. |
 
 Article writing and publication run in the Content Factory. The homelab writer, publication and audit units were removed on 2026-10-30; the installer removes them if it finds them, and restores the old units if activation fails.
 
