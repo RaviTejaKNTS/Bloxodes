@@ -37,7 +37,7 @@ export function WikiCollectionCta({
       {images.length ? (
         <div aria-hidden className="absolute inset-0 flex opacity-60">
           {images.map((image, index) => (
-            <div key={`${image}-${index}`} className="relative min-w-0 flex-1 border-r border-white/20 last:border-r-0">
+            <div key={`image-${index}`} className="relative min-w-0 flex-1 border-r border-white/20 last:border-r-0">
               <Image src={image} alt="" fill sizes="(max-width: 768px) 20vw, 120px" className="object-cover" />
             </div>
           ))}
