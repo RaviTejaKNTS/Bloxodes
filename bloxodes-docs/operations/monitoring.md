@@ -32,5 +32,5 @@ Automation reports problems as GitHub issues labeled `incident`, not Telegram. T
 Keep this list current: add failures when you find them, remove them when fixed.
 
 - **Music IDs:** Roblox Creator Store returns HTTP 500.
-- **Universe stats:** the daily rollup falls back to universe chunks after its full pass times out. The hourly prune was fixed on 2026-10-24; watch for `partial` runs. See [stats](../content/stats.md#known-issues).
+- **Universe stats:** the hourly current-index rebuild runs about 156 s against a 420 s limit; watch `stats_current_index_rebuild` failures in `stats_job_runs`. The hourly prune was fixed on 2026-10-24; watch for `partial` runs. See [stats](../content/stats.md#known-issues).
 - **Selective PR review:** its `scope` job fails on very large PRs when GitHub's file list doesn't match `changed_files`. It doesn't block merging.
