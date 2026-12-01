@@ -237,20 +237,21 @@ export async function GET(request: Request) {
     }
 
     const sb = supabaseAdmin();
-    const { data, error } = await sb.rpc("search_site", {
-      p_query: rawQuery,
-      p_limit: entityTypes?.length ? MAX_LIMIT : safeLimit,
-      p_offset: 0
-    });
+    // Run the three lookups together so a slow search_site call no longer
+    // delays the substring and stats searches that follow it.
+    const [{ data, error }, substringRows, statsRows] = await Promise.all([
+      sb.rpc("search_site", {
+        p_query: rawQuery,
+        p_limit: entityTypes?.length ? MAX_LIMIT : safeLimit,
+        p_offset: 0
+      }),
+      searchSiteFallback(rawQuery, entityTypes?.length ? MAX_LIMIT : safeLimit, entityTypes),
+      searchStatsGames(rawQuery, safeLimit, entityTypes)
+    ]);
 
     if (error) {
       console.warn("search_site RPC failed, using search_index fallback", error);
     }
-
-    const [substringRows, statsRows] = await Promise.all([
-      searchSiteFallback(rawQuery, entityTypes?.length ? MAX_LIMIT : safeLimit, entityTypes),
-      searchStatsGames(rawQuery, safeLimit, entityTypes)
-    ]);
     const rpcRows = error ? [] : ((data ?? []) as SearchRow[]);
     const rows = mergeAndRankRows(rawQuery, [...substringRows, ...rpcRows, ...statsRows], entityTypes).slice(0, safeLimit);
 
