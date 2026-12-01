@@ -10,4 +10,9 @@ Group=teja
 WorkingDirectory=/srv/data/bloxodes-automation-runtime/current
 StateDirectory=bloxodes-site-health
 ExecStart=/usr/bin/node scripts/ops/site-health-monitor.mjs
-TimeoutStartSec=2min
+# A 45-second network phase, then four reports. Each gh call stops after 20
+# seconds; a report stops at its first failed call, so a hanging GitHub costs
+# about 80 seconds in all, and a slow one still fits. The timer fires every 5
+# minutes and a oneshot can't overlap.
+Environment=BLOXODES_GH_TIMEOUT_MS=20000
+TimeoutStartSec=4min

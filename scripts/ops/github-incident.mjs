@@ -4,13 +4,16 @@ import { execFileSync } from "node:child_process";
 
 const REPO = process.env.BLOXODES_INCIDENT_REPO || "RaviTejaKNTS/Bloxodes";
 const LABEL = "incident";
+// Per gh call. The site-health unit lowers it so a hanging GitHub can't use up
+// the run's time limit before every report has run.
+const GH_TIMEOUT_MS = Number(process.env.BLOXODES_GH_TIMEOUT_MS) > 0 ? Number(process.env.BLOXODES_GH_TIMEOUT_MS) : 60_000;
 
 function gh(args, input) {
   return execFileSync("gh", [...args, "--repo", REPO], {
     encoding: "utf8",
     input,
     stdio: ["pipe", "pipe", "inherit"],
-    timeout: 60_000
+    timeout: GH_TIMEOUT_MS
   }).trim();
 }
 
