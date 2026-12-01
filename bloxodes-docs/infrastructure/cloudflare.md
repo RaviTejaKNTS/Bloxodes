@@ -11,7 +11,7 @@ Cloudflare proxies every public hostname and is the long-lived HTML cache. R2 st
 | `bloxodes.com`, `www` | The website. |
 | `database.bloxodes.com` | Supabase API (Kong). |
 | `studio.bloxodes.com` | Supabase Studio, behind basic auth. |
-| `media.bloxodes.com` | Public media: Supabase Storage bucket `bloxodes-media`. `/wiki/*` permanently redirects to `wiki-media.bloxodes.com`. |
+| `media.bloxodes.com` | Public media: Supabase Storage bucket `bloxodes-media`. `/wiki/*` permanently redirects to `wiki-media.bloxodes.com`. `/robots.txt` is an allow-all text file from Kong (see [database](../data/supabase.md#production)). |
 | `wiki-media.bloxodes.com` | R2 custom domain for bucket `bloxodes-wiki` (wiki hub and collection images). No Worker. |
 
 Old `bloxodesdb.ravitejaknts.com` and `bloxodesstudio.ravitejaknts.com` still answer. Don't use them in code or docs.
