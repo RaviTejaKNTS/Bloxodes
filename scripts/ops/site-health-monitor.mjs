@@ -137,8 +137,10 @@ async function checkContainers() {
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 
 // Counts the items in the page's ItemList structured data, which is built from
-// the same rows as the visible cards. Returns null when the page couldn't be
-// read, so an outage (the health check's job) never counts as an empty list.
+// the same rows as the visible cards and is always present (empty when there
+// are no rows). Returns null when the page couldn't be read, a JSON-LD block
+// doesn't parse, or there is no ItemList, so only a real empty list counts as 0.
+// An outage is the health check's job.
 async function countCatalogItems(catalogPath) {
   try {
     const response = await fetch(`${SITE_ORIGIN}${catalogPath}`, {
@@ -148,24 +150,28 @@ async function countCatalogItems(catalogPath) {
     const html = await response.text();
     if (response.status !== 200) return null;
     let items = 0;
+    let lists = 0;
     for (const match of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)) {
       let data;
       try {
         data = JSON.parse(match[1]);
       } catch {
-        continue;
+        return null;
       }
       const stack = [data];
       while (stack.length) {
         const node = stack.pop();
         if (Array.isArray(node)) stack.push(...node);
         else if (node && typeof node === "object") {
-          if (node["@type"] === "ItemList" && Array.isArray(node.itemListElement)) items += node.itemListElement.length;
+          if (node["@type"] === "ItemList" && Array.isArray(node.itemListElement)) {
+            lists += 1;
+            items += node.itemListElement.length;
+          }
           stack.push(...Object.values(node));
         }
       }
     }
-    return items;
+    return lists > 0 ? items : null;
   } catch {
     return null;
   }
