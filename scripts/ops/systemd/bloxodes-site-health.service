@@ -10,4 +10,6 @@ Group=teja
 WorkingDirectory=/srv/data/bloxodes-automation-runtime/current
 StateDirectory=bloxodes-site-health
 ExecStart=/usr/bin/node scripts/ops/site-health-monitor.mjs
-TimeoutStartSec=2min
+# Four reports, each with up to a few 60-second gh calls, after a 45-second
+# network phase. The timer fires every 5 minutes and a oneshot can't overlap.
+TimeoutStartSec=4min

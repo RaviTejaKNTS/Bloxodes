@@ -46,7 +46,7 @@ const CATALOG_KEY = "empty-catalog";
 const CATALOG_PATHS = ["/catalog/roblox-decal-ids", "/catalog/roblox-music-ids"];
 // Two empty checks in a row (about 5 minutes) before opening, like the health check.
 const CATALOG_CHECKS_TO_OPEN = 2;
-const catalogStateFile = path.join(stateDir, "empty-catalog-failures");
+const catalogStateFile = path.join(stateDir, "empty-catalog.json");
 
 async function checkHealth() {
   try {
@@ -320,23 +320,46 @@ function reportContainers() {
   writeContainerState(state);
 }
 
+// Saved per page: { "/catalog/roblox-decal-ids": 1, ... } = empty checks in a row.
+function readCatalogStreaks() {
+  try {
+    const value = JSON.parse(fs.readFileSync(catalogStateFile, "utf8"));
+    const streaks = {};
+    for (const catalogPath of CATALOG_PATHS) if (isCount(value?.[catalogPath])) streaks[catalogPath] = value[catalogPath];
+    return streaks;
+  } catch {
+    return {};
+  }
+}
+
+function writeCatalogStreaks(streaks) {
+  const temporary = `${catalogStateFile}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(streaks));
+  fs.renameSync(temporary, catalogStateFile);
+}
+
 function reportCatalogs() {
+  const previous = readCatalogStreaks();
+  const streaks = {};
+  for (const catalog of catalogs) {
+    // An unreadable page keeps its streak as it was; the health check covers outages.
+    if (catalog.items === 0) streaks[catalog.path] = (previous[catalog.path] || 0) + 1;
+    else if (catalog.items === null && previous[catalog.path]) streaks[catalog.path] = previous[catalog.path];
+  }
+  // Save before any GitHub call, so a slow or failed gh call can't lose the streaks.
+  writeCatalogStreaks(streaks);
+  const due = catalogs.filter((catalog) => (streaks[catalog.path] || 0) >= CATALOG_CHECKS_TO_OPEN);
   const empty = catalogs.filter((catalog) => catalog.items === 0);
   const unread = catalogs.filter((catalog) => catalog.items === null);
-  if (empty.length > 0) {
-    const previous = Number(fs.existsSync(catalogStateFile) ? fs.readFileSync(catalogStateFile, "utf8") : 0);
-    const failures = (Number.isSafeInteger(previous) && previous >= 0 ? previous : 0) + 1;
-    fs.writeFileSync(catalogStateFile, String(failures));
-    const names = empty.map((catalog) => catalog.path).join(", ");
-    if (failures < CATALOG_CHECKS_TO_OPEN) {
-      console.log(`Empty catalog (${failures}/${CATALOG_CHECKS_TO_OPEN}): ${names}; waiting for the next check.`);
-    } else if (findOpenIncident(CATALOG_KEY)) {
+  if (due.length > 0) {
+    const names = due.map((catalog) => catalog.path).join(", ");
+    if (findOpenIncident(CATALOG_KEY)) {
       console.log(`Empty catalog (${names}); issue already open.`);
     } else {
       const body = [
         "A catalog page loads but lists no items, so visitors and Bing see an empty page.",
         "",
-        ...empty.map((catalog) => `- ${SITE_ORIGIN}${catalog.path}: 0 items in ${failures} checks in a row`),
+        ...due.map((catalog) => `- ${SITE_ORIGIN}${catalog.path}: 0 items in ${streaks[catalog.path]} checks in a row`),
         `- Checked: ${new Date().toISOString()}`,
         "",
         "Check the page's data in Supabase (`roblox_decal_ids` / `roblox_music_ids` and their views) and the latest decal or music job on the VPS (06:55 and 06:20 UTC). See `bloxodes-docs/content/catalog.md`."
@@ -344,19 +367,21 @@ function reportCatalogs() {
       const opened = openIncident({ key: CATALOG_KEY, title: "A catalog page is empty", body });
       console.log(`Empty catalog (${names}); opened issue #${opened.number}.`);
     }
+  } else if (empty.length > 0) {
+    console.log(`Empty catalog: ${empty.map((catalog) => `${catalog.path} ${streaks[catalog.path]}/${CATALOG_CHECKS_TO_OPEN}`).join(", ")}; waiting for the next check.`);
   } else if (unread.length > 0) {
     console.log(`Catalog check inconclusive (${unread.map((catalog) => catalog.path).join(", ")} didn't load); leaving any issue as it is.`);
   } else {
-    fs.writeFileSync(catalogStateFile, "0");
     const counts = catalogs.map((catalog) => `${catalog.path} ${catalog.items}`).join(", ");
     const resolved = resolveIncident({ key: CATALOG_KEY, body: `Catalog pages list items again: ${counts}.\n\n- Checked: ${new Date().toISOString()}` });
     console.log(resolved ? `Catalogs have items; closed issue #${resolved.number}.` : `Catalogs have items (${counts}).`);
   }
 }
 
-// Containers first: their counters are saved before any GitHub call, so slow
-// GitHub calls in the other reports can't stop them from being recorded.
-for (const [name, report] of [["Containers", reportContainers], ["Health", reportHealth], ["Error page cache", reportErrorCache], ["Catalogs", reportCatalogs]]) {
+// Containers and catalogs first: their counters are saved before any GitHub
+// call, so slow GitHub calls in the other reports can't stop them from being
+// recorded.
+for (const [name, report] of [["Containers", reportContainers], ["Catalogs", reportCatalogs], ["Health", reportHealth], ["Error page cache", reportErrorCache]]) {
   try {
     report();
   } catch (error) {
