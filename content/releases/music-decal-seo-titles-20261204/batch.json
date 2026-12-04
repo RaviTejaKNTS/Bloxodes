@@ -5,8 +5,8 @@
     { "publisher": "catalog", "file": "catalog/roblox-decal-ids.json" }
   ],
   "urls": [
-    { "path": "/catalog/roblox-music-ids", "contains": "+ Roblox Music IDs: Song" },
-    { "path": "/catalog/roblox-decal-ids", "contains": "+ Roblox Image IDs" }
+    { "path": "/catalog/roblox-music-ids", "contains": "Song and Sound ID Codes" },
+    { "path": "/catalog/roblox-decal-ids", "contains": "Roblox Decal IDs / Image IDs" }
   ],
   "events": [
     { "type": "catalog", "slug": "roblox-music-ids" },
