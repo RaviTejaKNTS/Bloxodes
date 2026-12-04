@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "operations": [
+    { "publisher": "catalog", "file": "catalog/roblox-music-ids.json" },
+    { "publisher": "catalog", "file": "catalog/roblox-decal-ids.json" }
+  ],
+  "urls": [
+    { "path": "/catalog/roblox-music-ids", "contains": "+ Roblox Music IDs: Song" },
+    { "path": "/catalog/roblox-decal-ids", "contains": "+ Roblox Image IDs" }
+  ],
+  "events": [
+    { "type": "catalog", "slug": "roblox-music-ids" },
+    { "type": "catalog", "slug": "roblox-decal-ids" }
+  ]
+}
