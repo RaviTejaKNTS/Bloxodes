@@ -185,6 +185,14 @@ const EXPERIENCE_SONG_SOURCES: ExperienceSongSource[] = [
     category: "Songs associated with Nico's Nextbots",
     tags: ["boombox", "soundtrack", "experience song"],
     minimumRows: 1
+  },
+  {
+    gameSlug: "royale-high",
+    universeId: 321778215,
+    useType: "apartment_player_song",
+    category: "Songs associated with Royale High",
+    tags: ["royella", "apartment music player", "experience song"],
+    minimumRows: 50
   }
 ];
 
