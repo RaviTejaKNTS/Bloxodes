@@ -1,0 +1,40 @@
+{
+  "code": "roblox-music-ids/games/royale-high",
+  "title": "Royale High Music IDs",
+  "seo_title": "Royale High Music IDs [Royella Songs]",
+  "meta_description": "Find Royale High music IDs for Royella, the music device in the Apartments bedroom. Copy a song number, enter it, and see why some tracks stay silent.",
+  "intro_md": "Royella takes a typed Roblox audio ID. You'll find it on the desk next to the computer in the Apartments bedroom. Copy a number from the song list, enter it, and the track can play in Royale High.\n\nNot every number plays. A track that was removed or made private stays silent, and many older music tracks are in one of those states.",
+  "description_md": "## What is a Royale High music ID?\n\nA Royale High music ID is the number Roblox gives one audio track. Players also call these Royale High song IDs or music codes. Each song on the list can show its title, artist, album and length when those details are available.\n\n## How to play a song in Royale High\n\n1. Join [Royale High on Roblox](https://www.roblox.com/games/735030788/Royale-High).\n2. Go to the Apartments and walk into the bedroom.\n3. Walk up to Royella, the device on the desk next to the computer.\n4. Select Add song.\n5. Type only the digits of the audio ID, then confirm it.\n\n## What kinds of songs are on the list\n\nThe list covers a wide mix. You'll find Christmas tracks, including metal and epic takes on carols, classical pieces, fairy-tale and whimsical tracks, bossa nova and jazz, lounge and piano pieces, and synth or electronic beats.",
+  "how_it_works_md": "## Why a Royale High song stays silent\n\nA number can be correct and still stay silent. These are the usual causes:\n\n- **The track was removed or made private.** Many older music tracks were taken down for copyright. Roblox also changed audio privacy in 2022, which made many music uploads from other creators private. A track like that won't play in Royella.\n- **The ID has extra text.** Paste only the digits. Letters, spaces or a link around the number can stop the track from loading.\n- **Your volume is muted.** Check the Roblox volume setting and your device's output.",
+  "faq_json": [
+    {
+      "q": "Do I need to pay to use Royella?",
+      "a": "Royale High's game passes don't include a music pass, so you shouldn't need to buy one. Read any prompt carefully before you spend Robux."
+    },
+    {
+      "q": "Can I type an ID that isn't on the list?",
+      "a": "Yes, if Royella accepts it. Royella takes a typed Roblox audio ID, so a number from outside the list can work too. The track still has to be available to play, so a removed or private one stays silent."
+    },
+    {
+      "q": "Does a song number unlock anything in Royale High?",
+      "a": "No. The number only tells Royella which track to load. It doesn't unlock outfits, items or currency."
+    },
+    {
+      "q": "What should I do if a song stays silent?",
+      "a": "Test a second song from the list. If that one plays, the first track is the problem, so skip it. If neither plays, check your Roblox volume and device output before you try more numbers."
+    },
+    {
+      "q": "How long are the songs?",
+      "a": "Most songs run under three minutes, and the longest runs over seven minutes."
+    },
+    {
+      "q": "Can I use these IDs in other Roblox games?",
+      "a": "Not guaranteed. A track has to be available in the game you're playing, so test the ID in that game before you rely on it."
+    }
+  ],
+  "description_json": {},
+  "schema_ld_json": null,
+  "thumb_url": null,
+  "wiki_md": null,
+  "wiki_sort_order": null
+}

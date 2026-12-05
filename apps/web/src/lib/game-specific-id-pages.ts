@@ -147,6 +147,14 @@ export const MUSIC_GAME_ID_PAGES: MusicGameIdPage[] = [
     datasetPreset: "music",
     idLabel: "Music ID",
     seoCountLabel: "Boombox Songs"
+  },
+  {
+    slug: "royale-high",
+    title: "Royale High Music IDs",
+    description: "Browse Roblox music IDs to play on Royella, the music player on your Royale High apartment desk.",
+    datasetPreset: "music",
+    idLabel: "Music ID",
+    seoCountLabel: "Royella Songs"
   }
 ];
 
