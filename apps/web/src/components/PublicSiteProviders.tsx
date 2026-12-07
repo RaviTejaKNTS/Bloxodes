@@ -11,10 +11,12 @@ import { ConsentGate } from "@/components/consent/ConsentGate";
 import { ConsentMode } from "@/components/consent/ConsentMode";
 import { ConsentProvider } from "@/components/consent/ConsentProvider";
 import { MEDIAVINE_SCRIPT_SRC } from "@/config/mediavine";
+import { TraceAnalytics } from "@/components/TraceAnalytics";
 
 type PublicSiteProvidersProps = {
   children: ReactNode;
   enableMediavine?: boolean;
+  enableTrace?: boolean;
   enableLocalConsent?: boolean;
   googleAnalyticsId?: string;
   umamiHostUrl?: string;
@@ -40,6 +42,7 @@ function MediavineScript() {
 export function PublicSiteProviders({
   children,
   enableMediavine = false,
+  enableTrace = false,
   enableLocalConsent = false,
   googleAnalyticsId,
   umamiHostUrl,
@@ -76,6 +79,15 @@ export function PublicSiteProviders({
       ) : null}
       {umamiAnalytics ? (
         enableLocalConsent ? <ConsentGate category="analytics">{umamiAnalytics}</ConsentGate> : umamiAnalytics
+      ) : null}
+      {enableTrace ? (
+        enableLocalConsent ? (
+          <ConsentGate category="analytics">
+            <TraceAnalytics />
+          </ConsentGate>
+        ) : (
+          <TraceAnalytics />
+        )
       ) : null}
       <AnalyticsTracker />
       {children}
