@@ -22,6 +22,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       umamiHostUrl={umamiHostUrl}
       umamiWebsiteId={umamiWebsiteId}
       enableMediavine={isProduction}
+      enableTrace={isProduction}
       enableLocalConsent={enableLocalConsent}
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
