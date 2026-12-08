@@ -253,9 +253,35 @@ function NitroPlacements({ demo }: { demo: boolean }) {
   return null;
 }
 
+// Demo builds only (staging): Nitro's demo mode can return no placeholder, and then it hides
+// the slot, so reviewers see blank space. Draw our own labelled box behind every slot so the
+// layout stays visible. A real ad, when one fills, covers the box.
+const DEMO_SLOT_CSS = `
+.nitro-incontent[data-nitro-slot] { min-height: 250px; }
+.nitro-incontent[data-nitro-slot],
+[id^="bloxodes-sidebar__"],
+#bloxodes-anchor,
+#bloxodes-video {
+  outline: 2px dashed #3b82f6;
+  outline-offset: -2px;
+  background: repeating-linear-gradient(45deg, rgba(59,130,246,.10) 0 12px, rgba(59,130,246,.18) 12px 24px);
+}
+.nitro-incontent[data-nitro-slot],
+[id^="bloxodes-sidebar__"] { position: relative; min-width: 300px; min-height: 250px; }
+.nitro-incontent[data-nitro-slot]::before,
+[id^="bloxodes-sidebar__"]::before,
+#bloxodes-anchor::before,
+#bloxodes-video::before {
+  content: "Ad slot: " attr(id);
+  position: absolute; top: 6px; left: 8px; z-index: 0;
+  font: 600 12px/1.2 system-ui, sans-serif; color: #93c5fd; pointer-events: none;
+}
+`;
+
 export function NitroAds({ demo = false }: { demo?: boolean }) {
   return (
     <>
+      {demo ? <style id="nitro-demo-slots">{DEMO_SLOT_CSS}</style> : null}
       <Script
         id="nitro-ads-stub"
         strategy="afterInteractive"
