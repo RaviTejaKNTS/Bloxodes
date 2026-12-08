@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("../supabase-admin", () => ({ supabaseAdmin: vi.fn() }));
 vi.mock("../site-route-snapshot", () => ({
   readRedirectSnapshot: async () => buildRedirectSnapshot([]),
-  readGameIndexPaths: async () => []
+  readGameIndexPaths: async () => new Set<string>()
 }));
 
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });

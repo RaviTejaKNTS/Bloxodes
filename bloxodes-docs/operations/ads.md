@@ -21,3 +21,19 @@ Bloxodes runs full Mediavine ads. It moved from Mediavine Journey when Mediavine
 - **Testing ads:** open the page in an incognito window and add `?test=houseads` to the URL. Mediavine then shows house ads in every slot, so you can check placement without waiting for real fill. Real fill is patchy for the first couple of weeks after launch. `scripts/ads/audit-ad-slots.ts` does the same for a list of pages and reports ad counts, gaps, tall blocks and split card rows (usage in the DOM skill).
 - **Dashboard:** revenue updates daily around 10am US Eastern; sessions and pageviews lag two days. GA4 is linked in the Mediavine dashboard and must report in Eastern Time.
 
+## Ad provider setting and Nitro staging
+
+Bloxodes is trialling Nitro (NitroPay, site ID `2764`) on staging only. Production stays on Mediavine until the owner sets a switch date.
+
+- **Setting:** `NEXT_PUBLIC_AD_PROVIDER` is read at build time (`apps/web/src/config/ad-provider.ts`). `mediavine` is the default when it is unset or unknown, so production builds need no change. `nitro` loads Nitro instead, and `none` loads no ads. `NEXT_PUBLIC_NITRO_DEMO=true` makes Nitro show grey placeholder ads. Ad scripts load only in production builds.
+- **Nitro script:** `apps/web/src/components/ads/NitroAds.tsx` adds Nitro's head stub and `https://s.nitropay.com/ads-2764.js` with `data-spa="auto"`, after the page is interactive (the same hydration rule as Mediavine). Nitro asks for it in `<head>`; ask their team if they object. Never bundle, self-host or proxy the script.
+- **Placements:** Nitro places nothing by itself. The dashboard's Placement Code Builder only writes snippets, and a placement ID is just our HTML id. We create:
+  - `bloxodes-anchor`: bottom anchor, every device, once per visit;
+  - `bloxodes-video`: floating outstream video, once per visit;
+  - `bloxodes-sidebar`: a sticky stack at the end of `aside#sidebar`, filling the rest of the rail, from 1024px and only when the rail is at least 300px wide with 600px left;
+  - `bloxodes-incontent-N`: 300x250 or 728x90 slots between direct children of `#article-body`, at most about one per screen height, never after a heading or at the end, at most 12 (`apps/web/src/lib/ads/in-content-slots.ts`).
+- **Client navigation:** the sidebar and in-content slots are removed and created again on each pathname change. Placements never write to the URL.
+- **CSP:** Nitro builds add `https:` to `style-src` and `font-src` on public pages (`apps/web/src/lib/security/csp.ts`). Other builds keep the JSON directives byte for byte.
+- **Testing:** `?nitro_demo=1` shows placeholders on any Nitro page, and `?nitroads_debug=1` logs to the console.
+- **Switch day (not done):** build production with `NEXT_PUBLIC_AD_PROVIDER=nitro` and no demo flag, change `/ads.txt` to a 301 to `https://api.nitropay.com/v1/ads-2764.txt`, replace the Mediavine privacy policy and consent text, add Nitro's CCPA link (`<span data-ccpa-link="1">`), and rewrite this page.
+
