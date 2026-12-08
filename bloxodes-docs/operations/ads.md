@@ -34,6 +34,6 @@ Bloxodes is trialling Nitro (NitroPay, site ID `2764`) on staging only. Producti
   - `bloxodes-incontent-N`: 300x250 or 728x90 slots between direct children of `#article-body`, at most about one per screen height, never after a heading or at the end, at most 12 (`apps/web/src/lib/ads/in-content-slots.ts`).
 - **Client navigation:** the sidebar and in-content slots are removed and created again on each pathname change. Placements never write to the URL.
 - **CSP:** Nitro builds add `https:` to `style-src` and `font-src` on public pages (`apps/web/src/lib/security/csp.ts`). Other builds keep the JSON directives byte for byte.
-- **Testing:** `?nitro_demo=1` shows placeholders on any Nitro page, and `?nitroads_debug=1` logs to the console.
+- **Testing:** Nitro's own script (not our code) reads two query parameters on any page that loads it: `?nitro_demo=1` shows placeholders, and `?nitroads_debug=1` logs to the console. Staging already runs in demo mode through `NEXT_PUBLIC_NITRO_DEMO`.
 - **Switch day (not done):** build production with `NEXT_PUBLIC_AD_PROVIDER=nitro` and no demo flag, change `/ads.txt` to a 301 to `https://api.nitropay.com/v1/ads-2764.txt`, replace the Mediavine privacy policy and consent text, add Nitro's CCPA link (`<span data-ccpa-link="1">`), and rewrite this page.
 
