@@ -257,7 +257,6 @@ function NitroPlacements({ demo }: { demo: boolean }) {
 // the slot, so reviewers see blank space. Draw our own labelled box behind every slot so the
 // layout stays visible. A real ad, when one fills, covers the box.
 const DEMO_SLOT_CSS = `
-.nitro-incontent[data-nitro-slot] { min-height: 250px; }
 .nitro-incontent[data-nitro-slot],
 [id^="bloxodes-sidebar__"],
 #bloxodes-anchor,
@@ -267,7 +266,7 @@ const DEMO_SLOT_CSS = `
   background: repeating-linear-gradient(45deg, rgba(59,130,246,.10) 0 12px, rgba(59,130,246,.18) 12px 24px);
 }
 .nitro-incontent[data-nitro-slot],
-[id^="bloxodes-sidebar__"] { position: relative; min-width: 300px; min-height: 250px; }
+[id^="bloxodes-sidebar__"] { position: relative; min-width: 300px; min-height: 250px !important; }
 .nitro-incontent[data-nitro-slot]::before,
 [id^="bloxodes-sidebar__"]::before,
 #bloxodes-anchor::before,
