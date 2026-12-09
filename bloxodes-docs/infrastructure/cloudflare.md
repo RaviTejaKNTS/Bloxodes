@@ -51,5 +51,5 @@ Rule "Bloxodes strip query strings from cacheable HTML" (phase `http_request_tra
 
 ## Known issues
 
-- `CLOUDFLARE_API_TOKEN` only purges cache. `CLOUDFLARE_BLOXODES_API` (an account token, verify with `/accounts/<id>/tokens/verify`) reads zone analytics, settings, DNS and rulesets and can edit cache rules, redirect rules and Worker routes. It can't manage R2 custom domains or read Worker analytics. Its IP allow-list only accepts the VPS over IPv4: SSH to the VPS and run `curl -4` there, passing the header over stdin.
+- `CLOUDFLARE_API_TOKEN` only purges cache. `CLOUDFLARE_BLOXODES_API` (an account token, verify with `/accounts/<id>/tokens/verify`) reads zone analytics, settings, DNS and rulesets and can edit cache rules, redirect rules and Worker routes. It can't manage R2 custom domains or read Worker analytics. Its IP allow-list only accepts the VPS over IPv4: SSH to the VPS and run `curl -4` there, passing the header over stdin. Neither token can edit DNS. Cockpit's `CLOUDFLARE_RAVITEJAKNTS_TOKEN` (Infisical `cockpit` `/env`) can: it reaches every zone on the account, including bloxodes.com, and was used to add `staging.bloxodes.com` on 2026-12-08.
 - Worker scripts `bloxodes-wiki-media` and `bloxodes-wiki-media-development` are still on the account with no route, so they get no traffic. Delete them in the dashboard (Workers & Pages).
