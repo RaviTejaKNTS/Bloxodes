@@ -63,17 +63,27 @@ describe("in-content slot plan", () => {
       block(1150, 700), // 4: bottom 1850 -> slot
       block(1850, 2000) // 5: last child, never followed by a slot
     ];
-    expect(planInContentSlots(children, { viewportHeight: 1000 })).toEqual([1, 4]);
+    expect(planInContentSlots(children, { viewportHeight: 1000, spacing: 1 })).toEqual([1, 4]);
+  });
+
+  it("defaults to 1.5 viewport heights between slots and at most 4 per page", () => {
+    const children = Array.from({ length: 40 }, (_, index) => block(index * 500, 500));
+    // Bottoms 500, 1000, ...: first slot at 1000 (>= 750), then every 1500px, capped at 4.
+    expect(planInContentSlots(children, { viewportHeight: 1000 })).toEqual([1, 4, 7, 10]);
   });
 
   it("skips hidden children and respects the slot cap", () => {
     const children = Array.from({ length: 20 }, (_, index) => block(index * 1000, 1000, { hidden: index === 1 }));
-    const plan = planInContentSlots(children, { viewportHeight: 800, maxSlots: 3 });
+    const plan = planInContentSlots(children, { viewportHeight: 800, spacing: 1, maxSlots: 3 });
     expect(plan).toEqual([0, 2, 3]);
   });
 
   it("returns no slots for a short page", () => {
     expect(planInContentSlots([block(0, 300), block(300, 200)], { viewportHeight: 900 })).toEqual([]);
+    // 1.9 viewport heights of content: a slot would fit, but the page is too short.
+    const short = [block(0, 900), block(900, 500), block(1400, 500)];
+    expect(planInContentSlots(short, { viewportHeight: 1000 })).toEqual([]);
+    expect(planInContentSlots(short, { viewportHeight: 1000, minContent: 1 })).toEqual([0]);
   });
 
   it("offers only sizes that fit the column", () => {

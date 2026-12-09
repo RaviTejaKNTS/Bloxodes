@@ -35,7 +35,11 @@ declare global {
 const SIDEBAR_MEDIA_QUERY = "(min-width: 1024px)";
 const SIDEBAR_MIN_HEIGHT = 600;
 const PAGE_WAIT_MS = 6_000;
+// Gives client-filtered pages (such as filtered catalogs) time to swap in their final content
+// before in-content slots are measured.
 const PAGE_SETTLE_MS = 600;
+// Nitro's own default shows the anchor on mobile only; this query keeps it on every screen size.
+const ANCHOR_MEDIA_QUERY = "(min-width: 0px)";
 const REPORT_OPTIONS = { enabled: true, icon: true, wording: "Report Ad", position: "top-right" };
 
 function ensureNitroStub() {
@@ -80,7 +84,7 @@ function afterPageSettles(callback: () => void, delayMs = 0): () => void {
       if (typeof window.requestIdleCallback === "function") {
         idle = window.requestIdleCallback(() => {
           if (!cancelled) callback();
-        }, { timeout: 2_000 });
+        }, { timeout: 1_000 });
       } else {
         callback();
       }
@@ -222,6 +226,7 @@ function NitroPlacements({ demo }: { demo: boolean }) {
         format: "anchor",
         anchor: "bottom",
         anchorPersistClose: false,
+        mediaQuery: ANCHOR_MEDIA_QUERY,
         ...demoOption
       });
       createNitroAd(NITRO_PLACEMENT_IDS.video, { format: "floating", ...demoOption });
