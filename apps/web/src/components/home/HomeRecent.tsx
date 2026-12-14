@@ -83,7 +83,7 @@ export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string
               key={page.href}
               href={page.href}
               className={cn(
-                "group flex min-w-0 items-center gap-3 rounded-lg border border-border/75 bg-card p-3 transition-colors hover:border-foreground/25 hover:bg-surface-muted/35",
+                "home-lift group flex min-w-0 items-center gap-3 rounded-lg border border-border/75 bg-card p-3 hover:border-foreground/25 hover:bg-surface-muted/35",
                 index > 1 && "hidden sm:flex"
               )}
             >
