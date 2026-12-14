@@ -9,6 +9,13 @@ import { REQUEST_PATHNAME_HEADER } from "@/lib/request-headers";
 import { SEARCH_INDEXING_ENABLED } from "@/lib/site-config";
 import { buildSecurityHeaders } from "@/lib/security/csp";
 import { googleIndexHeader, isGooglePolicyHtmlPath } from "@/lib/seo/google-index-policy";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import {
+  createStatsGameRedirectResolver,
+  loadStatsGameSlugRow,
+  STATS_GAMES_PATH,
+  statsGameSlugFromPath
+} from "@/lib/stats-game-slug";
 
 const DEFAULT_CANONICAL_HOST = "bloxodes.com";
 
@@ -105,6 +112,29 @@ function registryRedirectResponse(registry: NonNullable<ReturnType<typeof regist
   return applySecurityHeaders(response, target.pathname, hostname);
 }
 
+// ISR pages must not redirect: Next 16.2 caches the redirect with a doubled,
+// and later a missing, Location header. These redirects happen here instead.
+const statsGameRedirects = createStatsGameRedirectResolver((slug) => loadStatsGameSlugRow(supabaseAdmin(), slug));
+
+/** Page one of a paginated ISR list lives at the list's own URL. */
+function pageOneRedirectPath(pathname: string): string | null {
+  if (pathname === "/codes/page/1") return "/codes";
+  const article = /^\/articles\/([^/]+)\/page\/1$/.exec(pathname);
+  return article ? `/articles/${article[1]}` : null;
+}
+
+async function isrPageRedirect(url: NextRequest["nextUrl"]): Promise<URL | null> {
+  const pageOne = pageOneRedirectPath(url.pathname);
+  const statsSlug = pageOne ? null : statsGameSlugFromPath(url.pathname);
+  const statsTarget = statsSlug ? await statsGameRedirects.resolve(statsSlug) : null;
+  const pathname = pageOne ?? (statsTarget ? `${STATS_GAMES_PATH}/${statsTarget}` : null);
+  if (!pathname) return null;
+  // Next 16's middleware adapter requires an absolute Location.
+  const target = new URL(pathname, url);
+  target.search = url.search;
+  return target;
+}
+
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   const requiresConsent = resolveRequiresConsent(req.headers, (req as any).geo?.country);
   const url = req.nextUrl;
@@ -134,6 +164,9 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
 
   registry ??= registryRequestRedirect(snapshot, url.pathname, url.search);
   if (registry) return registryRedirectResponse(registry, url, hostname);
+
+  const isrRedirect = await isrPageRedirect(url);
+  if (isrRedirect) return applySecurityHeaders(redirectWithStatus(isrRedirect, 308), isrRedirect.pathname, hostname);
 
   // Cold HTML game pages briefly wait for publication evidence. Redirects never do.
   const gamePolicyPath = /^\/(?:games|wiki|maps|checklists|quizzes|tools|codes|catalog)\//.test(url.pathname);

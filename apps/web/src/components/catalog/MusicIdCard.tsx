@@ -9,7 +9,8 @@ export type MusicIdCardSong = {
   genre: string | null;
   durationLabel: string | null;
   thumbnailUrl: string;
-  artistHref: string;
+  /** Null when the artist has no page, so the name shows as plain text. */
+  artistHref: string | null;
   genreHref: string | null;
 };
 
@@ -42,10 +43,12 @@ export function MusicIdCard({
         </div>
         <div className="min-w-0 flex-1">
           <Title className="mb-0 line-clamp-2 text-[0.95rem] font-semibold leading-snug text-foreground">{song.title}</Title>
-          {minimal ? null : (
+          {minimal ? null : song.artistHref ? (
             <Link href={song.artistHref} className="mt-0.5 block truncate text-[0.8rem] text-muted transition hover:text-accent">
               {song.artist}
             </Link>
+          ) : (
+            <p className="mb-0 mt-0.5 block truncate text-[0.8rem] text-muted">{song.artist}</p>
           )}
         </div>
       </div>

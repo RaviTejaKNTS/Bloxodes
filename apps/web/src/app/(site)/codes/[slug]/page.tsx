@@ -38,6 +38,7 @@ import {
   buildAlternates,
 } from "@/lib/seo";
 import { replaceLinkPlaceholders } from "@/lib/link-placeholders";
+import { keepLiveCodePageLinks } from "@/lib/code-page-interlinks-live";
 import { extractHowToSteps } from "@/lib/how-to";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
@@ -572,7 +573,8 @@ export default async function GamePage({ params }: Params) {
   const troubleshootMarkdown = game.troubleshoot_md ? replaceLinkPlaceholders(game.troubleshoot_md, linkMap) : "";
   const rewardsMarkdown = game.rewards_md ? replaceLinkPlaceholders(game.rewards_md, linkMap) : "";
   const findCodesMarkdown = game.find_codes_md ? replaceLinkPlaceholders(game.find_codes_md, linkMap) : "";
-  const interlinkMarkdown = game.interlinking_ai_copy_md ?? "";
+  // Stored related-codes copy can link to code pages that were removed since.
+  const interlinkMarkdown = game.interlinking_ai_copy_md ? await keepLiveCodePageLinks(game.interlinking_ai_copy_md) : "";
 
   const redeemSteps = extractHowToSteps(redeemMarkdown || game.redeem_md);
 

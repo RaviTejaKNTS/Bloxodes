@@ -128,7 +128,7 @@ export default function RobloxSeptember2026ReportPage() {
 
 
           <p className={`${body} stats-report-copy stats-report-copy-first`}>
-            <GameLink href="/stats/games/anime-dice">Anime Dice</GameLink> kept its gains through September.
+            <GameLink href="/stats/games/anime-dice-10708913337">Anime Dice</GameLink> kept its gains through September.
             Its best seven-day stretch, September 24 through 30, averaged 57,130 players online at the same time.
             That was the strongest rolling week anywhere in its September 5 through 30 player path.
           </p>
@@ -154,7 +154,7 @@ export default function RobloxSeptember2026ReportPage() {
             how much an update, returning players, or new arrivals contributed to those gains.
           </p>
           <p className={`${body} stats-report-copy`}>
-            <GameLink href="/stats/games/ball-vs-ball">Ball VS Ball</GameLink> had a similar result at a smaller scale.
+            <GameLink href="/stats/games/ball-vs-ball-10685282333">Ball VS Ball</GameLink> had a similar result at a smaller scale.
             All 19 matching-weekday comparisons rose, with a typical increase of 48.2%. Its strongest rolling week
             also came on September 24 through 30, averaging 27,151 players online. Both games kept building beyond
             a single weekend, even though their daily paths were uneven.
@@ -202,7 +202,7 @@ export default function RobloxSeptember2026ReportPage() {
             These figures describe the selected games, not all of Roblox.
           </p>
           <p className={`${body} stats-report-copy`}>
-            Sports &amp; Racing moved the other way, at +3.6%. <GameLink href="/stats/games/illegal-soccer">Illegal Soccer</GameLink>{" "}
+            Sports &amp; Racing moved the other way, at +3.6%. <GameLink href="/stats/games/illegal-soccer-10155360168">Illegal Soccer</GameLink>{" "}
             was one clear climber in that group. Eighteen of its 19 matching-weekday comparisons rose, with a typical
             increase of 12.2%. Its strongest rolling week averaged 47,549 players online. A genre can gain ground
             even while much larger groups are cooling.
@@ -220,7 +220,7 @@ export default function RobloxSeptember2026ReportPage() {
             averaged 441,367 players online; its weakest averaged 220,890.
           </p>
           <p className={`${body} stats-report-copy`}>
-            <GameLink href="/stats/games/animal-hospital">Animal Hospital</GameLink> also fell on every comparable
+            <GameLink href="/stats/games/animal-hospital-10148749921">Animal Hospital</GameLink> also fell on every comparable
             weekday, with a typical change of -23.6%. Its strongest rolling week averaged 106,662 players online,
             against 41,175 in its weakest. That happened in a month when Roblox named it <ExternalLink href="https://about.roblox.com/newsroom/2026/09/2026-roblox-innovation-awards">People's Choice and Best New Game</ExternalLink>{" "}
             at the Innovation Awards. Community recognition and a rising daily player count do not always arrive together.

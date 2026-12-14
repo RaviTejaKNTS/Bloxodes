@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { StatsGameDetailView, StatsPageShell } from "../../components/StatsViews";
 import {
   getStatsGameBySlug,
@@ -60,11 +60,11 @@ export default async function StatsGameDetailPage({ params }: PageProps) {
   const data = await getStatsGameBySlug(slug);
   if (!data) notFound();
 
+  // Old and renamed slugs get their 308 in proxy.ts, before this cached page.
+  // Redirecting here would cache it: Next 16.2 then sends Location twice on a
+  // MISS and none on a STALE hit. If the proxy lookup was slow or failed, this
+  // renders the game with its canonical URL in the metadata instead.
   const game = data.game;
-  if (slug !== game.slug) {
-    // A renamed game keeps its new slug, so tell search engines the move is permanent (308).
-    permanentRedirect(`/stats/games/${game.slug}`);
-  }
   const dateModified = statsGameLastModifiedAt(game);
 
   return (
