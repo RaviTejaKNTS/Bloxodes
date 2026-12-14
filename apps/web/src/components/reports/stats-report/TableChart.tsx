@@ -1,5 +1,10 @@
 import { useState } from 'react';
+import { statsUniverseSlug } from '@/lib/slug';
 import { compact, shortDate, pathFor, direction, type ChartProps, type ChartRow } from './shared';
+/** Stored reports may hold slugs without the universe ID; add it so links never redirect. */
+export function gameSlug(slug: string, id: number | null | undefined) {
+  return id != null ? statsUniverseSlug(slug, id) : slug;
+}
 export function TableChart({ chart }: ChartProps) {
   const [all, setAll] = useState(false);
   const genre = chart.id === 'genre-table';
@@ -12,11 +17,11 @@ export function TableChart({ chart }: ChartProps) {
   const rows = chart.id === 'top100' && !all ? chart.data.slice(0, 10) : chart.data;
   function cell(row: ChartRow, key: string) {
     if (key === 'name')
-      return row.slug ? <a href={`/stats/games/${row.slug}`} className="text-accent">
+      return row.slug ? <a href={`/stats/games/${gameSlug(row.slug, row.id)}`} className="text-accent">
         {row.name}
       </a> : row.name;
     if (key === 'biggestName')
-      return row.biggestSlug ? <a href={`/stats/games/${row.biggestSlug}`} className="text-accent">
+      return row.biggestSlug ? <a href={`/stats/games/${gameSlug(row.biggestSlug, row.biggest)}`} className="text-accent">
         {row.biggestName}
       </a> : row.biggestName;
     if (key === 'genre')
