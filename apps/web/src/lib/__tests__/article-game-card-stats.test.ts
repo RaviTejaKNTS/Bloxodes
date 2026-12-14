@@ -10,7 +10,7 @@ import type { RenderableArticleContentBlock } from "../article-blocks";
 type Row = { universe_id: number; slug: string | null; name: string | null };
 type Result = { data: Row[] | null; error: { message: string } | null };
 
-function fakeClient(tables: Record<string, Row[] | Error | { message: string }>) {
+function fakeClient(tables: Record<string, Row[] | Error | { message: string } | undefined>) {
   const calls: { table: string; select: string; ids: number[] }[] = [];
   const client = {
     from(table: string) {
