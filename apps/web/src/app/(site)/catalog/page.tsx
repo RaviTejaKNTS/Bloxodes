@@ -6,6 +6,10 @@ import Link from "next/link";
 import { CatalogCard } from "@/components/CatalogCard";
 import { resolveCatalogCardMeta, type CatalogIconKey } from "@/lib/catalog-card-meta";
 import { IndexPageStats } from "@/components/IndexPageStats";
+import { PageSidebar } from "@/components/PageSidebar";
+import { RailLinkList } from "@/components/RailLinkList";
+import { SocialShare } from "@/components/SocialShare";
+import { POPULAR_LINKS } from "@/components/hubs/HubsSidebar";
 import { CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
 import { listPublishedTopLevelCatalogPages } from "@/lib/catalog";
 import {
@@ -228,23 +232,24 @@ export default async function CatalogIndexPage() {
   const { genericCards, groupedCatalogs, total, refreshedLabel } = await buildCatalogCards();
 
   return (
-    <div className="catalog-surface space-y-10">
-      <header className="space-y-4">
-        <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">
-          Roblox catalogs organized by item type
-        </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-muted md:text-lg">
-          Browse Roblox catalog pages for free items, music IDs, admin commands, promo codes, decal IDs, and more.
-        </p>
-        <IndexPageStats
-          items={[
-            { label: `${total} catalog hub${total === 1 ? "" : "s"}`, icon: "catalog", tone: "accent" },
-            ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
-          ]}
-        />
-      </header>
+    <div className="catalog-surface grid gap-8 content-sidebar-grid">
+      <div className="min-w-0 space-y-10">
+        <header className="space-y-4">
+          <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">
+            Roblox catalogs organized by item type
+          </h1>
+          <p className="max-w-2xl text-base leading-relaxed text-muted md:text-lg">
+            Browse Roblox catalog pages for free items, music IDs, admin commands, promo codes, decal IDs, and more.
+          </p>
+          <IndexPageStats
+            items={[
+              { label: `${total} catalog hub${total === 1 ? "" : "s"}`, icon: "catalog", tone: "accent" },
+              ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
+            ]}
+          />
+        </header>
 
-      <section id="article-body" itemProp="articleBody" className="catalog-stream journey-content-stream journey-content-stream--index">
+        <section id="article-body" itemProp="articleBody" className="catalog-stream journey-content-stream journey-content-stream--articles-index">
         {genericCards.length ? (
           genericCards.map(({ id, updatedAt: _updatedAt, universeId: _universeId, universeName: _universeName, ...card }, index) => (
             <div
@@ -313,18 +318,29 @@ export default async function CatalogIndexPage() {
 
       <OtherGamesSection kind="catalog" />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "CollectionPage",
-            name: "Roblox Catalogs",
-            description: CATALOG_DESCRIPTION,
-            url: `${SITE_URL}/catalog`
-          })
-        }}
-      />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              name: "Roblox Catalogs",
+              description: CATALOG_DESCRIPTION,
+              url: `${SITE_URL}/catalog`
+            })
+          }}
+        />
+      </div>
+
+      <PageSidebar className="hidden lg:block">
+        <SocialShare
+          url={`${SITE_URL}/catalog`}
+          title={`Roblox Catalogs | ${SITE_NAME}`}
+          heading="Share this page"
+          analytics={{ contentType: "catalog_index", itemId: "index" }}
+        />
+        <RailLinkList heading="Popular pages" links={POPULAR_LINKS} />
+      </PageSidebar>
     </div>
   );
 }

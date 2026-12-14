@@ -5,7 +5,7 @@ import { load } from "cheerio";
 const navigation = vi.hoisted(() => ({ segments: [] as string[] }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ useSelectedLayoutSegments: () => navigation.segments }));
-vi.mock("@/lib/db", () => ({ listAuthors: async () => [], listPublishedChecklistsPage: vi.fn() }));
+vi.mock("@/lib/db", () => ({ listAuthors: async () => [], listPublishedChecklists: vi.fn(), listPublishedChecklistsPage: vi.fn() }));
 vi.mock("@/components/catalog/CatalogSidebarContent", () => ({ CatalogSidebarContent: () => <p>Catalog links</p> }));
 
 import AuthorsIndexPage from "@/app/(site)/authors/page";
@@ -37,11 +37,11 @@ it.each([["roblox-music-ids"], ["roblox-music-ids", "page", "2"], ["example-cata
   expect($(".catalog-main")).toHaveLength(1);
 });
 
-it.each([1, 2])("renders checklist index page %i without a rail or its main-column grid cap", currentPage => {
+it.each([1, 2])("renders checklist index page %i with one rail and its main-column grid cap", currentPage => {
   const html = renderToStaticMarkup(renderChecklistsPage({ cards: [], total: 0, totalPages: 2, currentPage, showHero: currentPage === 1 }));
-  expect(html).not.toContain("<aside");
   const $ = load(html);
-  expect($(".checklists-index-main")).toHaveLength(0);
+  expect($(".content-sidebar-grid > aside#sidebar.space-y-4")).toHaveLength(1);
+  expect($(".checklists-index-main")).toHaveLength(1);
   expect($("#article-body.journey-content-stream--index")).toHaveLength(1);
   expect($("a[href='/checklists/page/2'], a[href='/checklists']").length).toBeGreaterThan(0);
 });

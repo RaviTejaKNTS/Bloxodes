@@ -19,7 +19,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { page } = await params;
   const pageNumber = Number(page);
   if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return {};
-  const title = pageNumber > 1 ? `Roblox Articles - Page ${pageNumber}` : "Roblox Articles";
+  const title =
+    pageNumber > 1
+      ? `Game Guides, Patch Notes & Walkthroughs - Page ${pageNumber}`
+      : "Game Guides, Patch Notes & Walkthroughs";
   return {
     title,
     description: ARTICLES_DESCRIPTION,

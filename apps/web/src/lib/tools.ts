@@ -1,4 +1,7 @@
 import { catalogRangeTotal } from "@/lib/catalog-pagination";
+import { resolveModifiedAt } from "@/lib/content-dates";
+import { gameImageUrl, resolveGameCoverImage, resolveGameThumbnailImage } from "@/lib/game-images";
+import { getMinecraftToolCover } from "@/lib/minecraft-tools/covers";
 import { publicContentCache } from "@/lib/public-content-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -100,6 +103,125 @@ export type ToolListEntry = Pick<
   "id" | "code" | "title" | "seo_title" | "meta_description" | "intro_md" | "thumb_url" | "published_at" | "universe_id" | "universe"
 > & { created_at?: string; updated_at?: string; content_updated_at?: string | null };
 
+export type ToolDirectoryEntry = ToolListEntry & {
+  href?: string;
+  gameLabel?: string;
+};
+
+type GameRootRow = {
+  id: string;
+  namespace: string;
+  parent_id: string | null;
+  title: string;
+  cover_image: string | null;
+  hero_image: string | null;
+};
+
+type GameToolRow = {
+  id: string;
+  game_id: string;
+  namespace: string;
+  slug: string;
+  code: string;
+  title: string;
+  seo_title: string | null;
+  meta_description: string | null;
+  intro_md: string | null;
+  thumb_url: string | null;
+  canonical_path: string;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  content_updated_at: string | null;
+};
+
+function toolTimestampOf(value?: string | null): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+async function fetchPublishedNonRobloxTools(): Promise<ToolDirectoryEntry[]> {
+  const db = supabaseAdmin();
+  const now = new Date().toISOString();
+  const games: GameRootRow[] = [];
+
+  for (let offset = 0;; offset += 500) {
+    const { data, error } = await db
+      .from("games")
+      .select("id,namespace,parent_id,title,cover_image,hero_image")
+      .eq("is_published", true)
+      .or(`published_at.is.null,published_at.lte.${now}`)
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    games.push(...((data ?? []) as GameRootRow[]));
+    if (!data || data.length < 500) break;
+  }
+
+  const rootByNamespace = new Map<string, GameRootRow>();
+  for (const game of games) {
+    if (!game.parent_id && game.namespace !== "roblox") {
+      rootByNamespace.set(game.namespace, game);
+    }
+  }
+
+  const visibleGames = games.filter((game) => game.namespace !== "roblox" && rootByNamespace.has(game.namespace));
+  if (!visibleGames.length) return [];
+
+  const gameById = new Map(visibleGames.map((game) => [game.id, game]));
+  const ids = visibleGames.map((game) => game.id);
+  const rows: GameToolRow[] = [];
+
+  for (let start = 0; start < ids.length; start += 100) {
+    for (let offset = 0;; offset += 500) {
+      const { data, error } = await db
+        .from("game_tool_pages_view")
+        .select(
+          "id,game_id,namespace,slug,code,title,seo_title,meta_description,intro_md,thumb_url,canonical_path,published_at,created_at,updated_at,content_updated_at"
+        )
+        .in("game_id", ids.slice(start, start + 100))
+        .eq("is_published", true)
+        .or(`published_at.is.null,published_at.lte.${now}`)
+        .order("id")
+        .range(offset, offset + 499);
+      if (error) throw error;
+      rows.push(...((data ?? []) as GameToolRow[]));
+      if (!data || data.length < 500) break;
+    }
+  }
+
+  return rows
+    .filter((row) => Boolean(row.canonical_path?.trim()) && Boolean(row.title?.trim()))
+    .map((row) => {
+      const game = gameById.get(row.game_id);
+      const root = rootByNamespace.get(row.namespace);
+      const minecraftCover = row.namespace === "minecraft" ? getMinecraftToolCover(row.slug) : null;
+      const thumb =
+        minecraftCover ||
+        gameImageUrl(row.thumb_url) ||
+        resolveGameThumbnailImage({ game_hero_image: game?.hero_image ?? root?.hero_image }) ||
+        resolveGameCoverImage({ game_cover_image: game?.cover_image ?? root?.cover_image }) ||
+        null;
+
+      return {
+        id: `game:${row.id}`,
+        code: row.slug || row.code,
+        title: row.title,
+        seo_title: row.seo_title ?? row.title,
+        meta_description: row.meta_description ?? "",
+        intro_md: row.intro_md ?? "",
+        thumb_url: thumb,
+        published_at: row.published_at,
+        created_at: row.created_at ?? undefined,
+        updated_at: row.updated_at ?? undefined,
+        content_updated_at: row.content_updated_at,
+        href: row.canonical_path,
+        gameLabel: root?.title || game?.title || row.namespace
+      };
+    });
+}
+
 const cachedListPublishedTools = publicContentCache(
   async () => {
     const supabase = supabaseAdmin();
@@ -139,6 +261,61 @@ const cachedListPublishedTools = publicContentCache(
 
 export async function listPublishedTools(): Promise<ToolListEntry[]> {
   return cachedListPublishedTools();
+}
+
+const cachedListAllPublishedTools = publicContentCache(
+  async (): Promise<ToolDirectoryEntry[]> => {
+    const [robloxTools, nonRobloxTools] = await Promise.all([
+      listPublishedTools(),
+      fetchPublishedNonRobloxTools()
+    ]);
+
+    const merged = new Map<string, ToolDirectoryEntry>();
+    for (const tool of robloxTools) {
+      const href = `/tools/${tool.code}`;
+      merged.set(href, {
+        ...tool,
+        href,
+        gameLabel: "Roblox"
+      });
+    }
+    for (const tool of nonRobloxTools) {
+      const href = tool.href ?? `/tools/${tool.code}`;
+      if (!merged.has(href)) {
+        merged.set(href, tool);
+      }
+    }
+
+    return [...merged.values()].sort(
+      (a, b) =>
+        toolTimestampOf(resolveModifiedAt(b)) - toolTimestampOf(resolveModifiedAt(a)) ||
+        a.title.localeCompare(b.title)
+    );
+  },
+  ["listAllPublishedTools-v1"],
+  {
+    revalidate: 3600,
+    tags: ["tools-index"]
+  }
+);
+
+export async function listAllPublishedTools(): Promise<ToolDirectoryEntry[]> {
+  return cachedListAllPublishedTools();
+}
+
+export async function listAllPublishedToolsPage(
+  page: number,
+  pageSize: number
+): Promise<{ tools: ToolDirectoryEntry[]; total: number; totalPages: number; latestUpdatedAt: string | null }> {
+  const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+  const safePageSize = Math.max(1, pageSize);
+  const allTools = await cachedListAllPublishedTools();
+  const total = allTools.length;
+  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+  const offset = (safePage - 1) * safePageSize;
+  const tools = allTools.slice(offset, offset + safePageSize);
+  const latestUpdatedAt = allTools.length ? resolveModifiedAt(allTools[0]) : null;
+  return { tools, total, totalPages, latestUpdatedAt };
 }
 
 export async function listPublishedToolsPage(

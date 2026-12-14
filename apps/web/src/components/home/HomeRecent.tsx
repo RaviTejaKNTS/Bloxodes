@@ -46,7 +46,7 @@ function checklistPercent(page: RecentPage, totals: Record<string, number>): num
   return done ? Math.round((done / total) * 100) : null;
 }
 
-/** D2: the last pages this visitor opened. Renders nothing for first-time visitors. */
+/** The last pages this visitor opened. Renders nothing for first-time visitors. */
 export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string, number> }) {
   const [pages, setPages] = useState<RecentPage[]>([]);
 
@@ -60,7 +60,7 @@ export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string
     <section aria-labelledby="home-recent-heading">
       <div className="mb-3 flex items-center gap-2">
         <History className="h-4 w-4 text-muted" aria-hidden />
-        <h2 id="home-recent-heading" className="mb-0 text-base font-semibold text-foreground">
+        <h2 id="home-recent-heading" className="mb-0 text-sm font-semibold text-foreground">
           Pick up where you left off
         </h2>
         <button
@@ -69,12 +69,12 @@ export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string
             clearRecentPages();
             setPages([]);
           }}
-          className="ml-auto text-sm text-muted hover:text-foreground"
+          className="ml-auto text-xs font-medium text-muted transition-colors hover:text-foreground"
         >
           Clear
         </button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {pages.map((page, index) => {
           const [label, Icon] = KIND_LABELS[page.kind] ?? KIND_LABELS.wiki;
           const percent = checklistPercent(page, checklistTotals);
@@ -83,25 +83,27 @@ export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string
               key={page.href}
               href={page.href}
               className={cn(
-                "group flex items-center gap-3 rounded-lg border border-border/70 bg-card p-3 transition-colors hover:border-accent/60",
+                "group flex min-w-0 items-center gap-3 rounded-lg border border-border/75 bg-card p-3 transition-colors hover:border-foreground/25 hover:bg-surface-muted/35",
                 index > 1 && "hidden sm:flex"
               )}
             >
-              <span className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface-muted">
-                <CardImage src={page.image} alt="" />
+              <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border/50 bg-surface-muted">
+                <CardImage src={page.image} alt="" fallback="/android-chrome-192x192.png" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-accent">
-                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                  <Icon className="h-3 w-3 shrink-0" aria-hidden />
                   {label}
                 </span>
-                <span className="block truncate text-sm font-semibold text-foreground group-hover:text-accent">{page.title}</span>
+                <span className="block truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent">
+                  {page.title}
+                </span>
                 {percent !== null ? (
-                  <span className="mt-1 flex items-center gap-2">
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-muted">
+                  <span className="mt-1.5 flex items-center gap-2">
+                    <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface-muted">
                       <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
                     </span>
-                    <span className="text-xs text-muted">{percent}%</span>
+                    <span className="text-[11px] tabular-nums text-muted">{percent}%</span>
                   </span>
                 ) : (
                   <span className="block text-xs text-muted">Opened {formatDistanceToNowStrict(page.at)} ago</span>

@@ -1,35 +1,34 @@
+import { formatDistanceToNow } from "date-fns";
 import { ToolCard } from "@/components/ToolCard";
-import { listPublishedTools, listPublishedToolsPage, type ToolListEntry } from "@/lib/tools";
-import { TOOLS_DESCRIPTION, SITE_URL } from "@/lib/seo";
+import { listAllPublishedToolsPage, type ToolDirectoryEntry } from "@/lib/tools";
+import { SITE_NAME, SITE_URL, TOOLS_DESCRIPTION } from "@/lib/seo";
 import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
-import { resolveModifiedAt } from "@/lib/content-dates";
-import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
+import { PageSidebar } from "@/components/PageSidebar";
+import { RailLinkList, type RailLink } from "@/components/RailLinkList";
+import { SocialShare } from "@/components/SocialShare";
 
-const PAGE_SIZE = 20;
+export const TOOLS_PAGE_SIZE = 20;
+export const TOOLS_DIRECTORY_TITLE = "Game Tools & Calculators";
+
+const TOOLS_SIDEBAR_LINKS: RailLink[] = [
+  { href: "/games/roblox", title: "Roblox hub", description: "Roblox platform guide, game wikis, item collections and live activity." },
+  { href: "/wiki", title: "Game wikis", description: "Items, characters, maps and progression across covered games." },
+  { href: "/codes", title: "Roblox codes", description: "Active codes and rewards for popular Roblox games." },
+  { href: "/articles", title: "Game guides & walkthroughs", description: "Step-by-step guides, tier lists, error fixes and patch notes." },
+  { href: "/stats", title: "Live Roblox stats", description: "See which Roblox games players are in right now." },
+  { href: "/catalog", title: "Roblox catalogs", description: "Free items, music IDs, decal IDs, color codes and admin commands." }
+];
 
 type PageData = {
-  tools: ToolListEntry[];
+  tools: ToolDirectoryEntry[];
   total: number;
   totalPages: number;
   latestUpdatedAt: string | null;
 };
 
 async function loadPage(pageNumber: number): Promise<PageData> {
-  const [{ tools, total }, allTools] = await Promise.all([
-    listPublishedToolsPage(pageNumber, PAGE_SIZE),
-    listPublishedTools()
-  ]);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const latestUpdatedAt =
-    allTools.reduce<string | null>((latestValue, tool) => {
-      const candidate = resolveModifiedAt(tool);
-      if (!candidate) return latestValue;
-      if (!latestValue) return candidate;
-      return new Date(candidate) > new Date(latestValue) ? candidate : latestValue;
-    }, null) ?? null;
-
-  return { tools, total, totalPages, latestUpdatedAt };
+  return listAllPublishedToolsPage(pageNumber, TOOLS_PAGE_SIZE);
 }
 
 function ToolsPageView({
@@ -40,81 +39,120 @@ function ToolsPageView({
   showHero,
   latestUpdatedAt
 }: {
-  tools: ToolListEntry[];
+  tools: ToolDirectoryEntry[];
   total: number;
   totalPages: number;
   currentPage: number;
   showHero: boolean;
   latestUpdatedAt: string | null;
 }) {
-  return (
-    <div className="space-y-10">
-      {showHero ? (
-        <header className="space-y-4">
-          <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">
-            Roblox tools and calculators to plan faster
-          </h1>
-          <UpdatedTimestamp value={latestUpdatedAt} />
-          <p className="max-w-2xl text-base leading-relaxed text-muted md:text-lg">
-            Currency converters, planning helpers, and utilities built to stay current with our latest data and guides.
-          </p>
-          <IndexPageStats
-            items={[
-              { label: `${total} tools published`, icon: "tools", tone: "accent" },
-              ...(latestUpdatedAt ? [{ label: "Freshness from latest tool", icon: "clock" as const }] : [])
-            ]}
-          />
-        </header>
-      ) : (
-        <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent/80">Roblox Utilities</p>
-          <h1 className="text-3xl font-semibold text-foreground">Roblox utilities</h1>
-          <UpdatedTimestamp value={latestUpdatedAt} />
-          <p className="text-sm text-muted">Page {currentPage} of {totalPages}</p>
-        </header>
-      )}
+  const latestDate = latestUpdatedAt ? new Date(latestUpdatedAt) : null;
+  const refreshedLabel =
+    latestDate && !Number.isNaN(latestDate.getTime())
+      ? formatDistanceToNow(latestDate, { addSuffix: true })
+      : null;
+  const canonicalPath = currentPage > 1 ? `/tools/page/${currentPage}` : "/tools";
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
 
-      <section id="article-body" itemProp="articleBody" role="list" className="journey-content-stream journey-content-stream--index">
-        {tools.length ? (
-          tools.map((tool, index) => (
-            <div
-              key={tool.id ?? tool.code}
-              role="listitem"
-              data-journey-item
-              className="h-full"
-              data-analytics-event="select_item"
-              data-analytics-item-list-name="tools_index"
-              data-analytics-item-id={tool.code}
-              data-analytics-item-name={tool.title}
-              data-analytics-position={index + 1}
-              data-analytics-content-type="tool"
-            >
-              <ToolCard tool={tool} />
-            </div>
-          ))
+  return (
+    <div className="grid gap-8 content-sidebar-grid">
+      <div className="min-w-0 space-y-8">
+        {showHero ? (
+          <header className="space-y-3 border-b border-border/60 pb-6">
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground md:text-4xl">
+              {TOOLS_DIRECTORY_TITLE}
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted md:text-base">
+              {TOOLS_DESCRIPTION}
+            </p>
+            <IndexPageStats
+              items={[
+                { label: `${total.toLocaleString("en-US")} tools published`, icon: "tools", tone: "accent" },
+                ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
+              ]}
+            />
+          </header>
         ) : (
-          <div className="rounded-2xl border border-dashed border-border/60 bg-surface/60 p-8 text-center text-muted">
-            No tools have been published yet. Check back soon.
-          </div>
+          <header className="space-y-2 border-b border-border/60 pb-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent/80">Game Tools</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.02em] text-foreground">{TOOLS_DIRECTORY_TITLE}</h1>
+            <p className="text-sm text-muted">
+              {total.toLocaleString("en-US")} tools published · Page {currentPage} of {totalPages}
+            </p>
+          </header>
         )}
 
-        <PagePagination basePath="/tools" currentPage={currentPage} totalPages={totalPages} />
-      </section>
+        <section
+          id="article-body"
+          aria-label="Game tools"
+          itemProp="articleBody"
+          role="list"
+          className="journey-content-stream journey-content-stream--tools-index"
+        >
+          {tools.length ? (
+            tools.map((tool, index) => {
+              const href = tool.href ?? `/tools/${tool.code}`;
+              return (
+                <div
+                  key={tool.id ?? href}
+                  role="listitem"
+                  data-journey-item
+                  className="h-full"
+                  data-analytics-event="select_item"
+                  data-analytics-item-list-name="tools_index"
+                  data-analytics-item-id={tool.code}
+                  data-analytics-item-name={tool.title}
+                  data-analytics-position={(currentPage - 1) * TOOLS_PAGE_SIZE + index + 1}
+                  data-analytics-content-type="tool"
+                >
+                  <ToolCard tool={tool} href={href} eyebrow={tool.gameLabel} titleAs="h2" />
+                </div>
+              );
+            })
+          ) : (
+            <div className="rounded-lg border border-dashed border-border/60 bg-surface/60 p-8 text-center text-sm text-muted">
+              No tools have been published yet. Check back soon.
+            </div>
+          )}
 
-      {showHero ? (
+          <PagePagination basePath="/tools" currentPage={currentPage} totalPages={totalPages} />
+        </section>
+
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "CollectionPage",
-              name: "Roblox Tools & Calculators",
+              name: currentPage === 1 ? TOOLS_DIRECTORY_TITLE : `${TOOLS_DIRECTORY_TITLE} - Page ${currentPage}`,
               description: TOOLS_DESCRIPTION,
-              url: `${SITE_URL}/tools`
-            })
+              url: canonicalUrl,
+              inLanguage: "en-US",
+              isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+              mainEntity: {
+                "@type": "ItemList",
+                numberOfItems: tools.length,
+                itemListElement: tools.map((tool, index) => ({
+                  "@type": "ListItem",
+                  position: (currentPage - 1) * TOOLS_PAGE_SIZE + index + 1,
+                  name: tool.title,
+                  url: `${SITE_URL}${tool.href ?? `/tools/${tool.code}`}`
+                }))
+              }
+            }).replace(/</g, "\\u003c")
           }}
         />
-      ) : null}
+      </div>
+
+      <PageSidebar className="hidden lg:block">
+        <SocialShare
+          url={canonicalUrl}
+          title={TOOLS_DIRECTORY_TITLE}
+          heading="Share this page"
+          analytics={{ contentType: "tools_index", itemId: currentPage > 1 ? `page-${currentPage}` : "index" }}
+        />
+        <RailLinkList heading="Popular pages" links={TOOLS_SIDEBAR_LINKS} />
+      </PageSidebar>
     </div>
   );
 }

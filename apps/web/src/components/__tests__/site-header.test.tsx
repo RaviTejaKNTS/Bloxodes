@@ -32,19 +32,26 @@ beforeEach(() => {
 });
 
 describe("site header", () => {
-  it("server-renders every section link in a sticky bar with search, More and account", () => {
+  it("server-renders the desktop icon rail without an aside and a sticky mobile top bar", () => {
     const container = render();
-    const header = container.querySelector("header")!;
-    expect(header.className).toContain("sticky");
-    expect(header.className).toContain("top-0");
-    const primary = container.querySelector('nav[aria-label="Primary"]');
+    // Mediavine and index-rail tests expect PageSidebar to be the only <aside> on a page.
+    expect(container.querySelector("aside")).toBeNull();
+
+    const rail = container.querySelector("[data-site-rail]")!;
+    const primary = rail.querySelector('nav[aria-label="Primary"]');
     expect(hrefs(primary)).toEqual(siteNavLinks.map((link) => link.href));
     expect(primary?.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/wiki");
-    expect(container.querySelector('button[aria-label="Search"][data-search-trigger]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="More"]')?.getAttribute("aria-expanded")).toBe("false");
-    // All links fit by default, so More shows only below md.
-    expect(container.querySelector('button[aria-label="More"]')?.className).toContain("md:hidden");
-    expect(container.textContent).toContain("Account");
+    expect(rail.querySelector('button[aria-label="Search"][data-search-trigger]')).not.toBeNull();
+    expect(rail.textContent).toContain("Theme");
+    expect(rail.textContent).toContain("Account");
+
+    const header = container.querySelector("header.site-header")!;
+    expect(header.className).toContain("sticky");
+    expect(header.className).toContain("top-0");
+    expect(header.className).toContain("md:hidden");
+    expect(header.querySelector('button[aria-label="Search"][data-search-trigger]')).not.toBeNull();
+    expect(header.querySelector('button[aria-label="More"]')?.getAttribute("aria-expanded")).toBe("false");
+    expect(header.querySelector('button[aria-label="More"]')?.className).toContain("md:hidden");
   });
 
   it("keeps the closed More drawer in the HTML with every section and theme", () => {
@@ -60,7 +67,7 @@ describe("site header", () => {
   it("uses the Roblox fallback in server HTML on game URLs before a bridge publishes", () => {
     navigation.pathname = "/wiki/gta-5/vehicles";
     const container = render();
-    expect(hrefs(container.querySelector('nav[aria-label="Primary"]'))).toEqual(siteNavLinks.map(link => link.href));
+    expect(hrefs(container.querySelector('nav[aria-label="Primary"]'))).toEqual(siteNavLinks.map((link) => link.href));
     for (const link of siteNavLinks) expect(hrefs(container.querySelector("#site-more-drawer"))).toContain(link.href);
   });
 });

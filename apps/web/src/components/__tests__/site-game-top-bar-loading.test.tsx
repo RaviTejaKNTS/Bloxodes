@@ -23,3 +23,19 @@ it("removes the reserved row after the API resolves a franchise page to null", a
     await act(async () => root.unmount());
   }
 });
+
+it("does not fetch /api/game-top-nav on home or static routes", async () => {
+  state.pathname = "/";
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SiteGameTopBarClient />));
+    expect(container.innerHTML).toBe("");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {
+    state.pathname = "/games/gta";
+    await act(async () => root.unmount());
+  }
+});

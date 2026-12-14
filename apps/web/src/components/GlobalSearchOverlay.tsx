@@ -124,7 +124,7 @@ export function GlobalSearchOverlay({ linkPaths = {}, gameMenus = [] }: { linkPa
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-border/70 bg-background shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-border bg-card [box-shadow:var(--shadow-float)]"
       >
         <UnifiedSearch pageScope={resolveSearchScope(pathname, linkPaths, gameMenus)} autoFocus onNavigate={closeOverlay} onClose={closeOverlay} />
       </div>

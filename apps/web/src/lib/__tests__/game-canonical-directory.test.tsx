@@ -41,7 +41,7 @@ async function directory() {
   const paths = $("#article-body a[data-journey-item]").map((_, card) => $(card).attr("href")).get();
   expect(list.numberOfItems).toBe(paths.length);
   expect(list.itemListElement.map((entry: { url: string }) => entry.url)).toEqual(paths.map(path => `https://bloxodes.com${path}`));
-  expect($("#article-body a[href='/wiki']")).toHaveLength(1);
+  expect($("#article-body a[href='/games/roblox']")).toHaveLength(1);
   expect($("#article-body a[href='/puzzles']")).toHaveLength(1);
   return { $, paths, list };
 }
@@ -49,7 +49,7 @@ async function directory() {
 describe("games directory canonical links", () => {
   it("uses the same franchise and single-game destinations in cards and ItemList", async () => {
     const { paths } = await directory();
-    expect(paths).toEqual(["/wiki", "/wiki/future-game", "/games/gta", "/games/minecraft", "/games/red-dead", "/puzzles"]);
+    expect(paths).toEqual(["/games/roblox", "/wiki/future-game", "/games/gta", "/games/minecraft", "/games/red-dead", "/puzzles"]);
   });
 
   it("follows published root changes across requests without changing module state", async () => {
@@ -65,7 +65,7 @@ describe("games directory canonical links", () => {
 
   it("keeps Roblox and puzzles when no non-Roblox roots are published", async () => {
     state.roots = [];
-    expect((await directory()).paths).toEqual(["/wiki", "/puzzles"]);
+    expect((await directory()).paths).toEqual(["/games/roblox", "/puzzles"]);
   });
 
   it("keeps card order and stored artwork aligned with the schema", async () => {

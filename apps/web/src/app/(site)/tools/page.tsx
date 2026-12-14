@@ -1,25 +1,24 @@
-import { OtherGamesSection } from "@/components/games/OtherGamesSection";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TOOLS_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
-import { loadToolsPageData, renderToolsPage } from "./page-data";
+import { TOOLS_DIRECTORY_TITLE, loadToolsPageData, renderToolsPage } from "./page-data";
 
 export const revalidate = 21600;
 
 export const metadata: Metadata = {
-  title: `Roblox Tools & Calculators | ${SITE_NAME}`,
+  title: `${TOOLS_DIRECTORY_TITLE} | ${SITE_NAME}`,
   description: TOOLS_DESCRIPTION,
   alternates: buildAlternates(`${SITE_URL}/tools`),
   openGraph: {
     type: "website",
     url: `${SITE_URL}/tools`,
-    title: `Roblox Tools & Calculators | ${SITE_NAME}`,
+    title: `${TOOLS_DIRECTORY_TITLE} | ${SITE_NAME}`,
     description: TOOLS_DESCRIPTION,
     siteName: SITE_NAME
   },
   twitter: {
     card: "summary_large_image",
-    title: `Roblox Tools & Calculators | ${SITE_NAME}`,
+    title: `${TOOLS_DIRECTORY_TITLE} | ${SITE_NAME}`,
     description: TOOLS_DESCRIPTION
   }
 };
@@ -30,12 +29,12 @@ export default async function ToolsPage() {
     notFound();
   }
 
-  return <>{await renderToolsPage({
+  return renderToolsPage({
     tools,
     total,
     totalPages,
     currentPage: 1,
     showHero: true,
     latestUpdatedAt
-  })}<OtherGamesSection kind="tool" /></>;
+  });
 }

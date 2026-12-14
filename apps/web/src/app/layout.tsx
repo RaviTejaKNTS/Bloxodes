@@ -78,7 +78,7 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className="dark" data-theme="dark">
-      <body className="min-h-screen bg-background text-foreground transition-colors duration-300">
+      <body className="min-h-screen bg-background text-foreground">
         <ThemeBootstrap />
         <>
           {children}

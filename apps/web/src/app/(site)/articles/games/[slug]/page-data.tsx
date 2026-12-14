@@ -4,14 +4,18 @@ import { formatDistanceToNow } from "date-fns";
 import { ArticleCard } from "@/components/ArticleCard";
 import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
+import { PageSidebar } from "@/components/PageSidebar";
+import { RailLinkList } from "@/components/RailLinkList";
+import { SocialShare } from "@/components/SocialShare";
+import { POPULAR_LINKS } from "@/components/hubs/HubsSidebar";
 import {
   listPublishedArticlesByArticleGameSlugPage,
   type ArticleGameSummary,
   type ArticleWithRelations
 } from "@/lib/db";
-import { ARTICLES_DESCRIPTION, SITE_URL, breadcrumbJsonLd, buildAlternates } from "@/lib/seo";
+import { SITE_URL, breadcrumbJsonLd, buildAlternates } from "@/lib/seo";
 
-export const ARTICLE_GAME_PAGE_SIZE = 20;
+export const ARTICLE_GAME_PAGE_SIZE = 21;
 
 export type ArticleGamePageData = {
   game: ArticleGameSummary;
@@ -66,95 +70,110 @@ export function renderArticleGamePage({
   const pageTitle = `${game.title} articles`;
 
   return (
-    <div className="space-y-10">
-      <header className="space-y-4">
-        <nav aria-label="Breadcrumb" className="text-xs uppercase tracking-[0.22em] text-muted">
-          <ol className="flex flex-wrap items-center gap-2">
-            <li>
-              <Link href="/" className="font-semibold transition hover:text-accent">
-                Home
-              </Link>
-            </li>
-            <li className="text-muted/60" aria-hidden>
-              &gt;
-            </li>
-            <li>
-              <Link href="/articles" className="font-semibold transition hover:text-accent">
-                Articles
-              </Link>
-            </li>
-            <li className="text-muted/60" aria-hidden>
-              &gt;
-            </li>
-            <li className="font-semibold text-foreground/80">{pageTitle}</li>
-          </ol>
-        </nav>
-        <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">{pageTitle}</h1>
-        <p className="max-w-2xl text-base text-muted md:text-lg">{description}</p>
-        <IndexPageStats
-          items={[
-            { label: `${total} articles`, icon: "articles", tone: "accent" },
-            ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
-          ]}
-        />
-      </header>
+    <div className="grid gap-8 content-sidebar-grid">
+      <div className="min-w-0 space-y-8">
+        <header className="space-y-3 border-b border-border/60 pb-6">
+          <nav aria-label="Breadcrumb" className="text-xs uppercase tracking-[0.22em] text-muted">
+            <ol className="flex flex-wrap items-center gap-2">
+              <li>
+                <Link href="/" className="font-semibold transition hover:text-accent">
+                  Home
+                </Link>
+              </li>
+              <li className="text-muted/60" aria-hidden>
+                &gt;
+              </li>
+              <li>
+                <Link href="/articles" className="font-semibold transition hover:text-accent">
+                  Articles
+                </Link>
+              </li>
+              <li className="text-muted/60" aria-hidden>
+                &gt;
+              </li>
+              <li className="font-semibold text-foreground/80">{pageTitle}</li>
+            </ol>
+          </nav>
+          <h1 className="text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground md:text-4xl">{pageTitle}</h1>
+          <p className="max-w-2xl text-sm text-muted md:text-base">{description}</p>
+          <IndexPageStats
+            items={[
+              { label: `${total.toLocaleString("en-US")} articles`, icon: "articles", tone: "accent" },
+              ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
+            ]}
+          />
+        </header>
 
-      <section id="article-body" itemProp="articleBody" className="journey-content-stream journey-content-stream--index">
-        <h2 className="text-xl font-semibold text-foreground">Latest {game.title} posts</h2>
-        {articles.length ? (
-          articles.map((article, index) => (
-            <div
-              key={article.id}
-              data-journey-item
-              className="h-full"
+        <section id="article-body" aria-label={`Latest ${game.title} posts`} itemProp="articleBody" className="journey-content-stream journey-content-stream--articles-index">
+          {articles.length ? (
+            articles.map((article, index) => (
+              <div
+                key={article.id}
+                data-journey-item
+                className="h-full"
                 data-analytics-event="select_item"
                 data-analytics-item-list-name="article_game_index"
                 data-analytics-item-id={article.slug}
                 data-analytics-item-name={article.title}
                 data-analytics-position={index + 1}
                 data-analytics-content-type="article"
-            >
-              <ArticleCard article={article} />
+              >
+                <ArticleCard article={article} />
+              </div>
+            ))
+          ) : (
+            <div className="rounded-lg border border-dashed border-border/60 bg-surface/60 p-8 text-center text-sm text-muted">
+              Articles will appear here after publication.
             </div>
-          ))
-        ) : (
-          <div className="rounded-2xl border border-dashed border-border/60 bg-surface/60 p-8 text-center text-sm text-muted">
-            Articles will appear here after publication.
-          </div>
-        )}
+          )}
 
-        <PagePagination basePath={`/articles/games/${game.slug}`} currentPage={currentPage} totalPages={totalPages} />
-      </section>
+          <PagePagination basePath={`/articles/games/${game.slug}`} currentPage={currentPage} totalPages={totalPages} />
+        </section>
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify([
-            breadcrumbJsonLd([
-              { name: "Home", url: SITE_URL },
-              { name: "Articles", url: `${SITE_URL}/articles` },
-              { name: pageTitle, url: canonicalUrl }
-            ]),
-            {
-              "@context": "https://schema.org",
-              "@type": "CollectionPage",
-              name: pageTitle,
-              description,
-              url: canonicalUrl,
-              mainEntity: {
-                "@type": "ItemList",
-                numberOfItems: articles.length,
-                itemListElement: articles.map((article, index) => ({
-                  "@type": "ListItem",
-                  position: index + 1,
-                  name: article.title,
-                  url: `${SITE_URL}/articles/${article.slug}`
-                }))
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              breadcrumbJsonLd([
+                { name: "Home", url: SITE_URL },
+                { name: "Articles", url: `${SITE_URL}/articles` },
+                { name: pageTitle, url: canonicalUrl }
+              ]),
+              {
+                "@context": "https://schema.org",
+                "@type": "CollectionPage",
+                name: pageTitle,
+                description,
+                url: canonicalUrl,
+                mainEntity: {
+                  "@type": "ItemList",
+                  numberOfItems: articles.length,
+                  itemListElement: articles.map((article, index) => ({
+                    "@type": "ListItem",
+                    position: index + 1,
+                    name: article.title,
+                    url: `${SITE_URL}/articles/${article.slug}`
+                  }))
+                }
               }
-            }
-          ])
-        }}
-      />
+            ])
+          }}
+        />
+      </div>
+
+      <PageSidebar className="hidden lg:block">
+        <SocialShare
+          url={canonicalUrl}
+          title={pageTitle}
+          heading="Share this page"
+          analytics={{ contentType: "article_game_index", itemId: game.slug }}
+        />
+        <RailLinkList
+          heading="Popular pages"
+          links={POPULAR_LINKS}
+          footer={{ href: "/articles", label: "All articles" }}
+        />
+      </PageSidebar>
     </div>
   );
 }

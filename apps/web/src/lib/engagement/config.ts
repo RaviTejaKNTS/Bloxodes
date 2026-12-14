@@ -11,11 +11,29 @@ export const ROBLOX_CHECKLISTS: ChecklistConfig = {
   intro: "Actionable runbooks for your favorite experiences so you can mark off tasks, rewards, and codes as you play.",
   description: CHECKLISTS_DESCRIPTION, progressNamespace: ""
 };
+export const GAME_CHECKLISTS: ChecklistConfig = {
+  basePath: "/checklists",
+  title: "Game Checklists & 100% Trackers",
+  heading: "Game Checklists & 100% Trackers",
+  intro: CHECKLISTS_DESCRIPTION,
+  description: CHECKLISTS_DESCRIPTION,
+  progressNamespace: ""
+};
 export const ROBLOX_QUIZZES: QuizConfig = {
   basePath: "/quizzes", title: "Roblox Quizzes", homePath: "/",
   heading: "Roblox quizzes to test in-game knowledge",
   intro: "Quick, replayable quizzes built from in-game mechanics, NPCs, and regions. Pick a game and take a 15-question run.",
   description: QUIZZES_DESCRIPTION, progressNamespace: "", progress: DEFAULT_QUIZ_PROGRESS
+};
+export const GAME_QUIZZES: QuizConfig = {
+  basePath: "/quizzes",
+  title: "Game Quizzes & Trivia",
+  homePath: "/",
+  heading: "Game Quizzes & Trivia",
+  intro: QUIZZES_DESCRIPTION,
+  description: QUIZZES_DESCRIPTION,
+  progressNamespace: "",
+  progress: DEFAULT_QUIZ_PROGRESS
 };
 
 export function gameChecklistConfig(namespace: string, canonicalPath: string): ChecklistConfig {

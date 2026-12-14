@@ -20,15 +20,15 @@ export function HomeChecklistProgress({ slug, total }: { slug: string; total: nu
 
   return (
     <span className="mt-1.5 block">
-      <span className="flex items-center justify-between gap-3 text-xs">
+      <span className="flex items-center justify-between gap-3 text-xs tabular-nums">
         {done ? (
-          <span className="font-semibold text-emerald-600 dark:text-emerald-400">You're {percent}% there</span>
+          <span className="font-medium text-emerald-600 dark:text-emerald-400">You&apos;re {percent}% there</span>
         ) : (
           <span className="text-muted">Not started</span>
         )}
         <span className="text-muted">{done ? `${done} / ${tasks}` : `${tasks} tasks`}</span>
       </span>
-      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-muted">
+      <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-muted">
         <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
       </span>
     </span>

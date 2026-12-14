@@ -218,32 +218,61 @@ async function loadUniverseIcons(ids: Array<number | null>): Promise<Map<number,
   );
 }
 
-async function latestActiveCodes(page: CodePageWithCounts, limit: number) {
-  const codes = await listCodesForCodePage(page.id);
+async function latestActiveCodes(
+  page: CodePageWithCounts,
+  limit: number,
+  cache: Map<string, Promise<Awaited<ReturnType<typeof listCodesForCodePage>>>>
+) {
+  let pending = cache.get(page.id);
+  if (!pending) {
+    pending = listCodesForCodePage(page.id);
+    cache.set(page.id, pending);
+  }
+  const codes = await pending;
   return codes
     .filter((code) => code.status === "active" && code.code)
     .sort((a, b) => timeOf(b.first_seen_at, 0) - timeOf(a.first_seen_at, 0))
     .slice(0, limit);
 }
 
-export async function loadHomePageData() {
-  const [statsHome, recentCodePages, wikiPages, eventsPayload, quizzes, tools, counts, articles, checklists, puzzles, catalogPages, publishedGames] =
-    await Promise.all([
-      load("stats home", () => getStatsHome()),
-      loadOptional("recent code pages", () => loadRecentCodePages(8), []),
-      load("wiki pages", () => listPublishedWikiPages()),
-      loadOptional("events", () => buildEventsCards(), { cards: [], total: 0, refreshedLabel: null }),
-      loadOptional("quizzes", () => listPublishedQuizzes(), []),
-      loadOptional("tools", () => listPublishedTools(), []),
-      load("content counts", () => getContentCounts()),
-      loadOptional("articles", () => listPublishedArticles(7), []),
-      loadOptional("checklists", () => listPublishedChecklists(200), []),
-      loadOptional("puzzles", () => listPublishedPuzzlePages(), []),
-      loadOptional("catalog pages", () => listPublishedTopLevelCatalogPages(), []),
-      loadOptional("games", () => listGameCards(), [])
-    ]);
+function cleanRewardText(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/\s*Show (?:more|less)\s*$/i, "").trim();
+  return cleaned || null;
+}
 
-  const reports = await loadOptional("stats reports", () => listStatsReports(), []);
+export async function loadHomePageData() {
+  const [
+    statsHome,
+    recentCodePages,
+    wikiPages,
+    eventsPayload,
+    quizzes,
+    tools,
+    counts,
+    articles,
+    checklists,
+    puzzles,
+    catalogPages,
+    publishedGames,
+    reports
+  ] = await Promise.all([
+    load("stats home", () => getStatsHome({ lightweight: true })),
+    loadOptional("recent code pages", () => loadRecentCodePages(8), []),
+    load("wiki pages", () => listPublishedWikiPages()),
+    loadOptional("events", () => buildEventsCards(), { cards: [], total: 0, refreshedLabel: null }),
+    loadOptional("quizzes", () => listPublishedQuizzes(), []),
+    loadOptional("tools", () => listPublishedTools(), []),
+    load("content counts", () => getContentCounts()),
+    loadOptional("articles", () => listPublishedArticles(7), []),
+    loadOptional("checklists", () => listPublishedChecklists(200), []),
+    loadOptional("puzzles", () => listPublishedPuzzlePages(), []),
+    loadOptional("catalog pages", () => listPublishedTopLevelCatalogPages(), []),
+    loadOptional("games", () => listGameCards(), []),
+    loadOptional("stats reports", () => listStatsReports(), [])
+  ]);
+
+  const codesCache = new Map<string, Promise<Awaited<ReturnType<typeof listCodesForCodePage>>>>();
 
   // Lookups by Roblox universe, used to join every page type to its game.
   const wikiByUniverse = new Map<number, WikiListEntry>();
@@ -298,7 +327,7 @@ export async function loadHomePageData() {
       const quiz = quizByUniverse.get(universeId);
       const event = eventByUniverse.get(universeId);
       const gameTools = toolsByUniverse.get(universeId) ?? [];
-      const latest = codePage ? await loadOptional("game codes", () => latestActiveCodes(codePage, 3), []) : [];
+      const latest = codePage ? await loadOptional("game codes", () => latestActiveCodes(codePage, 3, codesCache), []) : [];
       return {
         universeId,
         name: stats?.displayName || gameNameFromWiki(wiki),
@@ -325,13 +354,13 @@ export async function loadHomePageData() {
   const newCodes: HomeCode[] = (
     await Promise.all(
       recentCodePages.map(async (page) => {
-        const [code] = await loadOptional("latest codes", () => latestActiveCodes(page, 1), []);
+        const [code] = await loadOptional("latest codes", () => latestActiveCodes(page, 1, codesCache), []);
         if (!code) return null;
         const universeId = page.universe_id ?? -1;
         const wiki = wikiByUniverse.get(universeId);
         return {
           code: code.code,
-          reward: code.rewards_text,
+          reward: cleanRewardText(code.rewards_text),
           gameName: page.name.replace(/\s+codes$/i, ""),
           href: `/codes/${page.slug}`,
           icon: codeIcons.get(universeId) ?? statsByUniverse.get(universeId)?.iconUrl ?? wiki?.icon_url ?? page.cover_image ?? null,
@@ -339,7 +368,9 @@ export async function loadHomePageData() {
         } satisfies HomeCode;
       })
     )
-  ).filter((code): code is HomeCode => Boolean(code));
+  )
+    .filter((code): code is HomeCode => Boolean(code))
+    .slice(0, 6);
 
   // Events: live, starting soon and just ended.
   const now = Date.now();
@@ -382,11 +413,11 @@ export async function loadHomePageData() {
   const guides: HomeGuide[] = articles.map((article) => ({
     slug: article.slug,
     title: article.title,
-    gameName: article.universe?.display_name ?? article.universe?.name ?? null,
+    gameName: article.game_title?.trim() || article.universe?.display_name || article.universe?.name || null,
     image: article.cover_image
   }));
 
-  const recentWikis: HomeWiki[] = wikiPages.slice(0, 6).map((page) => ({
+  const recentWikis: HomeWiki[] = wikiPages.slice(0, 5).map((page) => ({
     slug: page.slug,
     title: page.title,
     image: wikiCover(page),
@@ -454,7 +485,8 @@ export async function loadHomePageData() {
     )
   );
 
-  const franchises: HomeFranchise[] = publishedGames.map(game => ({
+  const totalFranchises = publishedGames.length;
+  const franchises: HomeFranchise[] = publishedGames.slice(0, 6).map(game => ({
     href: game.href, name: game.title, image: game.image, hubLabel: game.title,
     links: game.pages.filter(page => page.href !== game.href).slice(0, 3).map(page => ({ href: page.href, label: page.title }))
   }));
@@ -509,7 +541,7 @@ export async function loadHomePageData() {
       links: topWikis.map((wiki) => ({ href: `/wiki/${wiki.slug}`, label: wiki.title })),
       more: { href: "/wiki", label: `All ${counts.wiki.toLocaleString("en-US")} wikis` }
     },
-    ...franchises.map(game => ({ title: game.name, icon: "wiki" as const, links: game.links, more: { href: game.href, label: game.name } }))
+    ...franchises.slice(0, 3).map(game => ({ title: game.name, icon: "wiki" as const, links: game.links, more: { href: game.href, label: game.name } }))
   ];
 
   return {
@@ -540,6 +572,7 @@ export async function loadHomePageData() {
     moreQuizzes,
     checklists: homeChecklists,
     franchises,
+    totalFranchises,
     puzzles: homePuzzles,
     directory
   };

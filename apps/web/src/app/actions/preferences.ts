@@ -17,7 +17,11 @@ function mergePreferences(
 export async function updateThemePreference(nextTheme: Theme) {
   const theme = normalizeTheme(nextTheme) ?? "dark";
   const cookieStore = await cookies();
-  cookieStore.set(THEME_COOKIE, theme, { path: "/", maxAge: ONE_YEAR_SECONDS });
+  // ThemeToggle writes document.cookie before invoking this action; skip redundant Set-Cookie
+  // so Next.js doesn't force a full RSC re-render of the current page on every theme switch.
+  if (cookieStore.get(THEME_COOKIE)?.value !== theme) {
+    cookieStore.set(THEME_COOKIE, theme, { path: "/", maxAge: ONE_YEAR_SECONDS });
+  }
 
   const user = await getSessionUser();
 
@@ -50,32 +54,4 @@ export async function updateThemePreference(nextTheme: Theme) {
   }
 
   return { stored: true };
-}
-
-export async function getThemePreference() {
-  const user = await getSessionUser();
-
-  if (!user) {
-    return { theme: null };
-  }
-
-  const supabase = supabaseAdmin();
-  const { data: appUser, error } = await supabase
-    .from("app_users")
-    .select("preferences")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    return { theme: null, error: error.message };
-  }
-
-  const storedTheme = normalizeTheme((appUser?.preferences as Record<string, unknown> | null)?.theme as string | null);
-
-  if (storedTheme) {
-    const cookieStore = await cookies();
-    cookieStore.set(THEME_COOKIE, storedTheme, { path: "/", maxAge: ONE_YEAR_SECONDS });
-  }
-
-  return { theme: storedTheme ?? null };
 }

@@ -5,53 +5,54 @@ description: Public Roblox live database with readable editorial content and com
 tokens:
   color:
     background:
-      light: "rgb(237 240 248)"
-      dark: "rgb(5 5 5)"
+      light: "rgb(246 245 242)"
+      dark: "rgb(16 16 16)"
     surface:
-      light: "rgb(226 229 243)"
-      dark: "rgb(13 13 13)"
+      light: "rgb(255 255 255)"
+      dark: "rgb(25 25 25)"
     surfaceMuted:
-      light: "rgb(212 215 231)"
-      dark: "rgb(22 22 22)"
+      light: "rgb(236 234 229)"
+      dark: "rgb(34 34 34)"
     foreground:
-      light: "rgb(32 38 60)"
-      dark: "rgb(238 241 247)"
+      light: "rgb(20 20 19)"
+      dark: "rgb(242 242 238)"
     muted:
-      light: "rgb(110 118 146)"
-      dark: "rgb(164 173 190)"
+      light: "rgb(92 91 86)"
+      dark: "rgb(157 156 149)"
     border:
-      light: "rgb(198 202 224)"
-      dark: "rgb(52 52 52)"
+      light: "rgb(212 210 204)"
+      dark: "rgb(48 48 46)"
     accent:
-      light: "rgb(79 70 229)"
-      dark: "rgb(132 169 255)"
+      light: "rgb(36 86 214)"
+      dark: "rgb(117 172 255)"
     sidebar:
       background:
-        light: "hsl(220 14% 96%)"
-        dark: "hsl(0 0% 7%)"
+        light: "hsl(50 17% 93%)"
+        dark: "hsl(0 0% 8%)"
       accent:
-        light: "hsl(220 13% 91%)"
-        dark: "hsl(0 0% 12%)"
+        light: "hsl(43 16% 89%)"
+        dark: "hsl(0 0% 13%)"
       border:
-        light: "hsl(220 12% 84%)"
-        dark: "hsl(0 0% 19%)"
+        light: "hsl(45 9% 82%)"
+        dark: "hsl(60 2% 18%)"
   typography:
     family: "Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
     body: "text-[1.05rem] md:text-[1.09rem] leading-relaxed"
-    sidebar: "13px medium"
-    sectionLabel: "11px uppercase"
+    sidebar: "14px medium"
+    sectionLabel: "12px semibold"
   radius:
-    compact: "0.1875rem"
-    panel: "0.25rem"
+    compact: "4px"
+    panel: "8px"
   layout:
-    topBarHeight: "3.5rem"
+    desktopLeftRailWidth: "56px (expands to 240px as overlay on hover/focus)"
+    mobileTopBarHeight: "48px"
     rightRailWidth: "21rem (336px) from 1200px"
     contentTopPaddingDesktop: "2.5rem"
     contentTopPaddingTablet: "2rem"
     contentTopPaddingMobile: "1.5rem"
   icons:
     library: "lucide-react"
-    sidebarSize: "14px"
+    sidebarSize: "19px"
 ---
 
 # Bloxodes Design System
@@ -67,15 +68,15 @@ The shell may take inspiration from Notion-style product surfaces: quiet navigat
 - Use clean, restrained shadcn-style primitives for interface surfaces: navigation items, search inputs, buttons, cards, badges, tabs, sheets, dialogs, dropdowns, tooltips, loading states, and empty states.
 - Prefer plain page layouts with strong content hierarchy. Let reusable components carry the product/database feel.
 - Avoid heavy custom decorative layouts inside shadcn primitives. Compose primitives simply and override only enough to match Bloxodes tokens.
-- Site navigation is the sticky top bar (`SiteHeader`): section links on one line, search, the theme button and the account button. The theme button becomes a More button, which opens the More drawer, on phones or whenever some links don't fit. There is no left sidebar, so the main column gets the full width. Keep nav items quiet: compact text links, subtle hover/active fills and no borders.
-- Content pages put one right rail (`PageSidebar`) beside the main column. From 1200px it is a fixed `21rem` (336px), which leaves room for Mediavine's 300px sticky sidebar ads; from 1024px the columns split `3fr / 1.25fr`. Keep rail content short so the first sidebar ad shows early. From 1024px, body text is 20px and text blocks stop at 52rem (about 830px); cards, tables, images and widgets use the full main column. Full-width paragraphs made text pages shorter and cost ads.
+- Site navigation (`SiteHeader`) uses a fixed 56px left icon rail on desktop (`>= 768px`, rendered as a `<div data-site-rail>` containing `<nav aria-label="Primary">`, never an `<aside>`) that expands as a 240px overlay on hover or keyboard focus without pushing page content. On phones (`< 768px`), navigation uses a sticky 48px top bar (`header.site-header`) and a slide-up More sheet (`#site-more-drawer`), with no fixed bottom tab bar so bottom anchor ads remain unobstructed. Keep nav items quiet: compact rows, subtle hover/active fills, accent icon on the current route, and no borders.
+- Content pages put one right rail (`PageSidebar`) beside the main column. From 1200px it is a fixed `21rem` (336px), which leaves at least 728px for the main column beside the 56px left rail and room for Mediavine's 300px sticky sidebar ads; from 1024px the columns split `3fr / 1.25fr`. Keep rail content short so the first sidebar ad shows early. From 1024px, body text is 20px and text blocks stop at 52rem (about 830px); cards, tables, images and widgets use the full main column. Full-width paragraphs made text pages shorter and cost ads.
 
 ## Layout
 
 - Main content starts with the same vertical rhythm across page families: `py-6 md:py-8 xl:py-10`.
-- Every section link stays in the server HTML. Top bar links that don't fit wrap out of view, and the More drawer (a right-side sheet on every screen size) lists them all. Keep the drawer compact and readable rather than full-screen.
-- The header and More drawer always show the same 11 section links, on every page. Game-specific links never go there.
-- Game and catalog pages can add a second bar under the header (`SiteGameTopBar`). On a game page it shows that game's name and one plain link per page type it has (Wiki, Articles, Codes, Gameplay Checklist, Quiz, Map), plus a Tools menu, for Roblox and non-Roblox alike. Articles links to the game's article list, never to single articles. Pages without contextual links, and franchise pages spanning several games, show no second bar.
+- Every section link stays in the server HTML, both in the desktop left rail (`<nav aria-label="Primary">`) and in the hidden More sheet (`#site-more-drawer`, `<nav aria-label="Browse">`).
+- The desktop rail and More sheet always show the same 11 section links, on every page. Game-specific links never go there.
+- Game and catalog pages can add a flush section bar above `<main>` (`SiteGameTopBar`), modeled after a quiet tab strip with a bottom accent indicator. On a game page it shows that game's name and one plain link per page type it has (Wiki, Articles, Codes, Gameplay Checklist, Quiz, Map), plus a Tools menu, for Roblox and non-Roblox alike. Articles links to the game's article list, never to single articles. Pages without contextual links, and franchise pages spanning several games, show no section bar.
 - Index pages (`/catalog`, `/tools`, `/stats`, `/checklists`, `/authors`, `/games` and the other section indexes) use the full page with no rail. Card grids use `.journey-content-stream--index`: 2 per row from 640px, 3 from 1024px, 4 from 1280px.
 - `Give feedback` sits with the footer's company links on every screen size.
 - The homepage has no rail. From 1280px some of its blocks share a row in pairs; see Advertising in `bloxodes-docs/overview.md` for why each block stays a separate element.

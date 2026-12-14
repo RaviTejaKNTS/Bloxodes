@@ -1,12 +1,9 @@
-import { OtherGamesSection } from "@/components/games/OtherGamesSection";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { loadToolsPageData, renderToolsPage } from "../../page-data";
+import { TOOLS_DIRECTORY_TITLE, loadToolsPageData, renderToolsPage } from "../../page-data";
 import { TOOLS_DESCRIPTION, buildAlternates } from "@/lib/seo";
-import { buildPageParams } from "@/lib/static-params";
 
 export const revalidate = 21600;
-const MAX_STATIC_PAGES = 10;
 
 type PageProps = {
   params: Promise<{ page: string }>;
@@ -20,7 +17,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { page } = await params;
   const pageNumber = Number(page);
   if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return {};
-  const title = pageNumber > 1 ? `Roblox Tools & Calculators - Page ${pageNumber}` : "Roblox Tools & Calculators";
+  const title = pageNumber > 1 ? `${TOOLS_DIRECTORY_TITLE} - Page ${pageNumber}` : TOOLS_DIRECTORY_TITLE;
   return {
     title,
     description: TOOLS_DESCRIPTION,
@@ -41,12 +38,12 @@ export default async function ToolsPaginatedPage({ params }: PageProps) {
     notFound();
   }
 
-  return <>{await renderToolsPage({
+  return renderToolsPage({
     tools,
     total,
     totalPages,
     currentPage: pageNumber,
     showHero: pageNumber === 1,
     latestUpdatedAt
-  })}<OtherGamesSection kind="tool" /></>;
+  });
 }

@@ -10,7 +10,7 @@ vi.mock("next/link", () => ({
   default: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>
 }));
 import { SiteGameTopBarClient } from "@/components/SiteGameTopBarClient";
-import { parseGameTopNavPath } from "@/lib/game-top-nav-path";
+import { canHaveGameTopNav, parseGameTopNavPath } from "@/lib/game-top-nav-path";
 
 const gameNav: GameTopNavContext = {
   gameName: "Blox Fruits",
@@ -140,5 +140,36 @@ describe("shared game top nav pathname parser", () => {
 
   it("rejects malformed URL encoding without throwing during render", () => {
     expect(parseGameTopNavPath("/wiki/%E0%A4%A")).toBeNull();
+  });
+
+  it.each([
+    "/",
+    "/about",
+    "/articles",
+    "/articles/page/2",
+    "/codes",
+    "/wiki",
+    "/catalog",
+    "/tools",
+    "/stats",
+    "/stats/games",
+    "/stats/items/123",
+    "/stats/reports/2026-10",
+    "/authors/jane",
+    "/puzzles/wordle"
+  ])("skips game top nav lookups on non-game path %s", (pathname) => {
+    expect(canHaveGameTopNav(pathname)).toBe(false);
+  });
+
+  it.each([
+    "/wiki/blox-fruits",
+    "/codes/blox-fruits",
+    "/articles/blox-fruits-guide",
+    "/maps/gta5",
+    "/games/gta",
+    "/catalog/gta-5-weapons",
+    "/stats/games/blox-fruits-994732206"
+  ])("allows game top nav lookups on candidate path %s", (pathname) => {
+    expect(canHaveGameTopNav(pathname)).toBe(true);
   });
 });

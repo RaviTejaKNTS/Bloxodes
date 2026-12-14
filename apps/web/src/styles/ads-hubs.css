@@ -58,7 +58,7 @@
 #article-body.home-stream {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 3rem 2rem;
+  gap: 3.5rem 2rem;
 }
 #article-body.home-stream > * {
   grid-column: 1 / -1;
@@ -74,6 +74,9 @@
   }
   #article-body.home-stream > .home-col-5 {
     grid-column: span 5;
+  }
+  #article-body.home-stream > .home-col-6 {
+    grid-column: span 6;
   }
   #article-body.home-stream > .home-col-7 {
     grid-column: span 7;

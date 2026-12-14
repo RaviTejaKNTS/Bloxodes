@@ -1,14 +1,20 @@
-import { OtherGamesSection } from "@/components/games/OtherGamesSection";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { buildAlternates, SITE_URL } from "@/lib/seo";
-import { loadWikiIndexPageData, renderWikiIndexPage } from "../../index-page-data";
-import { wikiIndexOptions, wikiIndexQuery, type WikiSearchParams } from "@/lib/wiki-index-options";
-import { WIKI_INDEX_DESCRIPTION } from "../../index-content";
+import {
+  loadAllWikiIndexPageData,
+  renderWikiDirectoryPage,
+  WIKI_DIRECTORY_DESCRIPTION,
+  WIKI_DIRECTORY_TITLE
+} from "../../index-page-data";
 
 export const revalidate = 21600;
 
-type PageProps = { params: Promise<{ page: string }>; searchParams?: Promise<WikiSearchParams> };
+export async function generateStaticParams() {
+  return [];
+}
+
+type PageProps = { params: Promise<{ page: string }> };
 
 function parsePage(value: string) {
   if (!/^[1-9]\d*$/.test(value)) notFound();
@@ -17,26 +23,34 @@ function parsePage(value: string) {
   return page;
 }
 
-export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const page = parsePage((await params).page);
-  const title = `Roblox Game Wikis - Page ${page}`;
+  const title = `${WIKI_DIRECTORY_TITLE} - Page ${page}`;
   const url = `${SITE_URL}${page === 1 ? "/wiki" : `/wiki/page/${page}`}`;
   return {
     title,
-    ...(wikiIndexQuery(wikiIndexOptions(await searchParams)) ? { robots: { index: false, follow: true } } : {}),
-    description: WIKI_INDEX_DESCRIPTION,
+    description: WIKI_DIRECTORY_DESCRIPTION,
     alternates: buildAlternates(url),
-    openGraph: { type: "website", title, description: WIKI_INDEX_DESCRIPTION, url, images: [`${SITE_URL}/Bloxodes.png`] },
-    twitter: { card: "summary_large_image", title, description: WIKI_INDEX_DESCRIPTION, images: [`${SITE_URL}/Bloxodes.png`] }
+    openGraph: {
+      type: "website",
+      title,
+      description: WIKI_DIRECTORY_DESCRIPTION,
+      url,
+      images: [`${SITE_URL}/Bloxodes.png`]
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: WIKI_DIRECTORY_DESCRIPTION,
+      images: [`${SITE_URL}/Bloxodes.png`]
+    }
   };
 }
 
-export default async function WikiPaginatedPage({ params, searchParams }: PageProps) {
+export default async function WikiPaginatedPage({ params }: PageProps) {
   const page = parsePage((await params).page);
-  const filters = await searchParams;
-  const query = wikiIndexQuery(wikiIndexOptions(filters));
-  if (page === 1) permanentRedirect(query ? `/wiki?${query}#game-wikis` : "/wiki");
-  const data = await loadWikiIndexPageData(page, filters);
+  if (page === 1) permanentRedirect("/wiki");
+  const data = await loadAllWikiIndexPageData(page);
   if (page > data.totalPages) notFound();
-  return <>{await renderWikiIndexPage(data)}<OtherGamesSection kind="wiki" /></>;
+  return renderWikiDirectoryPage(data);
 }

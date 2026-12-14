@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 // that reads searchParams on the server must keep its query, so its path has to
 // be listed in that rule's exceptions. Keep these lists equal to the live rule
 // (see bloxodes-docs/infrastructure/cloudflare.md#query-strings).
-const QUERY_KEPT_EXACT = ["/wiki", "/wiki/"];
+const QUERY_KEPT_EXACT = ["/wiki", "/wiki/", "/games/roblox", "/games/roblox/"];
 const QUERY_KEPT_PREFIXES = [
   "/api",
   "/auth",
@@ -31,7 +31,8 @@ const QUERY_KEPT_PREFIXES = [
   "/stats/games",
   "/stats/items",
   "/stats/creators",
-  "/wiki/page/"
+  "/wiki/page/",
+  "/games/roblox/page/"
 ];
 
 const APP_DIR = fileURLToPath(new URL("../../app/", import.meta.url));

@@ -7,15 +7,12 @@ import {
   HomeDirectory,
   HomeEvents,
   HomeFranchises,
-  HomeGameShelf,
   HomeGuides,
   HomeHero,
   HomeNewCodes,
   HomePuzzles,
   HomeQuiz,
-  HomeRecentWikis,
-  HomeSectionTiles,
-  HomeTodayStrip
+  HomeRecentWikis
 } from "@/components/home/HomeBlocks";
 import { HomeGameSwitcher } from "@/components/home/HomeGameSwitcher";
 import { HomeRecent } from "@/components/home/HomeRecent";
@@ -58,9 +55,18 @@ export default async function HomePage() {
     "home-col-7",
     "home-col-5"
   );
-  const [wikisCol, shelfCol] = pair(data.recentWikis.length > 0, data.shelfGames.length > 0, "home-col-5", "home-col-7");
-  const [quizCol, checklistsCol] = pair(Boolean(data.quiz), data.checklists.length > 0, "home-col-7", "home-col-5");
-  const [franchiseCol, puzzlesCol] = pair(data.franchises.length > 0, data.puzzles.length > 0, "home-col-8", "home-col-4");
+  const [wikisCol, checklistsCol] = pair(
+    data.recentWikis.length > 0,
+    data.checklists.length > 0,
+    "home-col-6",
+    "home-col-6"
+  );
+  const [franchiseCol, puzzlesCol] = pair(
+    data.franchises.length > 0,
+    data.puzzles.length > 0,
+    "home-col-8",
+    "home-col-4"
+  );
 
   const structuredData = JSON.stringify({
     "@context": "https://schema.org",
@@ -86,25 +92,22 @@ export default async function HomePage() {
   });
 
   return (
-    <div className="space-y-6 md:space-y-8">
+    <div className="space-y-8 md:space-y-10">
       <HomeHero data={data} />
-      <HomeTodayStrip data={data} />
       <HomeRecent checklistTotals={data.checklistTotals} />
 
       {/* Mediavine places in-content ads between the direct children of #article-body. */}
-      <div id="article-body" className="home-stream pt-4 md:pt-6">
-        <HomeGameSwitcher games={data.gamePanels} />
+      <div id="article-body" className="home-stream pt-2 md:pt-4">
         <HomeNewCodes data={data} className={codesCol} />
         <HomeEvents data={data} className={eventsCol} />
-        <HomeSectionTiles data={data} />
-        <HomeCatalog data={data} />
+        <HomeGameSwitcher games={data.gamePanels} />
         <HomeGuides data={data} />
+        <HomeCatalog data={data} />
         <HomeRecentWikis data={data} className={wikisCol} />
-        <HomeGameShelf data={data} className={shelfCol} />
-        <HomeQuiz data={data} className={quizCol} />
         <HomeChecklists data={data} className={checklistsCol} />
         <HomeFranchises data={data} className={franchiseCol} />
         <HomePuzzles data={data} className={puzzlesCol} />
+        <HomeQuiz data={data} />
         <HomeDirectory data={data} />
       </div>
 

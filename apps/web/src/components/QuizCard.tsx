@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FiCheck, FiClock } from "react-icons/fi";
+import { Check, Clock, HelpCircle } from "lucide-react";
 import { DEFAULT_QUIZ_PROGRESS, ROBLOX_QUIZZES } from "@/lib/engagement/config";
 import { loadQuizProgressIndex, type QuizProgressState } from "@/lib/quiz-progress-client";
 import { ContentCard } from "@/components/ContentCard";
@@ -13,12 +13,24 @@ type QuizCardProps = {
   title: string;
   summary: string;
   gameName: string | null;
+  gameLabel?: string | null;
   coverImage: string | null;
   updatedAt: string | null;
   updatedLabel: string | null;
+  titleAs?: "h2" | "h3" | "p";
 };
 
-export function QuizCard({ code, title, gameName, coverImage, updatedLabel, href, progressEndpoint = DEFAULT_QUIZ_PROGRESS.progressEndpoint }: QuizCardProps) {
+export function QuizCard({
+  code,
+  title,
+  gameName,
+  gameLabel,
+  coverImage,
+  updatedLabel,
+  href,
+  progressEndpoint = DEFAULT_QUIZ_PROGRESS.progressEndpoint,
+  titleAs
+}: QuizCardProps) {
   const [progressState, setProgressState] = useState<QuizProgressState>({ status: "loading" });
   const normalizedCode = code.trim().toLowerCase();
 
@@ -46,25 +58,35 @@ export function QuizCard({ code, title, gameName, coverImage, updatedLabel, href
         ? "15 questions"
         : "Checking progress";
   const scoreLabel = hasCompleted ? `${progress!.lastScore}/${progress!.lastTotal}` : null;
+  const displayTitle = title.trim() || (gameName ? `${gameName} Quiz` : "Game Quiz");
 
   return (
     <ContentCard
       type="quiz"
       href={href ?? `${ROBLOX_QUIZZES.basePath}/${code}`}
-      title={gameName ? `${gameName} Quiz` : title}
-      image={{ src: coverImage, alt: gameName || title, ratio: "1:1" }}
+      eyebrow={gameLabel ?? undefined}
+      title={displayTitle}
+      titleAs={titleAs}
+      titleClassName="line-clamp-none text-[1rem] leading-snug tracking-[-0.01em]"
+      image={{ src: coverImage, alt: gameName || displayTitle, ratio: "1:1" }}
+      imageFallback={
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-muted px-4 text-center text-muted">
+          <HelpCircle aria-hidden className="h-7 w-7" strokeWidth={1.6} />
+          <span className="line-clamp-2 text-sm font-semibold text-foreground/80">{displayTitle}</span>
+        </div>
+      }
       meta={
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/70">
             <span className="inline-flex items-center gap-1.5">
-              {hasCompleted ? <FiCheck aria-hidden className="h-3.5 w-3.5 text-green-400" /> : null}
+              {hasCompleted ? <Check aria-hidden className="h-3.5 w-3.5 text-emerald-500" strokeWidth={2} /> : null}
               <span>{statusLabel}</span>
             </span>
-            {scoreLabel ? <span>Last score: {scoreLabel}</span> : null}
+            {scoreLabel ? <span className="tabular-nums">Last score: {scoreLabel}</span> : null}
           </div>
           {updatedLabel ? (
-            <p className="mb-0 inline-flex items-center gap-1 text-xs text-foreground/70">
-              <FiClock aria-hidden className="h-3 w-3" />
+            <p className="mb-0 inline-flex items-center gap-1.5 text-xs text-foreground/70 tabular-nums">
+              <Clock aria-hidden className="h-3 w-3 shrink-0" strokeWidth={1.75} />
               <span>{updatedLabel}</span>
             </p>
           ) : null}
