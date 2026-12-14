@@ -1,22 +1,28 @@
 import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-const state = vi.hoisted(() => ({ moved: false }));
+const state = vi.hoisted(() => ({ moved: false, failWikis: false }));
 vi.mock("server-only", () => ({}));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), cache: (fn: unknown) => fn }));
 vi.mock("@/lib/game-landing", () => ({ getGameLandingForLinks: async (namespace: string) => ({ path: namespace === "gta" && state.moved ? "/games/gta" : `/${namespace}/wiki` }) }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: () => ({ from: () => {
-  const query = { select: () => query, eq: () => query, gt: () => query, not: () => query, order: () => query, limit: async () => ({ data: [], error: null }) };
+  const query = { select: () => query, eq: () => query, gt: () => query, not: () => query, or: () => query, in: () => query, order: () => query, range: async () => ({ data: [], error: null }), limit: async () => ({ data: [], error: null }) };
   return query;
 } }) }));
 vi.mock("@/lib/db", () => ({ listPublishedArticles: async () => [], listPublishedChecklists: async () => [] }));
-vi.mock("@/lib/quizzes", () => ({ listPublishedQuizzes: async () => [] }));
-vi.mock("@/lib/tools", () => ({ listPublishedTools: async () => [] }));
+vi.mock("@/lib/tools", () => ({ listPublishedTools: async () => [], listAllPublishedTools: async () => [] }));
 vi.mock("@/lib/stats", () => ({ getStatsHome: async () => ({ topGames: [], risers: [], totals: {}, platformChart: { points: [] } }) }));
-vi.mock("@/lib/content-counts", () => ({ getContentCounts: async () => ({ codes: 0, wiki: 0 }) }));
-vi.mock("@/lib/wiki", () => ({ listPublishedWikiPages: async () => [] }));
-vi.mock("@/lib/puzzles", () => ({ listPublishedPuzzlePages: async () => [] }));
+vi.mock("@/lib/content-counts", () => ({ getContentCounts: async () => ({ codes: 0, wiki: 0, articles: 0, checklists: 0, quizzes: 0, tools: 0 }) }));
+vi.mock("@/lib/wiki-index", () => ({
+  listAllPublishedWikis: async () => {
+    if (state.failWikis) throw new Error("wiki read failed");
+    return [];
+  }
+}));
+vi.mock("@/lib/engagement/directory", () => ({
+  listPublishedNonRobloxChecklists: async () => [],
+  listPublishedNonRobloxQuizzes: async () => []
+}));
 vi.mock("@/lib/catalog", () => ({ listPublishedTopLevelCatalogPages: async () => [] }));
-vi.mock("@/app/(site)/events/page-data", () => ({ buildEventsCards: async () => ({ cards: [] }) }));
 import { loadHomePageData } from "../home-page-data";
 import { hubsSidebarLinksFor, HubsSidebarLayout } from "@/components/hubs/HubsSidebar";
 import GamesPage from "@/app/(site)/games/page";
@@ -35,4 +41,13 @@ it("includes every published root with the same home card and directory contract
   const markup = renderToStaticMarkup(page);
   expect(markup).not.toContain("<aside");
   for (const game of games) expect(markup).toContain(`href="${game.href}"`);
+});
+
+it("rejects homepage load when the wiki directory read fails", async () => {
+  state.failWikis = true;
+  try {
+    await expect(loadHomePageData()).rejects.toThrow("wiki read failed");
+  } finally {
+    state.failWikis = false;
+  }
 });

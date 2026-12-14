@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { PublicSiteProviders } from "@/components/PublicSiteProviders";
 import { SiteShell } from "@/components/SiteShell";
+import { SiteGameTopBar } from "@/components/SiteGameTopBar";
 import { SITE_URL, organizationJsonLd, siteJsonLd } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -26,7 +27,9 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       enableLocalConsent={enableLocalConsent}
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
-      <SiteShell>{children}</SiteShell>
+      <SiteShell topBar={<SiteGameTopBar />}>
+        <div className="site-container py-6 md:py-8 xl:py-10">{children}</div>
+      </SiteShell>
     </PublicSiteProviders>
   );
 }

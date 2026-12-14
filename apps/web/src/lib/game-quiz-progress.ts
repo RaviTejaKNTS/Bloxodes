@@ -15,8 +15,46 @@ export async function handleGameQuizProgress(request: Request, namespace: string
     if (!user) return json({error:"Unauthorized"},401);
     const payload = request.method === "GET" ? null : await request.json().catch(()=>null);
     const code = request.method === "GET" ? new URL(request.url).searchParams.get("code") : payload?.code;
-    if (typeof code !== "string" || !code.startsWith(`${namespace}:`) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(code.slice(namespace.length+1))) return json({error:"Invalid quiz code."},400);
     const sb = supabaseAdmin();
+    if (request.method === "GET" && (!code || !code.trim())) {
+      const { data: rows, error: listError } = await sb
+        .from("game_quiz_progress")
+        .select("quiz_page_id,seen_question_ids,last_score,last_total")
+        .eq("user_id", user.id)
+        .eq("namespace", namespace);
+      if (listError) throw listError;
+      const savedRows = (rows ?? []) as Array<{
+        quiz_page_id: string;
+        seen_question_ids?: unknown;
+        last_score?: number | null;
+        last_total?: number | null;
+      }>;
+      if (!savedRows.length) return json({ progress: [] });
+      const pageIds = [...new Set(savedRows.map((row) => row.quiz_page_id).filter(Boolean))];
+      const { data: pages, error: pagesError } = await sb
+        .from("game_quiz_pages_view")
+        .select("id,slug")
+        .eq("namespace", namespace)
+        .in("id", pageIds);
+      if (pagesError) throw pagesError;
+      const slugById = new Map(
+        ((pages ?? []) as Array<{ id: string; slug: string }>).map((row) => [row.id, row.slug])
+      );
+      const progress = savedRows
+        .map((row) => {
+          const slug = slugById.get(row.quiz_page_id);
+          if (!slug) return null;
+          return {
+            code: `${namespace}:${slug}`,
+            seenCount: Array.isArray(row.seen_question_ids) ? row.seen_question_ids.length : 0,
+            lastScore: typeof row.last_score === "number" ? row.last_score : null,
+            lastTotal: typeof row.last_total === "number" ? row.last_total : null
+          };
+        })
+        .filter(Boolean);
+      return json({ progress });
+    }
+    if (typeof code !== "string" || !code.startsWith(`${namespace}:`) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(code.slice(namespace.length+1))) return json({error:"Invalid quiz code."},400);
     const { data: page,error } = await sb.from("game_quiz_pages_view").select("id,quiz_data").eq("namespace",namespace).eq("slug",code.slice(namespace.length+1)).maybeSingle();
     if (error) throw error;
     if (!page) return json({error:"Unknown quiz."},404);

@@ -1,0 +1,437 @@
+/*
+ * Bloxodes app shell, modeled after Pragnatics / stack127UI:
+ * - Desktop (>=768px): fixed 56px icon rail on the left that expands as an
+ *   overlay on hover/focus (never pushing the content column, so Mediavine's
+ *   336px right ad sidebar and 728px+ content width stay intact).
+ * - Mobile (<768px): sticky top bar + slide-up "More" sheet. No fixed bottom
+ *   tab bar, so Mediavine / Nitro bottom anchor ads never collide.
+ */
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: rgb(var(--color-accent));
+  color: rgb(var(--color-background));
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+/* ---------- desktop icon rail (overlay on hover/focus) ---------- */
+
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  width: var(--rail-width);
+  overflow: hidden;
+  background: hsl(var(--sidebar-background));
+  border-right: 1px solid hsl(var(--sidebar-border));
+  transition:
+    width 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@media (min-width: 768px) {
+  .rail {
+    display: flex;
+  }
+}
+
+.rail:hover,
+.rail:has(:focus-visible) {
+  width: var(--sidebar-open-width);
+  box-shadow: var(--shadow-float);
+}
+
+.railHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin: 0 8px;
+  padding: 0 7px;
+  border-radius: var(--radius-md);
+  flex: 1;
+  min-width: 0;
+  color: hsl(var(--sidebar-foreground));
+  transition: background-color 120ms ease;
+}
+
+.brand:hover {
+  background: hsl(var(--sidebar-accent));
+}
+
+/* Real Bloxodes app icon in the 56px rail; real wordmark when expanded. */
+.brandMark,
+.brandWordmark {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  transition: opacity 140ms ease;
+}
+
+.brandMark {
+  left: 7px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--sidebar-border));
+  object-fit: cover;
+  opacity: 1;
+}
+
+.brandWordmark {
+  left: 9px;
+  height: 28px;
+  width: auto;
+  max-width: none;
+  opacity: 0;
+}
+
+.rail:hover .brandMark,
+.rail:has(:focus-visible) .brandMark {
+  opacity: 0;
+}
+
+.rail:hover .brandWordmark,
+.rail:has(:focus-visible) .brandWordmark {
+  opacity: 1;
+}
+
+.onDark {
+  display: none;
+}
+
+.onLight {
+  display: block;
+}
+
+:global(.dark) .onDark {
+  display: block;
+}
+
+:global(.dark) .onLight {
+  display: none;
+}
+
+.divider {
+  height: 1px;
+  margin: 0 12px;
+  background: hsl(var(--sidebar-border));
+  flex-shrink: 0;
+}
+
+.railScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: none;
+}
+
+.railScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.railFooter {
+  flex-shrink: 0;
+  padding: 8px 0 12px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  height: 36px;
+  margin: 0 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: rgb(var(--color-muted));
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.item:hover {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-foreground));
+}
+
+.item:focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: -2px;
+}
+
+.item[data-active="true"] {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-foreground));
+}
+
+.item[data-active="true"] .icon {
+  color: rgb(var(--color-accent));
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 19px;
+  height: 19px;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.rail:hover .label,
+.rail:has(:focus-visible) .label {
+  opacity: 1;
+}
+
+.kbd {
+  margin-left: auto;
+  padding: 2px 5px;
+  border: 1px solid hsl(var(--sidebar-border));
+  border-radius: var(--radius-sm);
+  color: rgb(var(--color-muted));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.rail:hover .kbd,
+.rail:has(:focus-visible) .kbd {
+  opacity: 1;
+}
+
+/* Theme row/icon CSS switching (no hydration flash). */
+.themeLightOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.themeDarkOnly {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.themeIconLightOnly {
+  display: block;
+}
+
+.themeIconDarkOnly {
+  display: none;
+}
+
+:global(.dark) .themeLightOnly,
+:global(.dark) .themeIconLightOnly {
+  display: none;
+}
+
+:global(.dark) .themeDarkOnly {
+  display: inline-flex;
+}
+
+:global(.dark) .themeIconDarkOnly {
+  display: block;
+}
+
+/* ---------- mobile top bar (<768px only) ---------- */
+
+.mobileHeader {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: var(--safe-top);
+  border-bottom: 1px solid hsl(var(--sidebar-border));
+  background: hsl(var(--sidebar-background) / 0.9);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+@media (min-width: 768px) {
+  .mobileHeader {
+    display: none;
+  }
+}
+
+.mobileHeaderInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--topbar-height);
+  padding: 0 8px 0 16px;
+}
+
+.mobileActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: rgb(var(--color-muted));
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.iconButton:hover {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-foreground));
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: -2px;
+}
+
+/* ---------- main page column ---------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-left: var(--rail-width);
+  }
+}
+
+/* ---------- mobile bottom sheet (More drawer) ---------- */
+
+.sheetPanel {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 100001;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 82svh;
+  padding: 0 0 calc(1rem + var(--safe-bottom));
+  border-top: 1px solid hsl(var(--sidebar-border));
+  border-radius: 14px 14px 0 0;
+  background: hsl(var(--sidebar-background));
+  color: hsl(var(--sidebar-foreground));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow-float);
+}
+
+@media (min-width: 768px) {
+  .sheetPanel {
+    inset: 0 0 0 auto;
+    width: min(22rem, 92vw);
+    max-height: none;
+    height: 100%;
+    border-top: 0;
+    border-left: 1px solid hsl(var(--sidebar-border));
+    border-radius: 0;
+    padding: 1rem 0;
+  }
+}
+
+.sheetHandle {
+  width: 36px;
+  height: 4px;
+  margin: 10px auto 4px;
+  border-radius: 999px;
+  background: rgb(var(--color-border));
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .sheetHandle {
+    display: none;
+  }
+}
+
+.sheetItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  height: 42px;
+  margin: 0 8px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: rgb(var(--color-muted));
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.sheetItem:hover {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-foreground));
+}
+
+.sheetItem[data-active="true"] {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-foreground));
+}
+
+.sheetItem[data-active="true"] .icon {
+  color: rgb(var(--color-accent));
+}

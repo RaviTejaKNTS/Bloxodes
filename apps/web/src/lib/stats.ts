@@ -1981,7 +1981,60 @@ function mapPlatformTrendRow(row: PlatformTrendRow): StatsChartPoint {
   };
 }
 
-export async function getStatsHome(): Promise<StatsHomeData> {
+export async function getStatsHome(options?: { lightweight?: boolean }): Promise<StatsHomeData> {
+  if (options?.lightweight) {
+    const [{ rows: topGames }, { total: trackedGames }, platformTotals, platformChart] = await Promise.all([
+      listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing" }),
+      listBaseGames({ limit: 1, sort: "playing", count: "exact" }),
+      getStatsPlatformTotals(),
+      getStatsPlatformChart("14d", "daily")
+    ]);
+    const platformTrend = platformChart.points.length ? platformChart.points : await getPlatformTrend();
+    const livePlayers = platformTotals?.livePlayers ?? topGames.reduce((sum, game) => sum + (game.playing ?? 0), 0);
+    const totalVisits = platformTotals?.totalVisits ?? 0;
+    const sortedRefreshTimes = topGames
+      .map((game) => game.lastStatsRefreshedAt ?? game.lastPlayingRefreshedAt)
+      .filter((value): value is string => Boolean(value))
+      .sort();
+    const lastUpdatedAt = platformTotals?.lastUpdatedAt ?? sortedRefreshTimes[sortedRefreshTimes.length - 1] ?? null;
+
+    return {
+      totals: {
+        trackedGames,
+        featuredGames: topGames.length,
+        livePlayers,
+        totalVisits,
+        lastUpdatedAt
+      },
+      topGames: topGames.slice(0, STATS_HOME_TOP_GAMES_LIMIT),
+      risers: [],
+      fallers: [],
+      mostVisited: [],
+      genres: [],
+      recentGames: [],
+      platformTrend,
+      platformChart: platformChart.points.length
+        ? platformChart
+        : {
+            range: "1d",
+            requestedResolution: "hourly",
+            resolution: "hourly",
+            points: platformTrend
+          },
+      visitShareChart: {
+        range: "30d",
+        points: [],
+        series: [],
+        denominatorGameCount: 0,
+        visibleGameCount: 0,
+        totalVisits,
+        generatedAt: lastUpdatedAt ?? new Date(0).toISOString()
+      },
+      weeklyMovers: [],
+      playersCalendar: []
+    };
+  }
+
   const [{ rows: topBase }, { rows: visitedBase }, { total: trackedGames }, genres, riserBase, platformTotals, visitShareChart, weeklyMovers, calendar] = await Promise.all([
     listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing" }),
     listBaseGames({ limit: 10, sort: "visits" }),

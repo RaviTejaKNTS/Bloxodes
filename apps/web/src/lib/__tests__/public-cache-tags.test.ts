@@ -8,6 +8,12 @@ describe("public cache tags", () => {
     expect(cacheTagsForEvent("stats", "platform").some((tag) => tags.includes(tag))).toBe(true);
     expect(cacheTagsForEvent("event", "fisch").some((tag) => tags.includes(tag))).toBe(true);
     expect(cacheTagsForPath("/wiki/page/2")).toContain("stats");
+    expect(cacheTagsForPath("/games/roblox")).toEqual(
+      expect.arrayContaining(["game-hub:roblox", "wiki-index", "wiki-collection-index", "stats", "events"])
+    );
+    expect(cacheTagsForPath("/games/roblox/page/2")).toEqual(
+      expect.arrayContaining(["game-hub:roblox", "wiki-index", "stats", "events"])
+    );
   });
   it("tags the codes index separately from code detail pages", () => {
     expect(cacheTagsForPath("/codes")).toContain("codes-index");

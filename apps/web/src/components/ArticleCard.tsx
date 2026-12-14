@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FiClock } from "react-icons/fi";
+import { Clock } from "lucide-react";
 import type { ArticleWithRelations } from "@/lib/db";
 import { authorAvatarUrl } from "@/lib/avatar";
 import { ContentCard } from "@/components/ContentCard";
@@ -26,33 +26,37 @@ export function ArticleCard({ article }: ArticleCardProps) {
       prefetch={false}
       eyebrow={universeLabel}
       title={article.title}
+      titleClassName="line-clamp-none text-[1rem] leading-snug tracking-[-0.01em]"
       image={{ src: article.cover_image, alt: article.title, ratio: "16:9" }}
       imageFallback={
-        <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[rgba(var(--color-accent),0.92)] via-[rgba(var(--color-accent-dark),0.88)] to-[rgba(var(--color-foreground),0.78)] px-4 text-center text-white">
-          <span className="line-clamp-2 text-lg font-semibold drop-shadow-sm">
-            {article.universe?.display_name ?? article.universe?.name ?? article.title}
+        <div className="absolute inset-0 grid place-items-center bg-surface-muted px-4 text-center text-muted">
+          <span className="line-clamp-2 text-base font-semibold text-foreground/80">
+            {universeLabel || article.title}
           </span>
         </div>
       }
       footer={
-        <div className="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-foreground/70">
-          <span className="inline-flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5 text-xs text-muted">
+          <span className="flex min-w-0 items-center gap-2">
             <img
               src={authorAvatar}
               alt={authorName}
-              className="h-7 w-7 rounded-full border border-border/60 object-cover"
+              className="h-6 w-6 shrink-0 rounded-full border border-border/60 object-cover"
               loading="lazy"
             />
             {author?.slug ? (
-              <Link href={`/authors/${author.slug}`} className="font-semibold text-foreground transition hover:text-accent">
+              <Link
+                href={`/authors/${author.slug}`}
+                className="truncate font-medium text-foreground transition-colors hover:text-accent"
+              >
                 {authorName}
               </Link>
             ) : (
-              <span className="font-semibold text-foreground">{authorName}</span>
+              <span className="truncate font-medium text-foreground">{authorName}</span>
             )}
           </span>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <FiClock aria-hidden className="h-3 w-3" />
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+            <Clock aria-hidden className="h-3 w-3 shrink-0" strokeWidth={1.75} />
             <span>{updatedLabel}</span>
           </span>
         </div>

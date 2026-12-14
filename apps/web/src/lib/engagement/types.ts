@@ -43,8 +43,10 @@ export type ChecklistTemplateData = { page: ChecklistTemplatePage; items: Checkl
 export type ChecklistCardData = {
   id: string;
   slug: string;
+  progressKey?: string;
   href: string;
   gameName: string | null;
+  gameLabel?: string | null;
   title: string;
   summary: string;
   coverImage: string | null;
@@ -54,8 +56,11 @@ export type ChecklistCardData = {
 };
 export type QuizCardData = {
   code: string;
+  progressKey?: string;
+  progressEndpoint?: string;
   href: string;
   gameName: string | null;
+  gameLabel?: string | null;
   title: string;
   summary: string;
   coverImage: string | null;

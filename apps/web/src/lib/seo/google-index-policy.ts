@@ -202,6 +202,7 @@ export const GOOGLE_INDEXABLE_PATHS = [
   "/tools/roblox-username-generator",
   "/tools/roblox-devex-calculator",
   "/wiki",
+  "/games/roblox",
   "/articles",
   "/codes",
   "/codes/it-girl",

@@ -11,11 +11,11 @@ export type HubsSidebarLink = RailLink;
 
 export const POPULAR_LINKS: HubsSidebarLink[] = [
   { href: "/codes", title: "Roblox codes", description: "Active codes and rewards for popular Roblox games." },
-  { href: "/wiki", title: "Roblox game wikis", description: "Items, progression and mechanics for Roblox games." },
+  { href: "/wiki", title: "Game wikis", description: "Items, characters, maps and progression across covered games." },
   { href: "/stats", title: "Live Roblox stats", description: "See which Roblox games players are in right now." },
   { href: "/catalog/roblox-music-ids", title: "Roblox music IDs", description: "Find songs and copy audio IDs for radios and boomboxes." },
   { href: "/catalog/free-roblox-items", title: "Free Roblox items", description: "Find free accessories, clothing, body parts and avatar bundles." },
-  { href: "/tools", title: "Roblox tools", description: "Calculators for Robux, DevEx and popular games." }
+  { href: "/tools", title: "Game tools", description: "Calculators and planners for Roblox, Minecraft and more." }
 ];
 
 export async function hubsSidebarLinksFor(namespace: string, gameId?: string) {

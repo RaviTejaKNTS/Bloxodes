@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { updateThemePreference } from "@/app/actions/preferences";
 import { THEME_COOKIE, type Theme, normalizeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import styles from "@/components/shell.module.css";
 
 function readThemeCookie(): Theme | null {
   if (typeof document === "undefined") return null;
@@ -34,17 +36,19 @@ function applyTheme(theme: Theme) {
   root.dataset.theme = theme;
 }
 
-export function ThemeToggle({ className }: { className?: string }) {
+type ThemeToggleProps = {
+  className?: string;
+  variant?: "icon" | "rail" | "sheet";
+};
+
+export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
   const [theme, setTheme] = useState<Theme>("dark");
-  const [hydrated, setHydrated] = useState(false);
-  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     const preferred = resolvePreferredTheme();
     setTheme(preferred);
     applyTheme(preferred);
-    setHydrated(true);
-    // The header and the More drawer each have a toggle, so follow changes made by the other one.
+    // Keep desktop rail and mobile sheet toggles in sync.
     const observer = new MutationObserver(() => {
       const current = normalizeTheme(document.documentElement.dataset.theme ?? null);
       if (current) setTheme(current);
@@ -58,13 +62,34 @@ export function ThemeToggle({ className }: { className?: string }) {
     setTheme(next);
     applyTheme(next);
     document.cookie = `${THEME_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=31536000`;
-    startTransition(() => {
-      updateThemePreference(next).catch(() => null);
-    });
+    void updateThemePreference(next).catch(() => null);
     trackEvent("theme_toggle", { theme: next });
   };
 
   const label = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
+
+  if (variant === "rail" || variant === "sheet") {
+    const rowClass = variant === "rail" ? styles.item : styles.sheetItem;
+    const labelClass = variant === "rail" ? styles.label : "truncate";
+    return (
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={label}
+        title={label}
+        className={cn(rowClass, className)}
+      >
+        <span className={styles.themeDarkOnly}>
+          <Sun aria-hidden className={styles.icon} strokeWidth={1.75} />
+          <span className={labelClass}>Light mode</span>
+        </span>
+        <span className={styles.themeLightOnly}>
+          <Moon aria-hidden className={styles.icon} strokeWidth={1.75} />
+          <span className={labelClass}>Dark mode</span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -72,27 +97,14 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      disabled={isPending}
       className={cn(
-        "inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-surface-muted text-foreground shadow-soft transition hover:-translate-y-[1px] hover:border-border/40 hover:bg-surface",
+        "inline-flex h-9 w-9 items-center justify-center rounded-md border border-border/70 bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-foreground",
         className
       )}
     >
       <span className="sr-only">{label}</span>
-      {hydrated ? (
-        theme === "light" ? (
-          <svg aria-hidden className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
-          </svg>
-        ) : (
-          <svg aria-hidden className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <path d="M21 12.79A9 9 0 0 1 11.21 3 7 7 0 1 0 21 12.79Z" />
-          </svg>
-        )
-      ) : (
-        <span aria-hidden className="block h-2 w-2 rounded-full bg-muted" />
-      )}
+      <Sun aria-hidden className={cn("h-4 w-4", styles.themeIconDarkOnly)} strokeWidth={1.75} />
+      <Moon aria-hidden className={cn("h-4 w-4", styles.themeIconLightOnly)} strokeWidth={1.75} />
     </button>
   );
 }

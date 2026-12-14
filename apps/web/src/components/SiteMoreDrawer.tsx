@@ -5,7 +5,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { isNavLinkActive, siteNavLinks } from "@/lib/site-navigation";
-import { cn } from "@/lib/utils";
+import styles from "@/components/shell.module.css";
 
 type SiteMoreDrawerProps = {
   id: string;
@@ -37,13 +37,12 @@ export function trapTabKey(event: KeyboardEvent, container: HTMLElement | null) 
 }
 
 /**
- * Right-side drawer with every section link, feedback and the theme switch. It renders in the
- * server HTML (hidden until opened) so crawlers see every section link on every page.
+ * Mobile bottom sheet (right drawer on wide screens) listing every section link and theme switch.
+ * Stays in the server HTML (hidden until opened) so crawlers see every section link on every page.
  */
 export function SiteMoreDrawer({ id, open, onClose, pathname, returnFocusRef }: SiteMoreDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const groups = [{ label: "Browse", links: siteNavLinks }];
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +52,7 @@ export function SiteMoreDrawer({ id, open, onClose, pathname, returnFocusRef }: 
     document.body.style.overflow = "hidden";
 
     function onKeyDown(event: KeyboardEvent) {
-      // A dialog opened on top (the feedback form or search) handles its own keys.
+      // A dialog opened on top (search or feedback) handles its own keys.
       if (event.defaultPrevented) return;
       const focused = document.activeElement;
       if (focused?.closest('[role="dialog"]') && !panelRef.current?.contains(focused)) return;
@@ -75,62 +74,56 @@ export function SiteMoreDrawer({ id, open, onClose, pathname, returnFocusRef }: 
 
   return (
     <div id={id} hidden={!open}>
-      <div aria-hidden className="fixed inset-0 z-[100000] bg-black/80" onClick={onClose} />
+      <div aria-hidden className="fixed inset-0 z-[100000] bg-black/55" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="More"
-        className="fixed inset-y-0 right-0 z-[100001] flex h-full w-[min(24rem,_92vw)] flex-col overflow-y-auto border-l bg-background p-6 shadow-lg"
+        className={styles.sheetPanel}
       >
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-        >
-          <X aria-hidden className="h-4 w-4" />
-        </button>
-        {open ? <h2 className="mb-4 text-lg font-semibold text-foreground">More</h2> : null}
-
-        <div className="space-y-5">
-          {groups.map((group) => (
-            <nav key={group.label} aria-label={group.label}>
-              <div className="h-6 px-2.5 text-[11px] font-medium uppercase leading-6 tracking-[0.12em] text-muted">
-                {group.label}
-              </div>
-              <ul className="space-y-1">
-                {group.links.map((link) => {
-                  const active = isNavLinkActive(pathname, link.href);
-                  return (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        onClick={onClose}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-semibold text-foreground/70 transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-                          active ? "bg-sidebar-accent/85 text-foreground" : ""
-                        )}
-                      >
-                        <link.icon aria-hidden className="h-[18px] w-[18px]" />
-                        <span>{link.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          ))}
+        <div aria-hidden className={styles.sheetHandle} />
+        <div className="flex items-center justify-between px-5 pb-2 pt-1">
+          {open ? <h2 className="mb-0 text-sm font-semibold text-foreground">More</h2> : <span />}
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className={styles.iconButton}
+          >
+            <X aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </button>
         </div>
 
-        <div className="my-4 h-px shrink-0 bg-border" />
+        <nav aria-label="Browse" className="pb-2">
+          <ul className={styles.list}>
+            {siteNavLinks.map((link) => {
+              const active = isNavLinkActive(pathname, link.href);
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    onClick={onClose}
+                    data-active={active ? "true" : "false"}
+                    aria-current={active ? "page" : undefined}
+                    className={styles.sheetItem}
+                  >
+                    <link.icon aria-hidden className={styles.icon} strokeWidth={1.75} />
+                    <span className="truncate">{link.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
-        <div className="space-y-1">
-          <div className="flex h-9 items-center justify-between gap-2 rounded-lg px-2.5">
-            <span className="text-[13px] font-semibold text-foreground/70">Theme</span>
-            <ThemeToggle className="h-[26px] w-[26px] border-border bg-transparent shadow-none hover:translate-y-0 hover:bg-sidebar-accent [&_svg]:h-3.5 [&_svg]:w-3.5" />
+        <div className={styles.divider} />
+
+        <div className="pt-2">
+          <div className="flex items-center justify-between px-5 py-1.5">
+            <span className="text-sm font-medium text-muted">Theme</span>
+            <ThemeToggle className="h-8 w-8 border-border/70 bg-transparent shadow-none hover:bg-sidebar-accent" />
           </div>
         </div>
       </div>

@@ -1,26 +1,193 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { formatDistanceToNow } from "date-fns";
 import { SiRoblox } from "react-icons/si";
 import { ArrowUpRight, Search } from "lucide-react";
-import { WikiCard } from "@/components/WikiCard";
+import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
+import { PageSidebar } from "@/components/PageSidebar";
+import { RailLinkList, type RailLink } from "@/components/RailLinkList";
+import { SocialShare } from "@/components/SocialShare";
+import { WikiCard } from "@/components/WikiCard";
 import { WikiCollectionCta } from "@/components/wiki/WikiCollectionCta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { buildWikiCollectionPath } from "@/lib/wiki-collections";
-import { loadWikiOverview, type WikiOverview, type WikiIndexPageData } from "@/lib/wiki-index";
+import {
+  loadWikiOverview,
+  WIKI_DIRECTORY_PAGE_SIZE,
+  type AllWikiIndexPageData,
+  type WikiIndexPageData,
+  type WikiOverview
+} from "@/lib/wiki-index";
 import { WIKI_PAGE_SIZE, wikiIndexQuery } from "@/lib/wiki-index-options";
 import { formatUpdatedLabel } from "@/lib/updated-label";
 import { StatsChartPanel } from "../stats/components/StatsChartPanel";
 import { WikiReference, wikiTopics, WIKI_INDEX_DESCRIPTION, WIKI_INDEX_TITLE } from "./index-content";
 import "@/styles/ads-hubs.css";
 
-export { loadWikiIndexPageData } from "@/lib/wiki-index";
-export type { WikiIndexPageData } from "@/lib/wiki-index";
+export { loadAllWikiIndexPageData, loadWikiIndexPageData, WIKI_DIRECTORY_PAGE_SIZE } from "@/lib/wiki-index";
+export type { AllWikiCardEntry, AllWikiIndexPageData, WikiIndexPageData } from "@/lib/wiki-index";
 export { WIKI_PAGE_SIZE } from "@/lib/wiki-index-options";
+
+export const WIKI_DIRECTORY_TITLE = "Game Wikis & Item Databases";
+export const WIKI_DIRECTORY_DESCRIPTION =
+  "Browse game wikis covering items, characters, maps, progression, and mechanics for Roblox, PC, console, and mobile games. Find stats and unlock paths fast.";
+
+export const wikiDirectoryMetadata: Metadata = {
+  title: WIKI_DIRECTORY_TITLE,
+  description: WIKI_DIRECTORY_DESCRIPTION,
+  alternates: buildAlternates(`${SITE_URL}/wiki`),
+  openGraph: {
+    type: "website",
+    title: WIKI_DIRECTORY_TITLE,
+    description: WIKI_DIRECTORY_DESCRIPTION,
+    url: `${SITE_URL}/wiki`,
+    siteName: SITE_NAME,
+    images: [`${SITE_URL}/Bloxodes.png`]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: WIKI_DIRECTORY_TITLE,
+    description: WIKI_DIRECTORY_DESCRIPTION,
+    images: [`${SITE_URL}/Bloxodes.png`]
+  }
+};
+
+const WIKI_SIDEBAR_LINKS: RailLink[] = [
+  { href: "/games/roblox", title: "Roblox hub", description: "Roblox platform guide, game wikis, item collections and live activity." },
+  { href: "/codes", title: "Roblox codes", description: "Active codes and rewards for popular Roblox games." },
+  { href: "/articles", title: "Game guides & walkthroughs", description: "Step-by-step guides, tier lists, error fixes and patch notes." },
+  { href: "/stats", title: "Live Roblox stats", description: "See which Roblox games players are in right now." },
+  { href: "/catalog/roblox-music-ids", title: "Roblox music IDs", description: "Find songs and copy audio IDs for radios and boomboxes." },
+  { href: "/tools", title: "Game tools", description: "Calculators and planners for Roblox, Minecraft and more." }
+];
+
+/** Clean /wiki directory page: 3 WikiCards per row + right sidebar. */
+export function renderWikiDirectoryPage(data: AllWikiIndexPageData) {
+  const { pages, total, totalPages, currentPage, latestUpdatedAt } = data;
+  const showHero = currentPage === 1;
+  const latestDate = latestUpdatedAt ? new Date(latestUpdatedAt) : null;
+  const refreshedLabel =
+    latestDate && !Number.isNaN(latestDate.getTime())
+      ? formatDistanceToNow(latestDate, { addSuffix: true })
+      : null;
+  const canonicalPath = currentPage > 1 ? `/wiki/page/${currentPage}` : "/wiki";
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+
+  return (
+    <div className="grid gap-8 content-sidebar-grid">
+      <div className="min-w-0 space-y-8">
+        {showHero ? (
+          <header className="space-y-3 border-b border-border/60 pb-6">
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground md:text-4xl">
+              {WIKI_DIRECTORY_TITLE}
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted md:text-base">
+              {WIKI_DIRECTORY_DESCRIPTION}
+            </p>
+            <IndexPageStats
+              items={[
+                { label: `${total.toLocaleString("en-US")} wikis published`, icon: "wiki", tone: "accent" },
+                ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
+              ]}
+            />
+          </header>
+        ) : (
+          <header className="space-y-2 border-b border-border/60 pb-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent/80">Game Wikis</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.02em] text-foreground">{WIKI_DIRECTORY_TITLE}</h1>
+            <p className="text-sm text-muted">
+              {total.toLocaleString("en-US")} wikis published · Page {currentPage} of {totalPages}
+            </p>
+          </header>
+        )}
+
+        <section
+          id="article-body"
+          aria-label="Game wikis"
+          itemProp="articleBody"
+          className="journey-content-stream journey-content-stream--articles-index"
+        >
+          {pages.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/60 bg-surface/60 p-8 text-center text-sm text-muted">
+              Game wikis will appear here after publication.
+            </div>
+          ) : (
+            pages.map((wiki, index) => (
+              <div
+                key={wiki.id}
+                data-journey-item
+                className="h-full"
+                data-analytics-event="select_item"
+                data-analytics-item-list-name="wiki_index"
+                data-analytics-item-id={wiki.href}
+                data-analytics-item-name={wiki.title}
+                data-analytics-position={(currentPage - 1) * WIKI_DIRECTORY_PAGE_SIZE + index + 1}
+                data-analytics-content-type="wiki"
+              >
+                <WikiCard
+                  page={{
+                    slug: wiki.href.replace(/^\/wiki\//, ""),
+                    title: wiki.title,
+                    cover_image: wiki.image,
+                    updated_at: wiki.updatedAt
+                  }}
+                  href={wiki.href}
+                  image={wiki.image}
+                  prefetch={false}
+                />
+              </div>
+            ))
+          )}
+
+          <PagePagination basePath="/wiki" currentPage={currentPage} totalPages={totalPages} />
+        </section>
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              name: currentPage === 1 ? WIKI_DIRECTORY_TITLE : `${WIKI_DIRECTORY_TITLE} - Page ${currentPage}`,
+              description: WIKI_DIRECTORY_DESCRIPTION,
+              url: canonicalUrl,
+              inLanguage: "en-US",
+              isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+              mainEntity: {
+                "@type": "ItemList",
+                numberOfItems: pages.length,
+                itemListElement: pages.map((wiki, index) => ({
+                  "@type": "ListItem",
+                  position: (currentPage - 1) * WIKI_DIRECTORY_PAGE_SIZE + index + 1,
+                  name: wiki.title,
+                  url: `${SITE_URL}${wiki.href}`
+                }))
+              }
+            }).replace(/</g, "\\u003c")
+          }}
+        />
+      </div>
+
+      <PageSidebar className="hidden lg:block">
+        <SocialShare
+          url={canonicalUrl}
+          title={WIKI_DIRECTORY_TITLE}
+          heading="Share this page"
+          analytics={{ contentType: "wiki_index", itemId: currentPage > 1 ? `page-${currentPage}` : "index" }}
+        />
+        <RailLinkList heading="Popular pages" links={WIKI_SIDEBAR_LINKS} />
+      </PageSidebar>
+    </div>
+  );
+}
+
+// ---------- Original Roblox Wiki Hub (now served at /games/roblox with zero content changes) ----------
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const sectionTitle = "text-2xl font-semibold leading-tight text-foreground md:text-3xl";
@@ -85,22 +252,22 @@ async function WikiActivity({ overview, allPages }: { overview: Promise<WikiOver
   </section>;
 }
 
-function Directory({ data }: { data: WikiIndexPageData }) {
+function Directory({ data, basePath }: { data: WikiIndexPageData; basePath: string }) {
   const { pages, total, totalPages, currentPage, options, genres } = data;
   const query = wikiIndexQuery(options);
   const selectClass = "h-10 w-full rounded-md border border-border/70 bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
   // Direct #article-body children: heading, filters, every card and the pagination.
   return <>
     <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 id="game-wikis" className={`scroll-mt-24 ${sectionTitle}`}>Roblox game wikis</h2><p className="text-sm text-muted">{total.toLocaleString("en-US")} {query ? "matching " : ""}game{total === 1 ? "" : "s"}</p></div>
-    <form key={query} action="/wiki#game-wikis" method="get" role="search" aria-label="Find a game wiki" className="hubs-wiki-tight grid grid-cols-2 items-end gap-3 xl:grid-cols-[minmax(12rem,1fr)_minmax(10rem,0.65fr)_minmax(9rem,0.6fr)_auto]">
+    <form key={query} action={`${basePath}#game-wikis`} method="get" role="search" aria-label="Find a game wiki" className="hubs-wiki-tight grid grid-cols-2 items-end gap-3 xl:grid-cols-[minmax(12rem,1fr)_minmax(10rem,0.65fr)_minmax(9rem,0.6fr)_auto]">
       <label className="col-span-2 space-y-2 text-sm font-medium text-foreground xl:col-span-1">Game name<Input name="q" type="search" maxLength={100} defaultValue={options.q} placeholder="Search game wikis" className="h-10 border-border/70 bg-background" /></label>
       <label className="space-y-2 text-sm font-medium text-foreground">Genre<select name="genre" defaultValue={options.genre} className={selectClass}><option value="">All genres</option>{options.genre && !genres.includes(options.genre) ? <option value={options.genre}>{options.genre}</option> : null}{genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}</select></label>
       <label className="space-y-2 text-sm font-medium text-foreground">Sort by<select name="sort" defaultValue={options.sort} className={selectClass}><option value="updated">Recently updated</option><option value="name">Game name A–Z</option><option value="players">Current players</option></select></label>
       <Button type="submit" className="col-span-2 h-10 xl:col-span-1"><Search className="mr-2 h-4 w-4" aria-hidden />Find games</Button>
     </form>
-    {query ? <p className="hubs-wiki-tight text-sm text-muted"><Link href="/wiki#game-wikis" className={quietLink}>Clear search and filters</Link></p> : null}
+    {query ? <p className="hubs-wiki-tight text-sm text-muted"><Link href={`${basePath}#game-wikis`} className={quietLink}>Clear search and filters</Link></p> : null}
     {pages.length ? pages.map((page) => <div key={page.id} data-journey-item><WikiCard page={page} /></div>) : <p className="rounded-lg border border-dashed border-border/70 p-6 text-muted">{query ? "No game wikis match these filters. Try another name or choose all genres." : "No game wikis have been published yet."}</p>}
-    <PagePagination basePath="/wiki" currentPage={currentPage} totalPages={totalPages} query={query ? `${query}#game-wikis` : ""} />
+    <PagePagination basePath={basePath} currentPage={currentPage} totalPages={totalPages} query={query ? `${query}#game-wikis` : ""} />
   </>;
 }
 
@@ -127,11 +294,11 @@ async function WikiUpdates({ overview, allPages }: { overview: Promise<WikiOverv
   </aside>;
 }
 
-export function renderWikiIndexPage(data: WikiIndexPageData) {
+export function renderWikiIndexPage(data: WikiIndexPageData, basePath = "/games/roblox") {
   const { pages, currentPage, options, allPages } = data;
   const query = wikiIndexQuery(options);
   const showOverview = currentPage === 1 && !query;
-  const canonicalPath = currentPage === 1 ? "/wiki" : `/wiki/page/${currentPage}`;
+  const canonicalPath = currentPage === 1 ? basePath : `${basePath}/page/${currentPage}`;
   const overview = showOverview ? loadWikiOverview(allPages) : null;
   return <div className="space-y-10">
     {showOverview ? (
@@ -147,9 +314,9 @@ export function renderWikiIndexPage(data: WikiIndexPageData) {
           <a href="#roblox-reference" className={quietLink}>Roblox reference</a>
         </nav>
       </header>
-    ) : <header className="space-y-3"><Link href="/wiki" className={`text-sm text-muted ${quietLink}`}>Roblox Wiki</Link><h1 className="text-3xl font-semibold text-foreground">{query ? "Find a Roblox game wiki" : "Roblox game wikis"}</h1><p className="text-sm text-muted">Page {currentPage} of {data.totalPages}</p></header>}
+    ) : <header className="space-y-3"><Link href={basePath} className={`text-sm text-muted ${quietLink}`}>Roblox Wiki</Link><h1 className="text-3xl font-semibold text-foreground">{query ? "Find a Roblox game wiki" : "Roblox game wikis"}</h1><p className="text-sm text-muted">Page {currentPage} of {data.totalPages}</p></header>}
     <div id="article-body" className="journey-content-stream journey-content-stream--index hubs-wiki-stream">
-      <Directory data={data} />
+      <Directory data={data} basePath={basePath} />
       {overview ? <>
         {/* Stable wrappers keep streamed sections from replacing #article-body children. */}
         <div className="hubs-wiki-section"><Suspense fallback={null}><WikiCollections overview={overview} /></Suspense></div>

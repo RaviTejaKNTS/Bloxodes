@@ -1,5 +1,4 @@
 "use client";
-import { useGameMenus } from "@/lib/game-menu-store";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,7 +9,10 @@ import { GlobalSearchOverlay } from "@/components/GlobalSearchOverlay";
 import { SiteLogo } from "@/components/SiteLogo";
 import { SiteMoreDrawer } from "@/components/SiteMoreDrawer";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useGameMenus } from "@/lib/game-menu-store";
 import { isNavLinkActive, siteNavLinks, type SidebarAccount } from "@/lib/site-navigation";
+import { cn } from "@/lib/utils";
+import styles from "@/components/shell.module.css";
 
 type SiteHeaderProps = {
   account: SidebarAccount;
@@ -19,78 +21,35 @@ type SiteHeaderProps = {
 
 export const SITE_MORE_DRAWER_ID = "site-more-drawer";
 
-const iconButtonClass =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 /**
- * The sticky site header. Section links sit on one line that wraps out of view when the window is
- * too narrow, so every link stays in the server HTML and the More drawer lists them all.
- * The More button shows only when links are out of view; otherwise that spot is the theme button.
+ * Primary navigation frame:
+ * - Desktop (>=768px): fixed 56px left icon rail (never an <aside>, so Mediavine's right rail
+ *   stays the only aside on the page) that expands as an overlay on hover or keyboard focus.
+ * - Mobile (<768px): sticky top bar + More bottom sheet, keeping the bottom edge clear for
+ *   Mediavine and Nitro bottom anchor ads.
  */
 export function SiteHeader({ account, linkPaths = {} }: SiteHeaderProps) {
   const pathname = usePathname() ?? "/";
   const gameMenus = useGameMenus(pathname);
-  const links = siteNavLinks;
-  const listRef = useRef<HTMLUListElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // Below md the links are hidden and CSS shows More. From md, More only replaces the theme
-  // button while some links don't fit; both buttons are the same width, so nothing shifts.
-  const [linksOverflow, setLinksOverflow] = useState(false);
   const closeMore = useCallback(() => setMoreOpen(false), [setMoreOpen]);
 
   useEffect(() => {
     setMoreOpen(false);
   }, [pathname]);
 
-  // CSS clips links that wrap to a second line. Once hydrated, hide them from focus and screen
-  // readers too; the More drawer still lists them.
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const update = () => {
-      const items = Array.from(list.children) as HTMLElement[];
-      const firstTop = items[0]?.offsetTop ?? 0;
-      let overflow = false;
-      for (const item of items) {
-        const wrapped = item.offsetTop > firstTop;
-        item.toggleAttribute("data-overflow", wrapped);
-        overflow ||= wrapped;
-      }
-      setLinksOverflow(overflow);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [links]);
-
   return (
     <>
-      <header className="site-header sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur">
-        <div className="site-container flex h-14 items-center gap-2 md:gap-3">
-          <SiteLogo className="h-8" />
-          <nav aria-label="Primary" className="hidden min-w-0 flex-1 md:block">
-            <ul ref={listRef} className="site-header-links flex h-14 flex-wrap items-center overflow-hidden px-1">
-              {links.map((link) => {
-                const active = isNavLinkActive(pathname, link.href);
-                return (
-                  <li key={link.href} className="flex h-14 shrink-0 items-center data-[overflow]:invisible">
-                    <Link
-                      href={link.href}
-                      data-site-nav-link
-                      data-active={active ? "true" : "false"}
-                      aria-current={active ? "page" : undefined}
-                      className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-foreground/70 transition-colors hover:bg-sidebar-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-sidebar-accent/85 data-[active=true]:text-foreground lg:px-3"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+      <div className={styles.rail} data-site-rail>
+        <div className={styles.railHeader}>
+          <SiteLogo variant="rail" />
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.railScroll}>
+          <div className="mb-1">
             <button
               type="button"
               data-search-trigger
@@ -98,10 +57,69 @@ export function SiteHeader({ account, linkPaths = {} }: SiteHeaderProps) {
               aria-haspopup="dialog"
               aria-keyshortcuts="Control+K Meta+K"
               title="Search (Ctrl+K)"
-              className={iconButtonClass}
+              className={styles.item}
             >
-              <Search aria-hidden className="h-[18px] w-[18px]" />
+              <Search aria-hidden className={styles.icon} strokeWidth={1.75} />
+              <span className={styles.label}>Search</span>
+              <kbd aria-hidden className={styles.kbd}>⌘K</kbd>
             </button>
+          </div>
+
+          <nav aria-label="Primary">
+            <ul className={styles.list}>
+              {siteNavLinks.map((link) => {
+                const active = isNavLinkActive(pathname, link.href);
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      prefetch={false}
+                      data-site-nav-link
+                      data-active={active ? "true" : "false"}
+                      aria-current={active ? "page" : undefined}
+                      title={link.label}
+                      className={styles.item}
+                    >
+                      <link.icon aria-hidden className={styles.icon} strokeWidth={1.75} />
+                      <span className={styles.label}>{link.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.railFooter}>
+          <ul className={styles.list}>
+            <li>
+              <ThemeToggle variant="rail" />
+            </li>
+            <li>
+              <AccountSheetButton account={account} variant="rail" />
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <header className={cn("site-header sticky top-0 md:hidden", styles.mobileHeader)}>
+        <div className={styles.mobileHeaderInner}>
+          <SiteLogo className="h-7" />
+          <div className={styles.mobileActions}>
+            <button
+              type="button"
+              data-search-trigger
+              aria-label="Search"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
+              title="Search (Ctrl+K)"
+              className={styles.iconButton}
+            >
+              <Search aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </button>
+            <AccountSheetButton account={account} variant="icon" />
             <button
               ref={moreButtonRef}
               type="button"
@@ -111,17 +129,14 @@ export function SiteHeader({ account, linkPaths = {} }: SiteHeaderProps) {
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
               aria-controls={SITE_MORE_DRAWER_ID}
-              className={`${iconButtonClass} ${linksOverflow ? "" : "md:hidden"}`}
+              className={cn(styles.iconButton, "md:hidden")}
             >
-              <Menu aria-hidden className="h-[18px] w-[18px]" />
+              <Menu aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
-            <ThemeToggle
-              className={`h-9 w-9 rounded-md border-0 bg-transparent text-muted-foreground shadow-none hover:translate-y-0 hover:bg-muted/60 hover:text-foreground ${linksOverflow ? "hidden" : "hidden md:inline-flex"}`}
-            />
-            <AccountSheetButton account={account} />
           </div>
         </div>
       </header>
+
       <SiteMoreDrawer
         id={SITE_MORE_DRAWER_ID}
         open={moreOpen}

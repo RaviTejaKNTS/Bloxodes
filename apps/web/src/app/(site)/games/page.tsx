@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 export default async function GamesPage() {
   const publishedPlatforms = [
-    { href: "/wiki", label: "Roblox", image: "/images/games/roblox.webp" },
+    { href: "/games/roblox", label: "Roblox", image: "/images/games/roblox.webp" },
     ...(await listGameCards()).map(game => ({ href: game.href, label: game.title, image: game.image })),
     { href: "/puzzles", label: "Puzzles", image: "/images/games/puzzles.webp" }
   ];

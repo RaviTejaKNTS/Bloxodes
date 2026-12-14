@@ -1,12 +1,10 @@
-import { OtherGamesSection } from "@/components/games/OtherGamesSection";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { GAME_CHECKLISTS } from "@/lib/engagement/config";
 import { loadChecklistsPageData, renderChecklistsPage } from "../../page-data";
 import { CHECKLISTS_DESCRIPTION, buildAlternates } from "@/lib/seo";
-import { buildPageParams } from "@/lib/static-params";
 
 export const revalidate = 21600;
-const MAX_STATIC_PAGES = 10;
 
 type PageProps = {
   params: Promise<{ page: string }>;
@@ -20,7 +18,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { page } = await params;
   const pageNumber = Number(page);
   if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return {};
-  const title = pageNumber > 1 ? `Roblox Checklists - Page ${pageNumber}` : "Roblox Checklists";
+  const title = pageNumber > 1 ? `${GAME_CHECKLISTS.title} - Page ${pageNumber}` : GAME_CHECKLISTS.title;
   return {
     title,
     description: CHECKLISTS_DESCRIPTION,
@@ -41,11 +39,11 @@ export default async function ChecklistsPaginatedPage({ params }: PageProps) {
     notFound();
   }
 
-  return <>{await renderChecklistsPage({
+  return renderChecklistsPage({
     cards,
     total,
     totalPages,
     currentPage: pageNumber,
     showHero: pageNumber === 1
-  })}<OtherGamesSection kind="checklist" /></>;
+  });
 }

@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, BarChart3, BookOpen, Calendar, ChevronDown, FileText, KeyRound, Map, SquareCheckBig, Wrench } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,17 +21,6 @@ type SiteTopNavProps = {
   onNavigate?: () => void;
 };
 
-const gameNavIcons = {
-  wiki: BookOpen,
-  stats: BarChart3,
-  articles: FileText,
-  codes: KeyRound,
-  events: Calendar,
-  checklists: SquareCheckBig,
-  map: Map,
-  quizzes: Award
-} satisfies Record<GameTopNavLink["type"], typeof BookOpen>;
-
 const gameNavOrder = {
   wiki: 0,
   stats: 1,
@@ -42,8 +32,27 @@ const gameNavOrder = {
   quizzes: 6
 } satisfies Record<GameTopNavLink["type"], number>;
 
+const tabLinkClass =
+  "inline-flex h-11 shrink-0 items-center border-b-2 border-transparent px-1 text-[0.875rem] font-medium whitespace-nowrap text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+/**
+ * Clean section bar inspired by stack127UI's SectionBar: game or catalog name,
+ * crisp vertical divider, and horizontally scrollable flat bottom-underline tabs.
+ */
 export function SiteTopNav({ className, catalogNav = null, gameNav = null, onNavigate }: SiteTopNavProps) {
   const pathname = usePathname() ?? "";
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // On phones the tab row scrolls sideways; bring the current tab into view without moving the page.
+  useEffect(() => {
+    const box = trackRef.current;
+    const active = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!box || !active) return;
+    const outer = box.getBoundingClientRect();
+    const link = active.getBoundingClientRect();
+    if (link.right > outer.right) box.scrollLeft += link.right - outer.right + 16;
+    else if (link.left < outer.left) box.scrollLeft += link.left - outer.left - 16;
+  }, [pathname, gameNav, catalogNav]);
 
   if (gameNav) {
     const toolsActive = gameNav.toolsActive || gameNav.tools.some((tool) => pathname === tool.href);
@@ -51,44 +60,43 @@ export function SiteTopNav({ className, catalogNav = null, gameNav = null, onNav
 
     return (
       <nav
-        className={cn(
-          "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          className
-        )}
+        className={cn("flex min-w-0 flex-1 items-center gap-3.5", className)}
         aria-label={`${gameNav.gameName} pages`}
       >
-        <div className="mr-1 inline-flex h-8 min-w-0 max-w-[8rem] shrink-0 items-center gap-2 rounded-md px-2 text-[13px] font-semibold text-foreground sm:min-w-[9rem] sm:max-w-[16rem] sm:shrink">
-          <span className="relative h-5 w-5 shrink-0 overflow-hidden rounded border border-border/70 bg-muted">
-            {gameNav.thumbnailUrl ? (
+        <div className="inline-flex h-11 min-w-0 max-w-[8rem] shrink-0 items-center gap-2 text-sm font-semibold text-foreground sm:max-w-[16rem]">
+          {gameNav.thumbnailUrl ? (
+            <span className="relative h-5 w-5 shrink-0 overflow-hidden rounded border border-border/70 bg-surface-muted">
               <Image src={gameNav.thumbnailUrl} alt="" fill sizes="20px" className="object-cover" />
-            ) : null}
-          </span>
+            </span>
+          ) : null}
           <span className="min-w-0 truncate">{gameNav.gameName}</span>
         </div>
 
-        {orderedLinks.map((link) => {
-          const Icon = gameNavIcons[link.type];
-          const active = link.active || pathname === link.href;
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold text-muted transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-                active ? "bg-sidebar-accent/55 text-foreground" : ""
-              )}
-            >
-              <Icon aria-hidden className="h-3.5 w-3.5" />
-              <span>{link.label}</span>
-            </Link>
-          );
-        })}
+        <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
 
-        {gameNav.tools.length ? (
-          <ToolsDropdown gameNav={gameNav} toolsActive={toolsActive} onNavigate={onNavigate} />
-        ) : null}
+        <div
+          ref={trackRef}
+          className="flex min-w-0 flex-1 items-center gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {orderedLinks.map((link) => {
+            const active = link.active || pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={cn(tabLinkClass, active && "border-accent font-semibold text-foreground")}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+
+          {gameNav.tools.length ? (
+            <ToolsDropdown gameNav={gameNav} toolsActive={toolsActive} onNavigate={onNavigate} />
+          ) : null}
+        </div>
       </nav>
     );
   }
@@ -96,33 +104,34 @@ export function SiteTopNav({ className, catalogNav = null, gameNav = null, onNav
   if (catalogNav) {
     return (
       <nav
-        className={cn(
-          "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          className
-        )}
+        className={cn("flex min-w-0 flex-1 items-center gap-3.5", className)}
         aria-label={`${catalogNav.title} catalog`}
       >
-        <div className="mr-1 inline-flex h-8 min-w-[9rem] max-w-[16rem] shrink items-center rounded-md px-2 text-[13px] font-semibold text-foreground">
+        <div className="inline-flex h-11 min-w-0 max-w-[8rem] shrink-0 items-center text-sm font-semibold text-foreground sm:max-w-[16rem]">
           <span className="min-w-0 truncate">{catalogNav.title}</span>
         </div>
 
-        {catalogNav.links.map((link) => {
-          const active = link.active || pathname === link.href;
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-[13px] font-semibold text-muted transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-                active ? "bg-sidebar-accent/55 text-foreground" : ""
-              )}
-            >
-              <span>{link.label}</span>
-            </Link>
-          );
-        })}
+        <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+
+        <div
+          ref={trackRef}
+          className="flex min-w-0 flex-1 items-center gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {catalogNav.links.map((link) => {
+            const active = link.active || pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={cn(tabLinkClass, active && "border-accent font-semibold text-foreground")}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
     );
   }
@@ -143,18 +152,14 @@ function ToolsDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-current={toolsActive ? "page" : undefined}
-        className={cn(
-          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold text-muted transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-          toolsActive ? "bg-sidebar-accent/55 text-foreground" : ""
-        )}
+        className={cn(tabLinkClass, "gap-1", toolsActive && "border-accent font-semibold text-foreground")}
       >
-        <Wrench aria-hidden className="h-3.5 w-3.5" />
         <span>Tools</span>
         <ChevronDown aria-hidden className="h-3.5 w-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         {gameNav.tools.map((tool) => (
-          <DropdownMenuItem key={tool.href} asChild className={cn(tool.active ? "bg-accent text-accent-foreground" : "")}>
+          <DropdownMenuItem key={tool.href} asChild className={cn(tool.active ? "bg-surface-muted font-medium text-foreground" : "")}>
             <Link href={tool.href} onClick={onNavigate} aria-current={tool.active ? "page" : undefined}>
               {tool.label}
             </Link>

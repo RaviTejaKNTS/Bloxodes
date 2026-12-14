@@ -6,6 +6,14 @@ const INDEXES: Record<string, string> = {
   map: "/maps", quiz: "/quizzes", checklist: "/checklists", catalog: "/catalog", hub: "/games"
 };
 
+const INDEX_TAGS: Record<string, string> = {
+  wiki: "wiki-index",
+  tool: "tools-index",
+  checklist: "checklists-index",
+  quiz: "quizzes-index"
+};
+
+const HOME_PAGE_TYPES = new Set(["article", "wiki", "hub", "tool", "checklist", "quiz"]);
 /** Identity comes from registry ownership, including old aliases and hidden pages. */
 export async function gameContentRevalidationTargets(slug: string) {
   if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(slug)) return { paths: [], tags: [], collectionPaths: [] };
@@ -59,9 +67,20 @@ export async function gameContentRevalidationTargets(slug: string) {
       }
       for (const g of games) { indexes.add(`/articles/games/${g.slug}`); tags.add(`article-game:${g.slug}`); }
     }
+    if (HOME_PAGE_TYPES.has(owner.page_type)) {
+      indexes.add("/");
+      tags.add("home");
+    }
+    const indexTag = INDEX_TAGS[owner.page_type];
+    if (indexTag) tags.add(indexTag);
     const game = games.find(game => game.id === owner.game_id);
     const index = INDEXES[owner.page_type];
-    if (index) indexes.add(game?.url_style === "namespace" && owner.page_type !== "article" ? `/${game.namespace}${index === "/games" ? "" : index}` : index);
+    if (index) {
+      indexes.add(index);
+      if (game?.url_style === "namespace" && owner.page_type !== "article") {
+        indexes.add(`/${game.namespace}${index === "/games" ? "" : index}`);
+      }
+    }
   };
   for (const game of games) {
     const root = (await rows("games", "id,namespace,parent_id,url_style", { namespace: game.namespace })).find(row => !row.parent_id);
@@ -79,6 +98,11 @@ export async function gameContentRevalidationTargets(slug: string) {
       for (const dependent of await rows(table, "id,canonical_path", { namespace: game.namespace })) {
         pagePaths.add(dependent.canonical_path);
         indexes.add(index);
+        if (index === "/tools") {
+          tags.add("tools-index");
+          indexes.add("/");
+          tags.add("home");
+        }
       }
     }
     const hubs = await rows("site_routes", "path", { source: "game", game_id: root.id, page_type: "hub", status: "live" });

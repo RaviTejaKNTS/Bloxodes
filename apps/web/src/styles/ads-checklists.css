@@ -160,6 +160,7 @@ a.checklists-row-title {
 }
 
 .checklists-index-main .checklists-index-stream {
+  gap: 1.25rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -169,7 +170,7 @@ a.checklists-row-title {
   }
 }
 
-@container checklists-index (min-width: 760px) {
+@container checklists-index (min-width: 700px) {
   .checklists-index-main .checklists-index-stream {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

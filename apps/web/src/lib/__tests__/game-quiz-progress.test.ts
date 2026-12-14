@@ -6,8 +6,17 @@ vi.mock("../security/rate-limit", () => ({ checkRateLimit: () => ({ allowed: tru
 const quiz = Object.fromEntries(["easy", "medium", "hard"].map(level => [level, [{ id: level, question: "Which letter?", options: ["a", "b", "c", "d"].map(id => ({ id, text: id })), correctOptionId: "a" }]]));
 vi.mock("../supabase", () => ({ supabaseAdmin: () => ({
   from: (table: string) => {
-    const chain = { select: () => chain, eq: (key: string, value: unknown) => { state.filters.push([key, value]); return chain; },
-      maybeSingle: async () => ({ data: table === "game_quiz_pages_view" ? state.page ? { id: "quiz-a", quiz_data: quiz } : null : { seen_question_ids: ["easy", "removed-question"], last_score: 1 }, error: null }) };
+    const chain = {
+      select: () => chain,
+      eq: (key: string, value: unknown) => { state.filters.push([key, value]); return chain; },
+      in: (key: string, value: unknown) => { state.filters.push([key, value]); return chain; },
+      maybeSingle: async () => ({ data: table === "game_quiz_pages_view" ? state.page ? { id: "quiz-a", quiz_data: quiz } : null : { seen_question_ids: ["easy", "removed-question"], last_score: 1 }, error: null }),
+      then: (resolve: (value: unknown) => unknown) => resolve(
+        table === "game_quiz_pages_view"
+          ? { data: state.page ? [{ id: "quiz-a", slug: "basics" }] : [], error: null }
+          : { data: [{ quiz_page_id: "quiz-a", seen_question_ids: ["easy"], last_score: 12, last_total: 15 }], error: null }
+      )
+    };
     return chain;
   },
   rpc: async (name: string, args: unknown) => { state.saves.push([name, args]); return { error: null }; }
@@ -36,6 +45,15 @@ describe("shared quiz account progress", () => {
     expect((await handleGameQuizProgress(put({ ...result, code: "other:basics" }), "example")).status).toBe(400);
     expect((await handleGameQuizProgress(put({ ...result, score: 0 }), "example")).status).toBe(400);
     expect(state.saves).toEqual([]);
+  });
+  it("returns a progress index list when GET omits code", async () => {
+    const response = await handleGameQuizProgress(new Request("https://bloxodes.com/api/games/example/quizzes/progress"), "example");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      progress: [{ code: "example:basics", seenCount: 1, lastScore: 12, lastTotal: 15 }]
+    });
+    expect(state.filters).toContainEqual(["user_id", "user-a"]);
+    expect(state.filters).toContainEqual(["namespace", "example"]);
   });
   it("denies anonymous, untrusted and unpublished requests", async () => {
     expect((await handleGameQuizProgress(put(result, "https://untrusted.example"), "example")).status).toBe(403);

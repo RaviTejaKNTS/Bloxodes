@@ -1,10 +1,173 @@
 import "server-only";
+import { publicContentCache } from "./public-content-cache";
 import { listPublishedWikiPages, type WikiListEntry } from "./wiki";
 import { listPublishedWikiCollectionPages } from "./wiki-collections";
 import { listGameCollectionImageUrls } from "./game-collection-images";
+import { resolveWikiCardImage } from "./wiki-images";
 import { getStatsPlatformPage } from "./stats";
 import { supabaseAdmin } from "./supabase";
 import { selectWikiIndexPages, wikiIndexOptions, WIKI_PAGE_SIZE, type WikiSearchParams } from "./wiki-index-options";
+
+export const WIKI_DIRECTORY_PAGE_SIZE = 21;
+
+export type AllWikiCardEntry = {
+  id: string;
+  href: string;
+  title: string;
+  gameLabel: string;
+  image: string | null;
+  updatedAt: string | null;
+};
+
+type GameRootRow = {
+  id: string;
+  namespace: string;
+  parent_id: string | null;
+  title: string;
+  cover_image: string | null;
+  hero_image: string | null;
+};
+
+type GameWikiRow = {
+  id: string;
+  game_id: string;
+  namespace: string;
+  title: string;
+  canonical_path: string;
+  cover_image: string | null;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  content_updated_at: string | null;
+};
+
+function timestampOf(value?: string | null): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+async function fetchPublishedNonRobloxWikis(): Promise<AllWikiCardEntry[]> {
+  const db = supabaseAdmin();
+  const now = new Date().toISOString();
+  const games: GameRootRow[] = [];
+
+  for (let offset = 0;; offset += 500) {
+    const { data, error } = await db
+      .from("games")
+      .select("id,namespace,parent_id,title,cover_image,hero_image")
+      .eq("is_published", true)
+      .or(`published_at.is.null,published_at.lte.${now}`)
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    games.push(...((data ?? []) as GameRootRow[]));
+    if (!data || data.length < 500) break;
+  }
+
+  const rootByNamespace = new Map<string, GameRootRow>();
+  for (const game of games) {
+    if (!game.parent_id && game.namespace !== "roblox") {
+      rootByNamespace.set(game.namespace, game);
+    }
+  }
+
+  const visibleGames = games.filter((game) => game.namespace !== "roblox" && rootByNamespace.has(game.namespace));
+  if (!visibleGames.length) return [];
+
+  const gameById = new Map(visibleGames.map((game) => [game.id, game]));
+  const ids = visibleGames.map((game) => game.id);
+  const rows: GameWikiRow[] = [];
+
+  for (let start = 0; start < ids.length; start += 100) {
+    for (let offset = 0;; offset += 500) {
+      const { data, error } = await db
+        .from("game_wiki_pages_view")
+        .select("id,game_id,namespace,title,canonical_path,cover_image,published_at,created_at,updated_at,content_updated_at")
+        .in("game_id", ids.slice(start, start + 100))
+        .eq("is_published", true)
+        .or(`published_at.is.null,published_at.lte.${now}`)
+        .order("id")
+        .range(offset, offset + 499);
+      if (error) throw error;
+      rows.push(...((data ?? []) as GameWikiRow[]));
+      if (!data || data.length < 500) break;
+    }
+  }
+
+  return rows
+    .filter((row) => Boolean(row.canonical_path?.trim()) && Boolean(row.title?.trim()))
+    .map((row) => {
+      const game = gameById.get(row.game_id);
+      const root = rootByNamespace.get(row.namespace);
+      return {
+        id: `game:${row.id}`,
+        href: row.canonical_path,
+        title: row.title,
+        gameLabel: root?.title || game?.title || row.namespace,
+        image: row.cover_image ?? game?.cover_image ?? root?.cover_image ?? root?.hero_image ?? null,
+        updatedAt: row.content_updated_at ?? row.updated_at ?? row.published_at ?? row.created_at ?? null
+      };
+    });
+}
+
+const cachedAllPublishedWikis = publicContentCache(
+  async (): Promise<AllWikiCardEntry[]> => {
+    const [robloxWikis, nonRobloxWikis] = await Promise.all([
+      listPublishedWikiPages(),
+      fetchPublishedNonRobloxWikis()
+    ]);
+
+    const merged = new Map<string, AllWikiCardEntry>();
+    for (const page of robloxWikis) {
+      const href = `/wiki/${page.slug}`;
+      merged.set(href, {
+        id: `roblox:${page.id}`,
+        href,
+        title: page.title,
+        gameLabel: "Roblox",
+        image: resolveWikiCardImage(page),
+        updatedAt: page.content_updated_at ?? page.updated_at ?? page.published_at ?? page.created_at ?? null
+      });
+    }
+    for (const entry of nonRobloxWikis) {
+      if (!merged.has(entry.href)) {
+        merged.set(entry.href, entry);
+      }
+    }
+
+    return [...merged.values()].sort(
+      (a, b) => timestampOf(b.updatedAt) - timestampOf(a.updatedAt) || a.title.localeCompare(b.title)
+    );
+  },
+  ["all-wiki-directory-v1"],
+  {
+    revalidate: 21600,
+    tags: ["wiki-index"]
+  }
+);
+
+export async function listAllPublishedWikis(): Promise<AllWikiCardEntry[]> {
+  return cachedAllPublishedWikis();
+}
+
+export async function loadAllWikiIndexPageData(currentPage = 1, pageSize = WIKI_DIRECTORY_PAGE_SIZE) {
+  const allWikis = await cachedAllPublishedWikis();
+  const total = allWikis.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const pages = allWikis.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const latestUpdatedAt = allWikis[0]?.updatedAt ?? null;
+
+  return {
+    pages,
+    total,
+    totalPages,
+    currentPage,
+    latestUpdatedAt
+  };
+}
+
+export type AllWikiIndexPageData = Awaited<ReturnType<typeof loadAllWikiIndexPageData>>;
 
 export async function loadWikiIndexPageData(currentPage = 1, params: WikiSearchParams = {}) {
   const allPages = await listPublishedWikiPages();

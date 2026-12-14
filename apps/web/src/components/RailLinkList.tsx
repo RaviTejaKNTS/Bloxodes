@@ -66,7 +66,7 @@ export function RailLinkList({ heading, links, footer }: {
           const Icon = railIconFor(link.href);
           return (
             <li key={link.href}>
-              <Link href={link.href} className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-secondary/60">
+              <Link href={link.href} prefetch={false} className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-secondary/60">
                 <span className="relative flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-lg bg-accent/10 text-accent">
                   {link.image ? <CardImage src={link.image} alt="" /> : <Icon className="h-[1.05rem] w-[1.05rem]" aria-hidden />}
                 </span>
@@ -80,7 +80,7 @@ export function RailLinkList({ heading, links, footer }: {
         })}
       </ul>
       {footer ? (
-        <Link href={footer.href} className="block border-t border-border/60 px-4 py-3 text-sm font-medium text-accent hover:underline">
+        <Link href={footer.href} prefetch={false} className="block border-t border-border/60 px-4 py-3 text-sm font-medium text-accent hover:underline">
           {footer.label}
         </Link>
       ) : null}

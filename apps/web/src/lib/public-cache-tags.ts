@@ -161,6 +161,9 @@ export function cacheTagsForPath(pathname: string) {
   }
 
   if (first === "games") {
+    if (second === "roblox") {
+      return unique([...tags, "game-hub:roblox", "wiki-index", "wiki-collection-index", "stats", "events"]);
+    }
     return unique([...tags, second ? slugTag("game-hub", second) : "games-index"]);
   }
 

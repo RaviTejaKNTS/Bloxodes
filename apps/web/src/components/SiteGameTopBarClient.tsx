@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { SiteTopNav } from "@/components/SiteTopNav";
-import { parseGameTopNavPath } from "@/lib/game-top-nav-path";
+import { canHaveGameTopNav, parseGameTopNavPath } from "@/lib/game-top-nav-path";
 import type { CatalogTopNavContext, GameTopNavContext } from "@/lib/game-top-nav-types";
 
 type SiteGameTopBarClientProps = {
@@ -23,7 +23,8 @@ function normalizePathname(value: string | null | undefined): string {
 }
 
 /**
- * Secondary bar under the site header for game and catalog pages. It scrolls away with the page.
+ * Secondary section bar for game and catalog pages. Scrolls naturally with the page
+ * and skips API lookups on home, index, trust, and platform routes that never have one.
  */
 export function SiteGameTopBarClient({
   initialGameNav = null,
@@ -47,6 +48,11 @@ export function SiteGameTopBarClient({
     const normalizedInitialPathname = normalizePathname(initialPathname);
     if (pathname === normalizedInitialPathname) {
       setNavState({ pathname, gameNav: initialGameNav, catalogNav: initialCatalogNav });
+      return;
+    }
+
+    if (!canHaveGameTopNav(pathname)) {
+      setNavState({ pathname, gameNav: null, catalogNav: null });
       return;
     }
 
@@ -76,8 +82,8 @@ export function SiteGameTopBarClient({
   if (!showTopNav) return null;
 
   return (
-    <div data-game-bar className="border-b border-border/60 bg-surface/40">
-      <div className="site-container flex min-h-11 items-center py-1">
+    <div data-game-bar className="border-b border-border/70 bg-background">
+      <div className="site-container flex min-h-11 items-center">
         <SiteTopNav gameNav={gameNav} catalogNav={catalogNav} />
       </div>
     </div>

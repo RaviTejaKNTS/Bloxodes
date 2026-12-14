@@ -3,6 +3,7 @@ import { RailLinkList } from "@/components/RailLinkList";
 export type ChecklistRelatedLink = {
   href: string;
   title: string;
+  description?: string | null;
   image?: string | null;
   itemsCount?: number | null;
 };
@@ -16,7 +17,7 @@ export function ChecklistRelatedList({ heading, links }: { heading: string; link
         href: link.href,
         title: link.title,
         image: link.image,
-        description: typeof link.itemsCount === "number" ? `${link.itemsCount} tasks` : null
+        description: link.description ?? (typeof link.itemsCount === "number" ? `${link.itemsCount} tasks` : null)
       }))}
     />
   );

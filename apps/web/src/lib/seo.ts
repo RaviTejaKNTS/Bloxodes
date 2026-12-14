@@ -10,13 +10,13 @@ export const SITE_DESCRIPTION =
 export const CODES_DESCRIPTION =
   "Track active Roblox game codes, rewards, and redemption tips with frequent updates.";
 export const ARTICLES_DESCRIPTION =
-  "Guides, news and walkthroughs for Roblox and the other games we cover.";
+  "Step-by-step walkthroughs, tier lists, error fixes, and patch breakdowns for Roblox, PC, console, and mobile games. Find builds, event rewards, and tips fast.";
 export const CHECKLISTS_DESCRIPTION =
-  "Guided Roblox checklists to track steps, tasks, and rewards in your favorite games. Stay organized and mark progress as you play.";
+  "Interactive 100% completion checklists for Roblox, PC, console, and mobile games. Track every quest, collectible, unlock, and reward as you play.";
 export const QUIZZES_DESCRIPTION =
-  "Roblox quizzes with 15-question runs to test in-game knowledge across easy, medium, and hard levels.";
+  "15-question game quizzes across easy, medium, and hard levels for Roblox, PC, console, and mobile games. Test lore, items, mechanics, and secrets.";
 export const TOOLS_DESCRIPTION =
-  "Roblox tools, calculators, and planners to help you estimate values, plan faster, and track progress.";
+  "Interactive game calculators, converters, and planners for Roblox, Minecraft, and more. Estimate values, compare drops, and plan builds fast.";
 export const EVENTS_DESCRIPTION =
   "Event pages with upcoming, live, and past Roblox events plus start times and countdowns for top experiences.";
 export const CATALOG_DESCRIPTION =

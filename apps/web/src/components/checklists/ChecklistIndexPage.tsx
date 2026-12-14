@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import "@/styles/ads-checklists.css";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { ChecklistCard } from "@/components/ChecklistCard";
 import { ChecklistRelatedList, type ChecklistRelatedLink } from "@/components/checklists/ChecklistRelatedList";
 import { PageSidebar } from "@/components/PageSidebar";
 import { SocialShare } from "@/components/SocialShare";
 import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
-import type { ChecklistCardData, ChecklistConfig } from "@/lib/engagement/types";
+import { engagementProgressKey, type ChecklistCardData, type ChecklistConfig } from "@/lib/engagement/types";
 
 export function ChecklistIndexPage({
   cards,
@@ -18,6 +18,7 @@ export function ChecklistIndexPage({
   showHero,
   config,
   relatedLinks = [],
+  sidebarHeading = "Popular pages",
   showSidebar = true
 }: {
   cards: ChecklistCardData[];
@@ -26,8 +27,9 @@ export function ChecklistIndexPage({
   currentPage: number;
   showHero: boolean;
   config: ChecklistConfig;
-  /** Short "More to explore" list in the right sidebar. */
+  /** Short list of related or popular links in the right sidebar. */
   relatedLinks?: ChecklistRelatedLink[];
+  sidebarHeading?: string;
   showSidebar?: boolean;
 }) {
   const latest = cards.reduce<Date | null>((latestDate, card) => {
@@ -42,33 +44,37 @@ export function ChecklistIndexPage({
 
   return (
     <div className={showSidebar ? "grid gap-8 content-sidebar-grid" : "min-w-0"}>
-      <article className={showSidebar ? "checklists-index-main space-y-10" : "min-w-0 space-y-10"}>
+      <article className={showSidebar ? "checklists-index-main space-y-8" : "min-w-0 space-y-8"}>
         {showHero ? (
-          <header className="space-y-4">
-            <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">
+          <header className="space-y-3 border-b border-border/60 pb-6">
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground md:text-4xl">
               {config.heading}
             </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-muted md:text-lg">
+            <p className="max-w-2xl text-sm leading-relaxed text-muted md:text-base">
               {config.intro}
             </p>
             <IndexPageStats
               items={[
-                { label: `${total} checklists published`, icon: "checklists", tone: "accent" },
+                { label: `${total.toLocaleString("en-US")} checklists published`, icon: "checklists", tone: "accent" },
                 ...(refreshedLabel ? [{ label: `Updated ${refreshedLabel}`, icon: "clock" as const }] : [])
               ]}
             />
           </header>
         ) : (
-          <header className="space-y-2">
+          <header className="space-y-2 border-b border-border/60 pb-5">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent/80">{config.title}</p>
-            <h1 className="text-3xl font-semibold text-foreground">{config.title.replace(/Checklists$/, "checklists")}</h1>
-            {refreshedLabel ? (
-              <p className="text-sm text-muted">Updated {refreshedLabel} · Page {currentPage} of {totalPages}</p>
-            ) : null}
+            <h1 className="text-3xl font-semibold tracking-[-0.02em] text-foreground">{config.heading}</h1>
+            <p className="text-sm text-muted">
+              {total.toLocaleString("en-US")} checklists published · Page {currentPage} of {totalPages}
+            </p>
           </header>
         )}
 
-        <section id="article-body" itemProp="articleBody" className="journey-content-stream journey-content-stream--index checklists-index-stream">
+        <section
+          id="article-body"
+          itemProp="articleBody"
+          className="journey-content-stream journey-content-stream--index checklists-index-stream"
+        >
           {cards.length ? (
             cards.map((card, index) => (
               <div
@@ -82,47 +88,63 @@ export function ChecklistIndexPage({
                 data-analytics-position={index + 1}
                 data-analytics-content-type="checklist"
               >
-                <ChecklistCard {...card} />
+                <ChecklistCard
+                  {...card}
+                  progressKey={card.progressKey ?? engagementProgressKey(config.progressNamespace, card.slug)}
+                  titleAs="h2"
+                />
               </div>
             ))
           ) : (
-            <div className="rounded-2xl border border-dashed border-border/60 bg-surface/60 p-8 text-center text-muted">
+            <div className="rounded-lg border border-dashed border-border/60 bg-surface/60 p-8 text-center text-sm text-muted">
               No public checklists yet. Check back soon.
             </div>
           )}
 
           <PagePagination basePath={config.basePath} currentPage={currentPage} totalPages={totalPages} />
 
-          <div className="rounded-xl border border-border/60 bg-surface/60 p-4 text-xs text-muted">
+          <div className="rounded-lg border border-border/60 bg-surface/60 p-4 text-xs text-muted">
             Want a checklist added? <Link href="/contact" className="text-accent underline-offset-4 hover:underline">Tell us</Link> which
             game you want a guided rundown for.
           </div>
         </section>
 
-        {showHero ? (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "CollectionPage",
-                name: config.title,
-                description: config.description,
-                url: `${SITE_URL}${config.basePath}`
-              })
-            }}
-          />
-        ) : null}
-      </article>
-      {showSidebar ? <PageSidebar>
-        <SocialShare
-          url={pageUrl}
-          title={config.title}
-          heading="Share these checklists"
-          analytics={{ contentType: "checklists_index", itemId: config.basePath }}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              name: currentPage === 1 ? config.title : `${config.title} - Page ${currentPage}`,
+              description: config.description,
+              url: pageUrl,
+              inLanguage: "en-US",
+              isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+              mainEntity: {
+                "@type": "ItemList",
+                numberOfItems: cards.length,
+                itemListElement: cards.map((card, index) => ({
+                  "@type": "ListItem",
+                  position: index + 1,
+                  name: card.title,
+                  url: `${SITE_URL}${card.href}`
+                }))
+              }
+            }).replace(/</g, "\\u003c")
+          }}
         />
-        <ChecklistRelatedList heading="More to explore" links={relatedLinks} />
-      </PageSidebar> : null}
+      </article>
+      {showSidebar ? (
+        <PageSidebar className="hidden lg:block">
+          <SocialShare
+            url={pageUrl}
+            title={config.title}
+            heading="Share these checklists"
+            analytics={{ contentType: "checklists_index", itemId: config.basePath }}
+          />
+          <ChecklistRelatedList heading={sidebarHeading} links={relatedLinks} />
+        </PageSidebar>
+      ) : null}
     </div>
   );
 }
