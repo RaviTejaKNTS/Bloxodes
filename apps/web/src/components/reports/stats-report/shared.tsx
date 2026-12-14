@@ -24,6 +24,7 @@ export interface ChartRow {
   top100: number;
   top10: number;
   rest: number;
+  biggest?: number | null;
   biggestName: string;
   biggestSlug: string;
   created: string;

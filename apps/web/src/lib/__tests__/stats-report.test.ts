@@ -25,3 +25,18 @@ describe('monthly report data contract', () => {
   });
   it('builds a fixture without a database and nulls invalid comparisons', () => { const rs = dates('2026-10').flatMap(d => [1, 2].map(id => ({ universe_id: id, stat_date: d, avg_playing: id * 100, visit_delta: 1000, likes_end: 90, dislikes_end: 10 }))); const m = buildModel('2026-10', rs, [{ universe_id: 1, name: '[🔥] Test', slug: 'test-1', genre_l1: 'All' }, { universe_id: 2, name: 'Other', slug: 'other-2', genre_l1: 'All' }], [], [], new Date('2026-11-01')); expect(m.check.status).toBe('ready'); expect(m.facts.avgPlayers).toBe(300); expect(m.facts.playersChange).toBeNull(); expect(m.check.omitted_charts.movers).toBeTruthy(); expect(m.insights.find(i => i.kind === 'leader-vs-runners')?.values.others).toBe(100); });
 });
+describe("buildModel game slugs", () => {
+  it("stores canonical slug-id slugs, falling back to the name", () => {
+    const rows = dates("2026-10").flatMap(d => [1, 2, 3].map(id => ({ universe_id: id, stat_date: d, avg_playing: id * 100, visit_delta: 1000, likes_end: 90, dislikes_end: 10 })));
+    const model = buildModel("2026-10", rows, [
+      { universe_id: 1, name: "Raw", slug: "raw-game", genre_l1: "RPG" },
+      { universe_id: 2, name: "Already", slug: "already-2", genre_l1: "RPG" },
+      { universe_id: 3, name: "No Slug Game", slug: null, genre_l1: "Obby" }
+    ], [], [], new Date("2026-11-01"));
+    expect(model.games["1"].slug).toBe("raw-game-1");
+    expect(model.games["2"].slug).toBe("already-2");
+    expect(model.games["3"].slug).toBe("no-slug-game-3");
+    expect(model.charts["top100"].data.map(g => g.slug)).toEqual(["no-slug-game-3", "already-2", "raw-game-1"]);
+    expect(model.charts["genre-table"].data.find(g => g.genre === "RPG")?.biggestSlug).toBe("already-2");
+  });
+});

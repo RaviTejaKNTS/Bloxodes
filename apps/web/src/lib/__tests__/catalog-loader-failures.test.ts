@@ -19,13 +19,19 @@ vi.mock("@/lib/page-content", () => ({ buildPageContentHtml: vi.fn(), renderPage
 vi.mock("@/app/(site)/catalog/roblox-music-ids/MusicIdsBrowser", () => ({ MusicIdsBrowser: () => null }));
 vi.mock("@/app/(site)/catalog/roblox-decal-ids/DecalIdsBrowser", () => ({ DecalIdsBrowser: () => null }));
 
-function mockQuery(result: { data: unknown; count?: number | null; error: unknown }, reject = false, onOr?: (filter: string) => void) {
+function mockQuery(
+  result: { data: unknown; count?: number | null; error: unknown },
+  reject = false,
+  onOr?: (filter: string) => void,
+  onEq?: (column: string, value: unknown) => void
+) {
   const query: object = new Proxy({}, {
     get: (_target, key) => key === "then"
       ? (resolve: (value: typeof result) => unknown, onReject: (reason: unknown) => unknown) =>
         (reject ? Promise.reject(result.error) : Promise.resolve(result)).then(resolve, onReject)
       : (...args: unknown[]) => {
         if (key === "or") onOr?.(args[0] as string);
+        if (key === "eq") onEq?.(args[0] as string, args[1]);
         return query;
       }
   });
@@ -291,5 +297,20 @@ describe("catalog search logic-tree values", () => {
       if (input === "123") expected.unshift(...ids.map((field) => `${field}.eq.123`));
       expect(filters).toEqual([expected.join(",")]);
     }
+  });
+});
+
+describe("music artist and genre slug filtering", () => {
+  it("filters by folded artist_slug and genre_slug so merged spellings return every matching song", async () => {
+    const eqCalls: Array<[string, unknown]> = [];
+    mockQuery({ data: [], count: 0, error: null }, false, undefined, (col, val) => eqCalls.push([col, val]));
+    await music.loadArtistMusicIdsPageData(1, "Straße");
+    await music.loadArtistMusicIdsPageData(1, "Strasse");
+    await music.loadGenreMusicIdsPageData(1, "Música Popular");
+    expect(eqCalls).toEqual([
+      ["artist_slug", "strasse"],
+      ["artist_slug", "strasse"],
+      ["genre_slug", "musica-popular"]
+    ]);
   });
 });

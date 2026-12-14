@@ -210,10 +210,10 @@ export default function RobloxJuly2026ReportPage() {
             <GameLink href="/stats/games/adopt-me-383310974">Adopt Me!</GameLink> had the largest cool-down: its
             typical weekly change was -13.3%, with only 22% of usable comparisons positive, sliding from a strongest
             week of 350,036 players online at once to a weakest week of 181,405.{" "}
-            <GameLink href="/stats/games/animal-hospital">Animal Hospital</GameLink>, June&rsquo;s breakout game,
+            <GameLink href="/stats/games/animal-hospital-10148749921">Animal Hospital</GameLink>, June&rsquo;s breakout game,
             stayed enormous but lost steam across July, with a typical weekly change of -7.3%, a strongest week of
             563,127, and a weakest week of 355,813, with a brief late-month bounce.{" "}
-            <GameLink href="/stats/games/evomon">Evomon</GameLink> had the sharpest slide of the three: a typical
+            <GameLink href="/stats/games/evomon-9826885587">Evomon</GameLink> had the sharpest slide of the three: a typical
             weekly change of -28.4%, just 4% of comparisons positive, and a strongest week of 69,452 against a
             weakest week of 24,744.
           </p>

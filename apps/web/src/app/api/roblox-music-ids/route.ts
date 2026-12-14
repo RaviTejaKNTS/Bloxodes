@@ -7,6 +7,7 @@ import { normalizeSearchQuery, normalizeSortKey } from "@/lib/music-ids-search";
 import { getMusicGameIdPage, type MusicGameDatasetPreset } from "@/lib/game-specific-id-pages";
 import { MUSIC_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
 import { catalogRangeTotal } from "@/lib/catalog-pagination";
+import { markMusicArtistPages } from "@/lib/music-artist-pages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,9 +89,12 @@ async function loadResponse(request: Request) {
   }
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  // Game lists include artists with no artist page; link only the ones that have one.
+  const songs = game ? await markMusicArtistPages(data ?? []) : data ?? [];
+
   return NextResponse.json({
     ok: true,
-    songs: data ?? [],
+    songs,
     total,
     totalPages
   });
