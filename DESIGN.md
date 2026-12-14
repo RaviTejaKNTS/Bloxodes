@@ -77,9 +77,9 @@ The shell may take inspiration from Notion-style product surfaces: quiet navigat
 - Every section link stays in the server HTML, both in the desktop left rail (`<nav aria-label="Primary">`) and in the hidden More sheet (`#site-more-drawer`, `<nav aria-label="Browse">`).
 - The desktop rail and More sheet always show the same 11 section links, on every page. Game-specific links never go there.
 - Game and catalog pages can add a flush section bar above `<main>` (`SiteGameTopBar`), modeled after a quiet tab strip with a bottom accent indicator. On a game page it shows that game's name and one plain link per page type it has (Wiki, Articles, Codes, Gameplay Checklist, Quiz, Map), plus a Tools menu, for Roblox and non-Roblox alike. Articles links to the game's article list, never to single articles. Pages without contextual links, and franchise pages spanning several games, show no section bar.
-- Index pages (`/catalog`, `/tools`, `/stats`, `/checklists`, `/authors`, `/games` and the other section indexes) use the full page with no rail. Card grids use `.journey-content-stream--index`: 2 per row from 640px, 3 from 1024px, 4 from 1280px.
+- Content directory indexes (`/articles`, `/wiki`, `/catalog`, `/tools`, `/checklists`, `/quizzes`) use `.content-sidebar-grid` with a right `PageSidebar` (3 cards per row from 1024px, or 2 horizontal `ToolCard`s per row on `/tools`). Full-width hubs and indexes without a rail (`/games`, `/games/roblox`, `/stats`, `/authors`, `/codes`, `/events`, `/puzzles`) use `.journey-content-stream--index` (2 per row from 640px, 3 from 1024px, 4 from 1280px).
 - `Give feedback` sits with the footer's company links on every screen size.
-- The homepage has no rail. From 1280px some of its blocks share a row in pairs; see Advertising in `bloxodes-docs/overview.md` for why each block stays a separate element.
+- The homepage has no rail and stacks six full-width sections directly inside `#article-body.home-stream` (Start exploring, Game wikis, Popular Roblox catalogs, Latest guides, Fresh Roblox codes, Tools & calculators); see Advertising in `bloxodes-docs/overview.md` for why each block stays a separate direct child.
 
 ## Components
 

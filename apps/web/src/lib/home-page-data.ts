@@ -11,7 +11,8 @@ import {
 import { listAllPublishedTools, type ToolDirectoryEntry } from "@/lib/tools";
 import { getStatsHome } from "@/lib/stats";
 import { getContentCounts } from "@/lib/content-counts";
-import { loadAllWikiIndexPageData, type AllWikiCardEntry } from "@/lib/wiki-index";
+import { listAllPublishedWikis, type AllWikiCardEntry } from "@/lib/wiki-index";
+import { listPublishedNonRobloxChecklists, listPublishedNonRobloxQuizzes } from "@/lib/engagement/directory";
 import { listPublishedTopLevelCatalogPages } from "@/lib/catalog";
 import { resolveCatalogCardMeta, type CatalogIconKey } from "@/lib/catalog-card-meta";
 import { AVATAR_CATALOG_MASTER_CODE, AVATAR_CATALOG_MASTER_TITLE } from "@/lib/roblox-avatar-catalog";
@@ -211,27 +212,25 @@ export async function loadHomePageData() {
   const [
     statsHome,
     recentCodePages,
-    wikiDirectory,
+    allWikis,
     allTools,
     counts,
     articles,
     checklists,
+    nonRobloxChecklists,
+    nonRobloxQuizzes,
     catalogPages,
     publishedGames
   ] = await Promise.all([
     load("stats home", () => getStatsHome({ lightweight: true })),
     loadOptional("recent code pages", () => loadRecentCodePages(8), []),
-    loadOptional("wiki directory", () => loadAllWikiIndexPageData(1, 24), {
-      pages: [],
-      total: 0,
-      totalPages: 1,
-      currentPage: 1,
-      latestUpdatedAt: null
-    }),
+    load("wiki directory", () => listAllPublishedWikis()),
     loadOptional("all tools", () => listAllPublishedTools(), []),
     load("content counts", () => getContentCounts()),
     loadOptional("articles", () => listPublishedArticles(6), []),
     loadOptional("checklists", () => listPublishedChecklists(200), []),
+    loadOptional("non-roblox checklists", () => listPublishedNonRobloxChecklists(), []),
+    loadOptional("non-roblox quizzes", () => listPublishedNonRobloxQuizzes(), []),
     loadOptional("catalog pages", () => listPublishedTopLevelCatalogPages(), []),
     loadOptional("games", () => listGameCards(), [])
   ]);
@@ -292,8 +291,10 @@ export async function loadHomePageData() {
   const freeCard = catalogByHref.get("/catalog/free-roblox-items");
   const meshCard = catalogByHref.get("/catalog/roblox-mesh-ids");
 
-  const featuredWikis = pickBalancedWikis(wikiDirectory.pages, 6);
+  const featuredWikis = pickBalancedWikis(allWikis, 6);
   const featuredTools = pickBalancedTools(allTools, 4);
+  const totalChecklists = counts.checklists + nonRobloxChecklists.length;
+  const totalQuizzes = counts.quizzes + nonRobloxQuizzes.length;
   const featuredArticles = articles.filter(
     (article): article is ArticleWithRelations & { slug: string } => Boolean(article.slug)
   );
@@ -418,14 +419,14 @@ export async function loadHomePageData() {
           href: "/checklists",
           title: "100% Checklists",
           description: "Save completion progress across Roblox and GTA.",
-          badge: counts.checklists ? `${counts.checklists} checklists` : "Trackers",
+          badge: totalChecklists ? `${totalChecklists} checklists` : "Trackers",
           icon: "checklist"
         },
         {
           href: "/quizzes",
           title: "Game Quizzes",
           description: "15-question runs across easy, medium, and hard tiers.",
-          badge: counts.quizzes ? `${counts.quizzes} quizzes` : "Trivia",
+          badge: totalQuizzes ? `${totalQuizzes} quizzes` : "Trivia",
           icon: "quiz"
         },
         {
@@ -442,8 +443,10 @@ export async function loadHomePageData() {
   return {
     counts,
     totals: statsHome.totals,
-    totalWikis: wikiDirectory.total || counts.wiki,
+    totalWikis: allWikis.length || counts.wiki,
     totalTools: allTools.length || counts.tools,
+    totalChecklists,
+    totalQuizzes,
     checklistTotals: Object.fromEntries(checklists.map((row) => [row.slug, checklistTasks(row) ?? 0])),
     suggestions,
     featuredWikis,

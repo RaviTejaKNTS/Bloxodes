@@ -73,6 +73,7 @@ export function SiteHeader({ account, linkPaths = {} }: SiteHeaderProps) {
                   <li key={link.href}>
                     <Link
                       href={link.href}
+                      prefetch={false}
                       data-site-nav-link
                       data-active={active ? "true" : "false"}
                       aria-current={active ? "page" : undefined}

@@ -147,6 +147,10 @@ const cachedAllPublishedWikis = publicContentCache(
   }
 );
 
+export async function listAllPublishedWikis(): Promise<AllWikiCardEntry[]> {
+  return cachedAllPublishedWikis();
+}
+
 export async function loadAllWikiIndexPageData(currentPage = 1, pageSize = WIKI_DIRECTORY_PAGE_SIZE) {
   const allWikis = await cachedAllPublishedWikis();
   const total = allWikis.length;

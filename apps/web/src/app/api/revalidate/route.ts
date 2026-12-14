@@ -229,7 +229,7 @@ function revalidateForAuthor(slug: string) {
 
 function revalidateForEvents(slug: string) {
   return applyRevalidation(
-    ["/events", `/events/${slug}`, "/wiki", "/", FEED_PATH, SITEMAP_INDEX_PATH, EVENTS_SITEMAP_PATH],
+    ["/events", `/events/${slug}`, "/wiki", "/games/roblox", "/", FEED_PATH, SITEMAP_INDEX_PATH, EVENTS_SITEMAP_PATH],
     ["events-pages", "home"]
   );
 }
@@ -272,7 +272,7 @@ function revalidateForPuzzle(slug: string) {
 
 function revalidateForWiki(slug: string) {
   return applyRevalidation(
-    [...paginatedIndexPaths("/wiki"), `/wiki/${slug}`, "/", SITEMAP_INDEX_PATH, WIKI_SITEMAP_PATH],
+    [...paginatedIndexPaths("/wiki"), ...paginatedIndexPaths("/games/roblox"), `/wiki/${slug}`, "/", SITEMAP_INDEX_PATH, WIKI_SITEMAP_PATH],
     [`wiki:${slug}`, "wiki-index", "home"]
   );
 }
@@ -298,7 +298,7 @@ function revalidateForStats(slug: string) {
             : ["/stats", "/stats/roblox-platform", "/stats/games", "/stats/creators", "/stats/items"];
   const detailSlug = normalized.startsWith("games/") ? normalized.replace(/^games\//, "") : null;
   return applyRevalidation(
-    [...scopedPaths, "/wiki", "/api/stats/platform/chart", "/api/stats/visit-share", "/api/stats/games", "/api/stats/creators", "/api/stats/items", "/", SITEMAP_INDEX_PATH, STATS_SITEMAP_PATH],
+    [...scopedPaths, "/wiki", "/games/roblox", "/api/stats/platform/chart", "/api/stats/visit-share", "/api/stats/games", "/api/stats/creators", "/api/stats/items", "/", SITEMAP_INDEX_PATH, STATS_SITEMAP_PATH],
     [
       "stats",
       "stats-home",
@@ -369,6 +369,7 @@ function warmPathPriority(path: string) {
     path === "/stats/creators" ||
     path === "/stats/items" ||
     path === "/wiki" ||
+    path === "/games/roblox" ||
     path === "/catalog" ||
     path === "/articles" ||
     path === "/events" ||
@@ -616,6 +617,7 @@ function revalidateForWikiCollection(slug: string) {
   return applyRevalidation(
     [
       "/wiki",
+      "/games/roblox",
       wikiSlug ? `/wiki/${wikiSlug}` : "",
       wikiCatalogBasePath,
       ...wikiCatalogContinuationPaths,

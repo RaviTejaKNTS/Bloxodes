@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -40,9 +40,28 @@ const SUGGESTION_ICONS: Record<HomeSuggestionIcon, LucideIcon> = {
 
 export function HomeSuggestions({ groups }: { groups: HomeSuggestionGroup[] }) {
   const [activeId, setActiveId] = useState(groups[0]?.id ?? "popular");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   if (!groups.length) return null;
 
-  const activeGroup = groups.find((group) => group.id === activeId) ?? groups[0];
+  const activeIndex = Math.max(
+    0,
+    groups.findIndex((group) => group.id === activeId)
+  );
+  const activeGroup = groups[activeIndex] ?? groups[0];
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % groups.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + groups.length) % groups.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = groups.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextGroup = groups[nextIndex];
+    if (!nextGroup) return;
+    setActiveId(nextGroup.id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   return (
     <section aria-labelledby="home-suggestions-heading">
@@ -59,15 +78,24 @@ export function HomeSuggestions({ groups }: { groups: HomeSuggestionGroup[] }) {
           aria-label="Content suggestions"
           className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border/75 bg-surface-muted/60 p-1"
         >
-          {groups.map((group) => {
+          {groups.map((group, index) => {
             const isActive = group.id === activeGroup.id;
+            const tabId = `home-suggestions-tab-${group.id}`;
+            const panelId = `home-suggestions-panel-${group.id}`;
             return (
               <button
                 key={group.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                id={tabId}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                aria-controls={panelId}
+                tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveId(group.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
@@ -84,7 +112,9 @@ export function HomeSuggestions({ groups }: { groups: HomeSuggestionGroup[] }) {
 
       <div
         key={activeGroup.id}
+        id={`home-suggestions-panel-${activeGroup.id}`}
         role="tabpanel"
+        aria-labelledby={`home-suggestions-tab-${activeGroup.id}`}
         className="home-tab-fade grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
       >
         {activeGroup.items.map((item) => {
@@ -93,6 +123,7 @@ export function HomeSuggestions({ groups }: { groups: HomeSuggestionGroup[] }) {
             <Link
               key={`${activeGroup.id}:${item.href}`}
               href={item.href}
+              prefetch={false}
               className="home-lift group flex flex-col justify-between rounded-lg border border-border/75 bg-card p-4 hover:border-foreground/25 hover:bg-surface-muted/30"
             >
               <div className="flex items-start justify-between gap-3">

@@ -94,6 +94,7 @@ function SectionHead({
       {href && label ? (
         <Link
           href={href}
+          prefetch={false}
           className="group inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted transition-colors hover:text-accent"
         >
           <span>{label}</span>
@@ -182,6 +183,7 @@ export function HomeHero() {
           <Link
             key={href}
             href={href}
+            prefetch={false}
             className="home-lift inline-flex items-center gap-1.5 rounded-lg border border-border/75 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-foreground/25 hover:bg-surface-muted/60"
           >
             <Icon className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} aria-hidden />
@@ -233,6 +235,7 @@ function HomeCatalogTile({ card }: { card: HomeCatalogCard }) {
   return (
     <Link
       href={card.href}
+      prefetch={false}
       className="home-lift group flex min-h-[7.5rem] flex-col justify-between rounded-lg border border-border/75 bg-card p-4 hover:border-foreground/25 hover:bg-surface-muted/35"
     >
       <div className="flex items-center justify-between">
@@ -308,19 +311,20 @@ export function HomeNewCodes({ data }: { data: HomePageData }) {
         {data.newCodes.map((entry) => (
           <div
             key={entry.href}
-            className="flex items-center gap-3 rounded-lg border border-border/75 bg-card px-4 py-3 transition-colors hover:border-foreground/20"
+            className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 rounded-lg border border-border/75 bg-card px-4 py-3 transition-colors hover:border-foreground/20 sm:grid-cols-[2.5rem_minmax(0,1fr)_11.5rem]"
           >
             <HomeThumb src={entry.icon} label={entry.gameName} className="h-10 w-10 rounded-md" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <Link
                 href={entry.href}
+                prefetch={false}
                 className="block truncate text-sm font-semibold text-foreground transition-colors hover:text-accent"
               >
                 {entry.gameName}
               </Link>
               <p className="mb-0 truncate text-xs text-muted">{entry.reward ?? "Free in-game rewards"}</p>
             </div>
-            <div className="w-[10.5rem] shrink-0 sm:w-[11.5rem]">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <CopyCodeButton
                 code={entry.code}
                 variant="bar"
@@ -340,8 +344,8 @@ export function HomeToolsAndMore({ data }: { data: HomePageData }) {
   const moreSections = [
     { href: "/games", label: "All games", meta: data.totalFranchises ? `${count(data.totalFranchises)} hubs` : null, icon: Gamepad2 },
     { href: "/games/roblox", label: "Roblox hub", meta: null, icon: BookOpen },
-    { href: "/checklists", label: "Checklists", meta: data.counts.checklists ? `${count(data.counts.checklists)}` : null, icon: ListChecks },
-    { href: "/quizzes", label: "Quizzes", meta: data.counts.quizzes ? `${count(data.counts.quizzes)}` : null, icon: HelpCircle },
+    { href: "/checklists", label: "Checklists", meta: data.totalChecklists ? `${count(data.totalChecklists)}` : null, icon: ListChecks },
+    { href: "/quizzes", label: "Quizzes", meta: data.totalQuizzes ? `${count(data.totalQuizzes)}` : null, icon: HelpCircle },
     { href: "/events", label: "Events", meta: null, icon: CalendarDays },
     { href: "/puzzles", label: "Daily puzzles", meta: null, icon: Puzzle },
     { href: "/stats", label: "Live stats", meta: null, icon: BarChart3 }
@@ -383,6 +387,7 @@ export function HomeToolsAndMore({ data }: { data: HomePageData }) {
             <Link
               key={href}
               href={href}
+              prefetch={false}
               className="home-lift inline-flex items-center gap-1.5 rounded-lg border border-border/75 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-foreground/25 hover:bg-surface-muted/50"
             >
               <Icon className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} aria-hidden />

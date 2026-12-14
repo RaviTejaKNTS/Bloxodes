@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cacheTagsForPath } from "../public-cache-tags";
 
-const state = vi.hoisted(() => ({ article: false, dependents: false, pages: 83, namespace: "risk-of-rain", queries: [] as Array<{ table: string; filters: Record<string, unknown> }> }));
+const state = vi.hoisted(() => ({ article: false, dependents: false, pages: 83, namespace: "risk-of-rain", urlStyle: "page_type", queries: [] as Array<{ table: string; filters: Record<string, unknown> }> }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/shared-game-reader", () => ({ createGameReader: () => ({ getPublishedSharedGameWikiCollectionRuntime: async () => ({ config: {}, document: {} }) }) }));
 vi.mock("@/app/(site)/wiki/collections/games/generic", () => ({ prepareGameCollectionDocument: () => ({ totalPages: state.pages }) }));
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: () => ({ from(table: string) {
   const filters: Record<string, unknown> = {};
   state.queries.push({ table, filters });
-  const root = { id: "root", namespace: state.namespace, slug: state.namespace, parent_id: null, url_style: "page_type" };
+  const root = { id: "root", namespace: state.namespace, slug: state.namespace, parent_id: null, url_style: state.urlStyle };
   const child = { ...root, id: "child", slug: "risk-of-rain-2", parent_id: "root" };
   const routes = [
     ...(state.article ? [{source:"game",game_id:"child",page_type:"article",page_id:"article",path:"/articles/example-guide",status:"live"}] : []),
@@ -44,7 +44,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: () => ({ from(table: string) {
   return query;
 } }) }));
 import { gameContentRevalidationTargets } from "../game-content-revalidation";
-beforeEach(() => { state.article=false; state.dependents = false; state.queries.length = 0; state.pages = 83; state.namespace = "risk-of-rain"; });
+beforeEach(() => { state.article=false; state.dependents = false; state.queries.length = 0; state.pages = 83; state.namespace = "risk-of-rain"; state.urlStyle = "page_type"; });
 describe("game_content event contract", () => {
   it.each(["risk-of-rain", "gta", "red-dead", "minecraft"])("root wiki events purge the %s namespace homepage tag", async namespace => {
     state.namespace = namespace;
@@ -107,4 +107,14 @@ it("article events invalidate merged archives and every numbered detail page",as
  expect(result.tags).toEqual(expect.arrayContaining(["articles-index","article:example-guide","article-game:risk-of-rain-2","page:/articles/example-guide"]));
  expect(result.collectionPaths).toContain("/articles/example-guide");
  expect(cacheTagsForPath("/articles/example-guide/page/42")).toContain("page:/articles/example-guide");
+});
+
+it("invalidates homepage and global indexes alongside namespace indexes for shared tools and wikis", async () => {
+ state.urlStyle = "namespace";
+ const toolResult = await gameContentRevalidationTargets("tools/risk-of-rain-cost");
+ expect(toolResult.paths).toEqual(expect.arrayContaining(["/", "/tools", "/tools/page/[page]", "/risk-of-rain/tools"]));
+ expect(toolResult.tags).toEqual(expect.arrayContaining(["home", "tools-index"]));
+ const wikiResult = await gameContentRevalidationTargets("games/risk-of-rain");
+ expect(wikiResult.paths).toEqual(expect.arrayContaining(["/", "/wiki", "/wiki/page/[page]", "/risk-of-rain/wiki"]));
+ expect(wikiResult.tags).toEqual(expect.arrayContaining(["home", "wiki-index"]));
 });
