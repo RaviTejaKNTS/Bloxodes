@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { internalArticleLinks, stripArticleLinkMarkup, assertArticleLinksOnlyChange, checkArticleLinks } from "../article-links";
 import { verifyArticleLive } from "../article-publish";
 import { directProductionStatus, orderRelatedPages, relatedArticlePages } from "../../articles/article-related";
-import { assertLinkRepair, liveArticleFinal, prepareArticleLinkRepair, publishArticleLinkRepair } from "../article-link-repair";
+import { assertLinkRepair, liveArticleFinal, prepareArticleLinkRepair, publishArticleLinkRepair, repairVerificationCover, ARTICLE_FALLBACK_COVER } from "../article-link-repair";
 import { acquireAgentWorkLock } from "../../shared/agent-work-lock";
 import { articleLinkRepairBundleSchema } from "../../../contracts/article-links/v1/schema";
 
@@ -99,6 +99,19 @@ test("link repairs require exact live baseline and preserve metadata",()=>{
  assert.throws(()=>assertLinkRepair(live,before,{...after,cover_image:'https://example.com/new.webp'}));
 });
 
+test("legacy null-cover articles accept link-only repairs but keep cover, author and date fixed",()=>{
+ const live={id:'id',slug:'legacy-guide',title:'Legacy guide',content_md:'Read the guide.',meta_description:null,cover_image:null,author_id:'735b1448-9cd8-4d92-96b3-1081ae5bdfcc',published_at:'2026-01-01',universe_id:1,tags:[],sources:[],faq_json:[],is_published:true};
+ const before=liveArticleFinal(live);const after={...before,content_md:'Read the [guide](/wiki/game).'};
+ assert.equal(before.cover_image,null);
+ assert.doesNotThrow(()=>assertLinkRepair(live,before,after));
+ assert.throws(()=>assertLinkRepair(live,before,{...after,cover_image:'https://example.com/new.webp'}),/Value changed at \$\.cover_image/);
+ assert.throws(()=>assertLinkRepair({...live,author_id:null},before,after),/author and date/);
+ assert.throws(()=>assertLinkRepair({...live,published_at:null},before,after),/author and date/);
+ assert.throws(()=>assertLinkRepair({...live,is_published:false},before,after),/author and date/);
+ assert.equal(repairVerificationCover(after),ARTICLE_FALLBACK_COVER);
+ assert.equal(ARTICLE_FALLBACK_COVER,'https://bloxodes.com/Bloxodes.png');
+ assert.equal(repairVerificationCover({cover_image:'https://example.com/cover.webp'}),'https://example.com/cover.webp');
+});
 test("source URLs and image captions do not satisfy the body link requirement",async()=>{
  const r=await checkArticleLinks({slug:'self',content_md:'![Image](/images/game.webp)',sources:['https://bloxodes.com/codes/game']},{universeId:1},{related:async()=>[{title:'Hub',page_type:'wiki',url:'https://bloxodes.com/wiki/game'}]});
  assert.equal(r.count,0);assert.equal(r.errors.length,1);

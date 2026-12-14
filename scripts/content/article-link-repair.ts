@@ -31,7 +31,8 @@ export function liveArticleFinal(row: Record<string, any>, kind: ArticleKind = "
   return finalSchema(kind).parse(Object.fromEntries(["id", "published_at", "slug", "title", "content_md", "meta_description", "cover_image", "author_id", "tags", "faq_json", "is_published", ...fields].map(key => [key, row[key]])));
 }
 export function assertLinkRepair(live: Record<string, any>, before: unknown, after: unknown, kind: ArticleKind = "roblox") {
-  if (!live.is_published || !live.author_id || !live.published_at || !live.cover_image) throw new Error("Link repair requires a live article with its author, date and cover.");
+  // Legacy articles may have no cover; the checks below still keep cover_image from changing.
+  if (!live.is_published || !live.author_id || !live.published_at) throw new Error("Link repair requires a live article with its author and date.");
   assertArticleLinksOnlyChange(before, after);
   const { content_md: _body, faq_json: _faq, ...metadata } = before as any;
   const { content_md: _liveBody, faq_json: _liveFaq, ...liveMetadata } = liveArticleFinal(live, kind);
@@ -67,8 +68,13 @@ export async function prepareArticleLinkRepair(slug: string, folder: string, db:
   await fs.writeFile(path.join(root, "bundle.json"), JSON.stringify(bundle, null, 2) + "\n", { flag: "wx" });
   return bundle;
 }
+// The article page falls back to the site logo for og:image when there is no cover.
+export const ARTICLE_FALLBACK_COVER = "https://bloxodes.com/Bloxodes.png";
+export function repairVerificationCover(final: { cover_image?: string | null }) {
+  return final.cover_image || ARTICLE_FALLBACK_COVER;
+}
 async function verifyRepairLive(final: any, bundle: ArticleLinkRepairBundle) {
-  await verifyArticleLive(final, final.cover_image,
+  await verifyArticleLive(final, repairVerificationCover(final),
     bundle.articleKind === "game" ? resolveSeoTitle(final.seo_title) ?? final.title : final.title);
 }
 export async function publishArticleLinkRepair(options: ContentOptions, dependencies: {

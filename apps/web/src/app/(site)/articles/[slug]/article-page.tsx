@@ -45,6 +45,7 @@ import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
 import { ROBLOX_ARTICLE_GAME_SLUG, articleGameSlugFromUniverse } from "@/lib/slug";
 import { parseArticleContentPages, type RenderableArticleContentBlock } from "@/lib/article-blocks";
 import { PagePagination } from "@/components/PagePagination";
+import { resolveArticleGameCardStats } from "@/lib/article-game-card-stats";
 
 type RenderedArticleBlock =
   | { kind: "markdown"; html: string }
@@ -53,7 +54,8 @@ type RenderedArticleBlock =
   | { kind: "roblox-game-card"; data: Parameters<typeof RobloxGameCard>[0]["data"] }
   | { kind: "invalid" };
 
-async function renderArticleContent(blocks: RenderableArticleContentBlock[]): Promise<RenderedArticleBlock[]> {
+async function renderArticleContent(storedBlocks: RenderableArticleContentBlock[]): Promise<RenderedArticleBlock[]> {
+  const blocks = await resolveArticleGameCardStats(storedBlocks);
   return Promise.all(
     blocks.map(async (block) => {
       if (block.kind === "markdown") {

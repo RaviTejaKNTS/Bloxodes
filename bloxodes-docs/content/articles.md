@@ -41,7 +41,7 @@ Every article links 2 to 5 related Bloxodes pages inside its text, where they he
 1. `articles:links:missing -- [--since-roblox 2026-11-01] [--since-game 2026-11-04] --json` lists live articles with no internal link.
 2. `articles:links:prepare -- --slug S --out NEW_FOLDER` finds the slug in `articles` or `game_article_pages` and reads the live article into `before.json`, `final.json` and `bundle.json` (with the SHA-256 of `before.json`). It refuses an existing folder.
 3. Add the links in `final.json` (the factory has Haiku do it with `prompts/haiku-links.md`). `articles:links:verify-unchanged -- --before before.json --after final.json` fails unless the only change is link markup around existing words in the body or FAQ answers.
-4. `content:publish -- --bundle NEW_FOLDER --target production --update-published` checks that `before.json` still matches the live article and that only `content_md` and `faq_json` changed. Add `--apply --allow-prod` to write. The apply holds the article publication lock, writes only those two fields with an `updated_at` condition, after checking the article's identity (and for a game article its namespace and game) hasn't changed, then revalidates and checks the live page. A stale baseline fails; an exact rerun is safe.
+4. `content:publish -- --bundle NEW_FOLDER --target production --update-published` checks that `before.json` still matches the live article and that only `content_md` and `faq_json` changed. Add `--apply --allow-prod` to write. The apply holds the article publication lock, writes only those two fields with an `updated_at` condition, after checking the article's identity (and for a game article its namespace and game) hasn't changed, then revalidates and checks the live page. Legacy published articles with `cover_image: null` are accepted as long as `cover_image` stays `null`; live verification checks `og:image` against `https://bloxodes.com/Bloxodes.png`. A stale baseline fails; an exact rerun is safe.
 
 ## Topic discovery (retired)
 
@@ -123,7 +123,7 @@ Use `bloxodes-article-workflow-runner` with its research, images and writing ski
 
 - **Tech and troubleshooting:** `bloxodes-tech-article-writing`.
 - **Tier lists:** `bloxodes-tier-list-writing`.
-- **Best-games lists:** the `bloxodes-best-games-*` skills (competitor, discovery, selection, per-game research, writing). These are normal `articles` rows that use `roblox-game-card` blocks.
+- **Best-games lists:** the `bloxodes-best-games-*` skills (competitor, discovery, selection, per-game research, writing). These are normal `articles` rows that use `roblox-game-card` blocks. On render, `resolveArticleGameCardStats` (`apps/web/src/lib/article-game-card-stats.ts`) resolves each card's Bloxodes `/stats/games/*` `statsUrl` against `stats_game_current_index` and `roblox_universes` so links stay canonical (`/stats/games/<slug>-<id>`) and removed universes hide the dead stats button; query failures keep the stored URL.
 
 Publish with `bloxodes-release-e2e`.
 

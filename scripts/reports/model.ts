@@ -1,5 +1,6 @@
 import { insightSentence } from './writer-notes';
 import { cleanRobloxUniverseDisplayName } from '../../apps/web/src/lib/roblox/display-name';
+import { statsUniverseSlug } from '../../apps/web/src/lib/slug';
 
 /** The last item of a list. The web app type-checks this file against ES2021, which has no Array.prototype.at. */
 export function lastOf<T>(items: readonly T[]): T | undefined {
@@ -283,7 +284,8 @@ export function buildModel(month: string, rows: DailyRow[], universes: Row[], ev
   for (const u of universes)
     games[u.universe_id] = {
       name: cleanRobloxUniverseDisplayName(u.display_name || u.name) || `Universe ${u.universe_id}`,
-      slug: u.slug,
+      // Canonical /stats/games/<slug>-<id> slug, so report links never hit a 308.
+      slug: statsUniverseSlug(u.slug || u.name, u.universe_id),
       genre: genre(u.genre_l1),
       subgenre: u.genre_l2,
       created: u.created_at_api

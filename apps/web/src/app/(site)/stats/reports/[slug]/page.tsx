@@ -4,6 +4,7 @@ import type { StatsReport } from '../../../../../../../../contracts/stats-report
 import { shortDate } from '../../../../../../../../scripts/reports/format';
 import { getStatsReport } from '@/lib/stats-reports';
 import { renderMarkdown } from '@/lib/markdown';
+import { canonicalizeStatsReportMarkdown } from '@/lib/stats-report-links';
 import { SITE_URL, buildAlternates } from '@/lib/seo';
 import { StatsReportChart } from '@/components/reports/StatsReportChart';
 import { StatsContentLayout } from '../../components/StatsContentLayout';
@@ -51,8 +52,7 @@ export default async function ReportPage({ params }: Props) {
   const previous = new Date(first);
   previous.setUTCMonth(first.getUTCMonth() - 1);
   const previousName = previous.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
-  const markdown = async (text: string) => renderMarkdown(text.replace(/\[([^\]]+)\]\(game:(\d+)\)/g,
-    (_match: string, name: string, id: string) => `[${name}](/stats/games/${data.games[id].slug})`));
+  const markdown = async (text: string) => renderMarkdown(canonicalizeStatsReportMarkdown(text, data.games));
 
   async function renderBlock(block: StatsReport['body'][number], index: number) {
     switch (block.type) {
