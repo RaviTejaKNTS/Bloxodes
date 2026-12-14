@@ -18,6 +18,7 @@ Production runs on one Hostinger VPS: the website, self-hosted Supabase, Dokploy
 | Traefik 3.6.7 | Serves 80/443. |
 | Dokploy | Docker Swarm with its own Postgres 16 and Redis 7. Dashboard on loopback port 3000; reach it over an SSH tunnel. Server entry `production-vps` uses `ravitejaknts`. |
 | Website | Dokploy app `Web`, Swarm service `bloxodes-web-ujegas`, one replica, image `ghcr.io/ravitejaknts/bloxodes-web:<sha>`. |
+| Staging website | Dokploy app `Web Staging`, service `bloxodes-web-staging-ebwmhi`, image `:staging-<sha>`, limits 2 GiB / 1.5 CPUs. See [release](../operations/release.md#staging). |
 | Supabase | Compose stack in `/home/ravitejaknts/bloxodes-supabase`. See [database](../data/supabase.md). |
 | Stats worker | Short-lived `bloxodes-stats-worker:production` containers started by cron. See [stats](../content/stats.md#the-stats-worker). |
 | Not Bloxodes | Vaultwarden, Umami (and its Postgres), an Umami GitHub collector. |

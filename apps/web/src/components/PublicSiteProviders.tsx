@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Script from "next/script";
+import dynamic from "next/dynamic";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { UmamiAnalytics } from "@/components/UmamiAnalytics";
@@ -13,9 +14,16 @@ import { ConsentProvider } from "@/components/consent/ConsentProvider";
 import { MEDIAVINE_SCRIPT_SRC } from "@/config/mediavine";
 import { TraceAnalytics } from "@/components/TraceAnalytics";
 
+// Nitro code is its own chunk, fetched only by a Nitro build (NEXT_PUBLIC_AD_PROVIDER=nitro).
+const NitroAds = dynamic(() => import("@/components/ads/NitroAds").then((mod) => mod.NitroAds), {
+  ssr: false
+});
+
 type PublicSiteProvidersProps = {
   children: ReactNode;
   enableMediavine?: boolean;
+  enableNitro?: boolean;
+  nitroDemo?: boolean;
   enableTrace?: boolean;
   enableLocalConsent?: boolean;
   googleAnalyticsId?: string;
@@ -42,6 +50,8 @@ function MediavineScript() {
 export function PublicSiteProviders({
   children,
   enableMediavine = false,
+  enableNitro = false,
+  nitroDemo = false,
   enableTrace = false,
   enableLocalConsent = false,
   googleAnalyticsId,
@@ -66,6 +76,15 @@ export function PublicSiteProviders({
           </ConsentGate>
         ) : (
           <MediavineScript />
+        )
+      ) : null}
+      {enableNitro ? (
+        enableLocalConsent ? (
+          <ConsentGate category="marketing">
+            <NitroAds demo={nitroDemo} />
+          </ConsentGate>
+        ) : (
+          <NitroAds demo={nitroDemo} />
         )
       ) : null}
       {googleAnalyticsId ? (

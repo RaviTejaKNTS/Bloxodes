@@ -1,0 +1,271 @@
+name: Staging Deploy
+
+# Builds the web image for https://staging.bloxodes.com and deploys it to the staging Dokploy
+# application. Staging runs Nitro ads in demo mode instead of Mediavine, sends no analytics
+# and is never indexed (any SITE_URL host other than bloxodes.com turns indexing off).
+# It reads the production database with the production build secrets, but it never runs a
+# schema release, never purges Cloudflare and never touches the production Dokploy app.
+
+on:
+  push:
+    branches:
+      - staging
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: bloxodes-staging
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BLOXODES_ENV_PROFILE: process-only
+      STAGING_SITE_URL: https://staging.bloxodes.com
+      IMAGE_NAME: ghcr.io/ravitejaknts/bloxodes-web
+      DEPLOY_IMAGE_TAG: staging-${{ github.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - id: freshness
+        name: Skip superseded staging pushes
+        shell: bash
+        run: |
+          fresh=true
+          if [ "${{ github.event_name }}" = "push" ]; then
+            current_sha="$(git ls-remote origin refs/heads/staging | awk '{print $1}')"
+            if [ "$current_sha" != "$GITHUB_SHA" ]; then
+              echo "Skipping superseded SHA $GITHUB_SHA; staging now points to $current_sha"
+              fresh=false
+            fi
+          fi
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
+
+      - name: Validate staging deploy configuration
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          DOKPLOY_API_TOKEN: ${{ secrets.DOKPLOY_API_TOKEN || secrets.DOKPLOY_AUTH_TOKEN }}
+          DOKPLOY_API_URL: ${{ vars.DOKPLOY_API_URL || secrets.DOKPLOY_API_URL || vars.DOKPLOY_URL || secrets.DOKPLOY_URL }}
+          DOKPLOY_STAGING_APPLICATION_ID: ${{ vars.DOKPLOY_STAGING_APPLICATION_ID }}
+          GHCR_DOKPLOY_USERNAME: ${{ vars.GHCR_DOKPLOY_USERNAME || github.repository_owner }}
+          GHCR_DOKPLOY_TOKEN: ${{ secrets.GHCR_DOKPLOY_TOKEN }}
+        run: |
+          if [ -z "${DOKPLOY_STAGING_APPLICATION_ID:-}" ]; then
+            echo "::error::Repository variable DOKPLOY_STAGING_APPLICATION_ID is not set. Create the staging Dokploy application and save its ID in that variable. This workflow never falls back to the production application."
+            exit 1
+          fi
+          missing=0
+          for name in SUPABASE_URL SUPABASE_SERVICE_ROLE SUPABASE_ANON_KEY NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY DOKPLOY_API_TOKEN DOKPLOY_API_URL GHCR_DOKPLOY_USERNAME GHCR_DOKPLOY_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing required staging setting: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Create staging build environment file
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_MEDIA_PUBLIC_URL: https://media.bloxodes.com
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          # Same as the production build file, except: staging URLs, Nitro demo ads, and no
+          # Google Analytics or Umami IDs (blank IDs mean those tags never render).
+          umask 077
+          {
+            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
+            printf 'SUPABASE_SERVICE_ROLE=%s\n' "$SUPABASE_SERVICE_ROLE"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY"
+            printf 'SUPABASE_MEDIA_PUBLIC_URL=%s\n' "$SUPABASE_MEDIA_PUBLIC_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$NEXT_PUBLIC_SUPABASE_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+            printf 'NEXT_PUBLIC_SITE_URL=%s\n' "$STAGING_SITE_URL"
+            printf 'SITE_URL=%s\n' "$STAGING_SITE_URL"
+            printf 'NEXT_PUBLIC_AD_PROVIDER=%s\n' "nitro"
+            printf 'NEXT_PUBLIC_NITRO_DEMO=%s\n' "true"
+          } > "$RUNNER_TEMP/bloxodes-staging-build.env"
+
+      - name: Free runner disk space for large asset image build
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Set up Docker Buildx
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish staging image
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ env.DEPLOY_IMAGE_TAG }}
+            ${{ env.IMAGE_NAME }}:staging
+          build-args: |
+            BLOXODES_BUILD_SHA=${{ github.sha }}
+          secret-files: |
+            production_env=${{ runner.temp }}/bloxodes-staging-build.env
+          cache-from: type=gha,scope=bloxodes-staging-web
+          cache-to: type=gha,mode=min,scope=bloxodes-staging-web
+
+      - name: Remove staging build environment file
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/bloxodes-staging-build.env"
+
+      - name: Point the staging Dokploy app at the staging image
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          DOKPLOY_API_TOKEN: ${{ secrets.DOKPLOY_API_TOKEN || secrets.DOKPLOY_AUTH_TOKEN }}
+          DOKPLOY_API_URL: ${{ vars.DOKPLOY_API_URL || secrets.DOKPLOY_API_URL || vars.DOKPLOY_URL || secrets.DOKPLOY_URL }}
+          DOKPLOY_STAGING_APPLICATION_ID: ${{ vars.DOKPLOY_STAGING_APPLICATION_ID }}
+          GHCR_DOKPLOY_USERNAME: ${{ vars.GHCR_DOKPLOY_USERNAME || github.repository_owner }}
+          GHCR_DOKPLOY_TOKEN: ${{ secrets.GHCR_DOKPLOY_TOKEN }}
+        run: |
+          docker_image="${IMAGE_NAME}:${DEPLOY_IMAGE_TAG}"
+          payload="$(jq -n \
+            --arg applicationId "$DOKPLOY_STAGING_APPLICATION_ID" \
+            --arg dockerImage "$docker_image" \
+            --arg username "$GHCR_DOKPLOY_USERNAME" \
+            --arg password "$GHCR_DOKPLOY_TOKEN" \
+            '{applicationId:$applicationId,dockerImage:$dockerImage,username:$username,password:$password,registryUrl:"ghcr.io"}')"
+          status_code="$(curl --silent --show-error \
+            --write-out '%{http_code}' \
+            --output /tmp/dokploy-provider-response.json \
+            --request POST \
+            "${DOKPLOY_API_URL%/}/api/application.saveDockerProvider" \
+            --header 'accept: application/json' \
+            --header 'Content-Type: application/json' \
+            --header "x-api-key: $DOKPLOY_API_TOKEN" \
+            --data "$payload")"
+          if [ "$status_code" -lt 200 ] || [ "$status_code" -ge 300 ]; then
+            cat /tmp/dokploy-provider-response.json
+            exit 1
+          fi
+
+      - name: Trigger staging Dokploy deployment
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          DOKPLOY_API_TOKEN: ${{ secrets.DOKPLOY_API_TOKEN || secrets.DOKPLOY_AUTH_TOKEN }}
+          DOKPLOY_API_URL: ${{ vars.DOKPLOY_API_URL || secrets.DOKPLOY_API_URL || vars.DOKPLOY_URL || secrets.DOKPLOY_URL }}
+          DOKPLOY_STAGING_APPLICATION_ID: ${{ vars.DOKPLOY_STAGING_APPLICATION_ID }}
+        run: |
+          payload="$(jq -n --arg applicationId "$DOKPLOY_STAGING_APPLICATION_ID" '{applicationId:$applicationId}')"
+          status_code="$(curl --silent --show-error \
+            --write-out '%{http_code}' \
+            --output /tmp/dokploy-response.json \
+            --request POST \
+            "${DOKPLOY_API_URL%/}/api/application.deploy" \
+            --header 'accept: application/json' \
+            --header 'Content-Type: application/json' \
+            --header "x-api-key: $DOKPLOY_API_TOKEN" \
+            --data "$payload")"
+          if [ "$status_code" -lt 200 ] || [ "$status_code" -ge 300 ]; then
+            cat /tmp/dokploy-response.json
+            exit 1
+          fi
+
+      - name: Allow Dokploy deploy to start
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          DOKPLOY_DEPLOY_SETTLE_SECONDS: ${{ vars.DOKPLOY_DEPLOY_SETTLE_SECONDS || '30' }}
+        run: |
+          case "$DOKPLOY_DEPLOY_SETTLE_SECONDS" in
+            ''|*[!0-9]*) DOKPLOY_DEPLOY_SETTLE_SECONDS=30 ;;
+          esac
+          sleep "$DOKPLOY_DEPLOY_SETTLE_SECONDS"
+
+      - name: Wait for exact staging SHA and healthy database
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        env:
+          DEPLOY_IMAGE_SHA: ${{ github.sha }}
+        run: |
+          health_url="${STAGING_SITE_URL%/}/api/health?scope=deploy"
+          for attempt in $(seq 1 60); do
+            status_code="$(curl --silent --show-error \
+              --output /tmp/dokploy-health.json \
+              --write-out '%{http_code}' \
+              "$health_url" || true)"
+            if [ "$status_code" -eq 200 ] && node -e '
+              const fs = require("fs");
+              const health = JSON.parse(fs.readFileSync("/tmp/dokploy-health.json", "utf8"));
+              const expected = process.env.DEPLOY_IMAGE_SHA || "";
+              const sha = health.build && health.build.sha;
+              if (health.ok !== true || !health.checks || health.checks.database?.ok !== true) process.exit(1);
+              if (!sha || (!expected.startsWith(sha) && !sha.startsWith(expected))) process.exit(1);
+            '; then
+              cat /tmp/dokploy-health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          cat /tmp/dokploy-health.json || true
+          exit 1
+
+      - name: Check staging stays out of search and off Mediavine
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        shell: bash
+        run: |
+          site="${STAGING_SITE_URL%/}"
+          sha_key="${GITHUB_SHA:0:12}"
+          headers="$(mktemp)"
+          body="$(mktemp)"
+
+          curl --silent --show-error --max-time 20 --output "$body" "${site}/robots.txt?__bloxodes_deploy=${sha_key}"
+          if ! grep -Eq '^Disallow: /\s*$' "$body" || grep -qi 'sitemap' "$body"; then
+            echo "robots.txt on staging must disallow everything and list no sitemap:"
+            cat "$body"
+            exit 1
+          fi
+
+          status_code="$(curl --silent --show-error --max-time 20 \
+            --dump-header "$headers" --output "$body" --write-out '%{http_code}' \
+            "${site}/?__bloxodes_deploy=${sha_key}")"
+          if [ "$status_code" -ne 200 ]; then
+            echo "Staging home page returned $status_code"
+            exit 1
+          fi
+          if ! grep -Eqi '^x-robots-tag: .*noindex' "$headers"; then
+            echo "Staging home page is missing the noindex X-Robots-Tag header"
+            exit 1
+          fi
+          if grep -q 'scripts.mediavine.com' "$body"; then
+            echo "Staging home page still loads the Mediavine script"
+            exit 1
+          fi
+          if grep -Eq 'googletagmanager.com/gtag|data-website-id' "$body"; then
+            echo "Staging home page renders Google Analytics or Umami"
+            exit 1
+          fi
+          echo "Staging is noindex, has no sitemap in robots.txt, and loads no Mediavine, GA or Umami tags."

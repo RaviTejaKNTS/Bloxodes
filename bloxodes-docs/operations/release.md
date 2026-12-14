@@ -48,6 +48,15 @@ Schema, deploy and content jobs share the `bloxodes-production` concurrency lane
 
 **Rollback:** deploy the previous immutable image. Database changes only go forward; fix them with a new migration.
 
+## Staging
+
+`https://staging.bloxodes.com` is a noindex copy of the site used to check ad layouts (see [ads](ads.md#ad-provider-setting-and-nitro-staging)). Nothing links to it.
+
+- **Deploy:** a push to the `staging` branch, or a manual run of `staging-deploy.yml`, builds the web image with the production build secrets plus `SITE_URL=https://staging.bloxodes.com`, `NEXT_PUBLIC_AD_PROVIDER=nitro` and `NEXT_PUBLIC_NITRO_DEMO=true`, and no GA or Umami IDs. It tags `bloxodes-web:staging-<sha>` and `:staging`, points the Dokploy app `vars.DOKPLOY_STAGING_APPLICATION_ID` at it, and checks the SHA in `/api/health?scope=deploy`, robots.txt and the noindex header. It has its own concurrency group (`bloxodes-staging`), no schema release and no Cloudflare purge, and never reads the production app ID.
+- **Dokploy app:** "Web Staging" (`bloxodes-web-staging-ebwmhi`) in the Bloxodes project, capped at 2 GiB of memory and 1.5 CPUs so it can't starve production. Its runtime env must keep `SITE_URL=https://staging.bloxodes.com`; production's value makes every request redirect to bloxodes.com. It holds only read-side values (Supabase, session secret, CSP mode), not the OpenAI, Cloudflare, Roblox login, revalidation or admin keys. It is not yet an Infisical place, so its env is set in Dokploy.
+- **Noindex:** any `SITE_URL` host other than bloxodes.com gets `Disallow: /` in robots.txt, no sitemap, `index: false` meta and an `X-Robots-Tag: noindex, nofollow, noarchive` header.
+- **Shared data:** staging reads and writes the production database. Page views write nothing, but comments, feedback, progress and theme changes made on staging land in production, so don't test those there.
+
 ## Schema
 
 `schema-release.yml` (called by the PR and deploy workflows):

@@ -1,4 +1,6 @@
 import cspDirectives from "@/config/csp-directives.json";
+import { resolveAdProvider, type AdProvider } from "@/config/ad-provider";
+import { NITRO_CSP_ADDITIONS } from "@/config/nitro";
 
 export type CspMode = "off" | "report-only" | "enforce";
 
@@ -45,8 +47,23 @@ export const cspHeaderKey =
 // this explicit CI flag and retain their existing HTTPS-only policy.
 const isolatedCiData = process.env.GITHUB_ACTIONS === "true" && process.env.BLOXODES_CI_DATA === "1";
 
+// A Nitro build (NEXT_PUBLIC_AD_PROVIDER=nitro, used by staging) adds Nitro's extra sources to
+// the public policy. Every other provider gets the directives exactly as listed in the JSON.
+export function withAdProviderSources(directives: string[], provider: AdProvider): string[] {
+  if (provider !== "nitro") return directives;
+  return directives.map((directive) => {
+    const name = directive.split(" ", 1)[0];
+    const additions = (NITRO_CSP_ADDITIONS[name] ?? []).filter((source) => !directive.split(" ").includes(source));
+    return additions.length ? `${directive} ${additions.join(" ")}` : directive;
+  });
+}
+
+const adProvider = resolveAdProvider(process.env.NEXT_PUBLIC_AD_PROVIDER);
+
 export const publicCsp = (
-  isProduction ? cspDirectives.publicProductionDirectives : cspDirectives.developmentDirectives
+  isProduction
+    ? withAdProviderSources(cspDirectives.publicProductionDirectives, adProvider)
+    : cspDirectives.developmentDirectives
 ).map(directive => isolatedCiData && directive.startsWith("connect-src ")
   ? `${directive} http://127.0.0.1:54321` : directive).join("; ");
 
