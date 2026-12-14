@@ -5586,6 +5586,14 @@
         "duration_bucket": {
           "type": "integer",
           "nullable": true
+        },
+        "artist_slug": {
+          "type": "text",
+          "nullable": true
+        },
+        "genre_slug": {
+          "type": "text",
+          "nullable": true
         }
       },
       "foreignKeys": []

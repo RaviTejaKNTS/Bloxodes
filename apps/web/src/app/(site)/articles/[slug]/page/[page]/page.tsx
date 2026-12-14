@@ -20,14 +20,14 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, page } = await params;
   const pageNumber = Number(page);
-  if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return {};
+  if (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(pageNumber)) return {};
   return generateArticlePageMetadata(slug, pageNumber);
 }
 
 export default async function ArticlePaginatedPage({ params }: PageProps) {
   const { slug, page } = await params;
   const pageNumber = Number(page);
-  if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+  if (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(pageNumber)) {
     notFound();
   }
 

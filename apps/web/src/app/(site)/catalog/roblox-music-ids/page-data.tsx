@@ -26,6 +26,8 @@ import { MusicIdsBrowser } from "./MusicIdsBrowser";
 import type { MusicGameDatasetPreset } from "@/lib/game-specific-id-pages";
 import { MUSIC_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
 import { catalogRangeTotal } from "@/lib/catalog-pagination";
+import { musicGenrePath, musicOptionSlug, musicSongArtistPath } from "@/lib/music-option-slug";
+import { markMusicArtistPages } from "@/lib/music-artist-pages";
 
 const PAGE_SIZE = MUSIC_IDS_PAGE_SIZE;
 const OPTION_PAGE_SIZE = 24;
@@ -49,6 +51,8 @@ export type MusicRow = {
   source: string | null;
   last_seen_at: string | null;
   popularity_score?: number | null;
+  /** False when the artist has no artist page; see musicSongArtistPath. */
+  artist_has_page?: boolean;
 };
 
 export type CatalogContentHtml = PageContentHtml;
@@ -212,27 +216,6 @@ function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
-function normalizeKey(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function slugify(value: string): string {
-  const normalized = normalizeKey(value);
-  return normalized.replace(/\s+/g, "-");
-}
-
-function buildArtistPath(artist: string): string {
-  return `${BASE_PATH}/artists/${slugify(artist)}`;
-}
-
-function buildGenrePath(genre: string): string {
-  return `${BASE_PATH}/genres/${slugify(genre)}`;
-}
-
 function buildLoosePattern(value: string): string {
   const cleaned = value.replace(/[%_]/g, " ").trim();
   const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
@@ -276,7 +259,7 @@ async function loadOptionBySlug(
   view: "roblox_music_genres_view" | "roblox_music_artists_view",
   slug: string
 ): Promise<ValueOption | null> {
-  const normalized = slugify(slug);
+  const normalized = musicOptionSlug(slug);
   if (!normalized) return null;
   try {
     const supabase = supabaseAdmin();
@@ -333,11 +316,15 @@ async function loadMusicIdsPage(
     }
 
     if (options?.genre) {
-      query = query.ilike("genre", buildLoosePattern(options.genre));
+      const genreSlug = musicOptionSlug(options.genre);
+      if (!genreSlug) return { songs: [], total: 0, totalPages: 1 };
+      query = query.eq("genre_slug", genreSlug);
     }
 
     if (options?.artist) {
-      query = query.ilike("artist", buildLoosePattern(options.artist));
+      const artistSlug = musicOptionSlug(options.artist);
+      if (!artistSlug) return { songs: [], total: 0, totalPages: 1 };
+      query = query.eq("artist_slug", artistSlug);
     }
 
     const searchTerm = normalizeSearchQuery(options?.search);
@@ -463,7 +450,8 @@ export const loadGameMusicIdsPageData = requestCache(async function loadGameMusi
 ): Promise<PageData> {
   try {
     if (!await hasCatalogGameMappings("roblox_music_ids_game_view", gameSlug)) {
-      return await loadMusicIdsPage(page, { preset, search: options?.search, sort: options?.sort });
+      const fallback = await loadMusicIdsPage(page, { preset, search: options?.search, sort: options?.sort });
+      return { ...fallback, songs: await markMusicArtistPages(fallback.songs) };
     }
     const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
     const offset = (safePage - 1) * PAGE_SIZE;
@@ -492,7 +480,9 @@ export const loadGameMusicIdsPageData = requestCache(async function loadGameMusi
     if (rangeTotal !== null) return { songs: [], total: rangeTotal, totalPages: Math.max(1, Math.ceil(rangeTotal / PAGE_SIZE)) };
     if (error) throw error;
     const total = count ?? data?.length ?? 0;
-    return { songs: (data ?? []) as MusicRow[], total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+    // Game lists include artists with no artist page; link only the ones that have one.
+    const songs = await markMusicArtistPages((data ?? []) as MusicRow[]);
+    return { songs, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
     reportLoadError(`Failed to load mapped music IDs for ${gameSlug}`, error);
     throw error;
@@ -679,8 +669,8 @@ function toMusicIdCardSong(song: MusicRow): MusicIdCardSong {
     genre: song.genre,
     durationLabel: formatDuration(song.duration_seconds),
     thumbnailUrl: buildThumbnailUrl(song),
-    artistHref: buildArtistPath(song.artist),
-    genreHref: song.genre ? buildGenrePath(song.genre) : null
+    artistHref: musicSongArtistPath(song),
+    genreHref: musicGenrePath(song.genre)
   };
 }
 

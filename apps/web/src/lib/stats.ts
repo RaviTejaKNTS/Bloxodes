@@ -7,6 +7,7 @@ import { isUsefulRelatedRobloxGame } from "@/lib/roblox-related-games";
 import { formatAgeRating } from "@/lib/age-rating";
 import { supabaseAdmin } from "@/lib/supabase";
 import { slugify, statsUniverseSlug } from "@/lib/slug";
+import { loadStatsGameRowBySlug as loadSharedStatsGameRowBySlug, statsGameCanonicalSlug } from "@/lib/stats-game-slug";
 import { formatCompactNumber } from "@/lib/stats-format";
 import {
   currentPlayingRankValue,
@@ -1068,19 +1069,8 @@ export const STATS_CHART_RESOLUTIONS: Array<{ value: StatsChartResolution; label
   { value: "monthly", label: "Monthly" }
 ];
 
-function statsSlugBase(row: Pick<UniverseRow, "slug" | "name" | "universe_id">) {
-  return row.slug?.trim() || row.name || "roblox-game";
-}
-
 function ensureSlug(row: Pick<UniverseRow, "slug" | "name" | "universe_id">) {
-  return statsUniverseSlug(statsSlugBase(row), row.universe_id);
-}
-
-function parseStatsUniverseIdSlug(slug: string): number | null {
-  const match = slug.trim().match(/(?:^|-)(\d+)$/);
-  if (!match) return null;
-  const universeId = Number(match[1]);
-  return Number.isSafeInteger(universeId) && universeId > 0 ? universeId : null;
+  return statsGameCanonicalSlug(row);
 }
 
 function toNumber(value: unknown): number | null {
@@ -3509,55 +3499,10 @@ const STATS_GAME_FIELDS = `
 `;
 
 async function loadStatsGameRowBySlug(slug: string): Promise<UniverseRow | StatsGameIndexRow | null> {
-  const sb = supabaseAdmin();
-  const parsedUniverseId = parseStatsUniverseIdSlug(slug);
-  const numericSlug = Number(slug);
-
-  if (parsedUniverseId || Number.isFinite(numericSlug)) {
-    const indexed = await sb
-      .from("stats_game_current_index")
-      .select(STATS_GAME_INDEX_FIELDS)
-      .eq("universe_id", parsedUniverseId ?? numericSlug)
-      .limit(1)
-      .maybeSingle();
-    if (!indexed.error && indexed.data) return indexed.data as StatsGameIndexRow;
-
-    const { data, error } = await sb
-      .from("roblox_universes")
-      .select(STATS_GAME_FIELDS)
-      .eq("universe_id", parsedUniverseId ?? numericSlug)
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    if (data) return data as UniverseRow;
-  }
-
-  const indexed = await sb
-    .from("stats_game_current_index")
-    .select(STATS_GAME_INDEX_FIELDS)
-    .eq("slug", slug)
-    .order("visits", { ascending: false, nullsFirst: false })
-    .order("playing", { ascending: false, nullsFirst: false })
-    .order("last_stats_refreshed_at", { ascending: false, nullsFirst: false })
-    .order("universe_id", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (!indexed.error && indexed.data) return indexed.data as StatsGameIndexRow;
-
-  const { data, error } = await sb
-    .from("roblox_universes")
-    .select(STATS_GAME_FIELDS)
-    .eq("slug", slug)
-    .order("visits", { ascending: false, nullsFirst: false })
-    .order("playing", { ascending: false, nullsFirst: false })
-    .order("last_stats_refreshed_at", { ascending: false, nullsFirst: false })
-    .order("universe_id", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
-
-  return data as UniverseRow;
+  return loadSharedStatsGameRowBySlug<UniverseRow | StatsGameIndexRow>(supabaseAdmin(), slug, {
+    index: STATS_GAME_INDEX_FIELDS,
+    universe: STATS_GAME_FIELDS
+  });
 }
 
 export async function getStatsGameSummaryBySlug(slug: string): Promise<StatsGame | null> {

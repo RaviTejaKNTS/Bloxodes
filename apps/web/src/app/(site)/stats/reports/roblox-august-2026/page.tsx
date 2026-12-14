@@ -208,7 +208,7 @@ export default function RobloxAugust2026ReportPage() {
 
 
           <p className={`${body} stats-report-copy`}>
-            <GameLink href="/stats/games/grow-a-garden-2">Grow a Garden 2</GameLink> shows how sharp the split could be.
+            <GameLink href="/stats/games/grow-a-garden-2-10200395747">Grow a Garden 2</GameLink> shows how sharp the split could be.
             Its typical same-weekday change was -48.5%, with no usable comparison higher than the week before. Its
             strongest seven-day stretch averaged 482,533 players online at once; its weakest averaged 27,965. The
             official <ExternalLink href="https://www.roblox.com/events/320126472528462435">FALL HARVEST</ExternalLink>{" "}
@@ -221,7 +221,7 @@ export default function RobloxAugust2026ReportPage() {
             week, with a typical weekly change of -29.3%. Its{" "}
             <ExternalLink href="https://www.roblox.com/events/2246431876220846708">Summer 2026 event</ExternalLink>{" "}
             ran through August 23, so the line overlaps a real in-game schedule without telling us what produced the
-            mid-month crest. <GameLink href="/stats/games/animal-hospital">Animal Hospital</GameLink> added another
+            mid-month crest. <GameLink href="/stats/games/animal-hospital-10148749921">Animal Hospital</GameLink> added another
             younger-game comparison, moving from a strongest rolling week of 250,839 to a weakest of 116,897, with a
             typical weekly change of -14.1%.
           </p>

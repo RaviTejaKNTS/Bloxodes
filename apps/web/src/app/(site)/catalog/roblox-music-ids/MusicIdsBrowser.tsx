@@ -16,6 +16,7 @@ import {
   type MusicSortKey
 } from "@/lib/music-ids-search";
 import type { MusicGameDatasetPreset } from "@/lib/game-specific-id-pages";
+import { musicGenrePath, musicSongArtistPath } from "@/lib/music-option-slug";
 
 type MusicRow = {
   asset_id: number;
@@ -30,6 +31,7 @@ type MusicRow = {
   source: string | null;
   last_seen_at: string | null;
   popularity_score?: number | null;
+  artist_has_page?: boolean;
 };
 
 type ApiResponse = {
@@ -65,29 +67,6 @@ function buildThumbnailUrl(song: MusicRow): string {
   if (song.thumbnail_url) return song.thumbnail_url;
   if (!song.album_art_asset_id) return "";
   return `https://www.roblox.com/asset-thumbnail/image?assetId=${song.album_art_asset_id}&width=420&height=420&format=png`;
-}
-
-function normalizeKey(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function slugify(value: string): string {
-  return normalizeKey(value).replace(/\s+/g, "-");
-}
-
-function buildArtistPath(artist: string): string {
-  return `/catalog/roblox-music-ids/artists/${slugify(artist)}`;
-}
-
-function buildGenrePath(genre: string): string {
-  return `/catalog/roblox-music-ids/genres/${slugify(genre)}`;
 }
 
 export function MusicIdsBrowser(props: Props) {
@@ -286,8 +265,8 @@ function MusicIdsBrowserContent({
                 genre: song.genre,
                 durationLabel: formatDuration(song.duration_seconds),
                 thumbnailUrl: buildThumbnailUrl(song),
-                artistHref: buildArtistPath(song.artist),
-                genreHref: song.genre ? buildGenrePath(song.genre) : null
+                artistHref: musicSongArtistPath(song),
+                genreHref: musicGenrePath(song.genre)
               }}
             />
           ))}</CatalogStableItems>

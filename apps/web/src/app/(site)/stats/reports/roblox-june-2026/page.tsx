@@ -128,7 +128,7 @@ export default function RobloxJune2026ReportPage() {
 
 
           <p className={`${body} stats-report-copy stats-report-copy-first`}>
-            On June 9, <GameLink href="/stats/games/animal-hospital">Animal Hospital</GameLink> had an average of 884 players
+            On June 9, <GameLink href="/stats/games/animal-hospital-10148749921">Animal Hospital</GameLink> had an average of 884 players
             online at the same time. It had been on Roblox for less than a month. By June 30, that number was 429,721,
             with a daily high of 563,664. In three weeks, a new game had become one of the biggest things on Roblox.
           </p>
@@ -176,7 +176,7 @@ export default function RobloxJune2026ReportPage() {
           <p className={`${body} stats-report-copy`}>
             <GameLink href="/stats/games/steal-a-brainrot-7709344486">Steal a Brainrot</GameLink> shows the pattern most
             clearly. It ran a new event almost every Saturday in June, and its Saturday averages of 314,639, 322,547, and
-            363,330 players each came in well above its overall June average of 212,350. <GameLink href="/stats/games/1-speed-keyboard-escape-candy-chocolate">
+            363,330 players each came in well above its overall June average of 212,350. <GameLink href="/stats/games/1-speed-keyboard-escape-candy-chocolate-9584852943">
               +1 Speed Keyboard Escape
             </GameLink>{" "}
             ran on the same weekly rhythm, jumping to 771,768 average players on June 27 alone. Independent listings on{" "}
@@ -214,18 +214,18 @@ export default function RobloxJune2026ReportPage() {
             stick around for a very long time.
           </p>
           <p className={`${body} stats-report-copy`}>
-            Smaller games broke out too. <GameLink href="/stats/games/merge-a-nuke">Merge a Nuke!</GameLink> climbed from a
+            Smaller games broke out too. <GameLink href="/stats/games/merge-a-nuke-10199301628">Merge a Nuke!</GameLink> climbed from a
             June low of 4,498 players to a high of 49,741 as it added new rebirths and commander features.{" "}
-            <GameLink href="/stats/games/san-diego-border-roleplay">San Diego Border Roleplay</GameLink> grew even faster in
+            <GameLink href="/stats/games/san-diego-border-roleplay-9855761734">San Diego Border Roleplay</GameLink> grew even faster in
             percentage terms, rising in 17 of 18 weekly comparisons while two recorded updates landed late in the month. Roblox&rsquo;s{" "}
             <ExternalLink href="https://www.roblox.com/games/136020512003847/San-Diego-Border-Roleplay">own listing</ExternalLink> describes
             it as still in active, live development.
           </p>
           <p className={`${body} stats-report-copy`}>
-            Other games that looked unstoppable earlier in the year lost momentum. <GameLink href="/stats/games/slime-rng">Slime RNG</GameLink> went
+            Other games that looked unstoppable earlier in the year lost momentum. <GameLink href="/stats/games/slime-rng-9792947201">Slime RNG</GameLink> went
             from 133,525 average players on June 6 to 8,315 on June 30, and its events that month did not interrupt the
-            slide. <GameLink href="/stats/games/build-a-ring-farm">Build A Ring Farm</GameLink>, <GameLink href="/stats/games/survive-zombie-arena">Survive Zombie Arena</GameLink>,
-            and <GameLink href="/stats/games/kick-a-lucky-block">Kick a Lucky Block</GameLink> followed a similar path,
+            slide. <GameLink href="/stats/games/build-a-ring-farm-10039338037">Build A Ring Farm</GameLink>, <GameLink href="/stats/games/survive-zombie-arena-9348272796">Survive Zombie Arena</GameLink>,
+            and <GameLink href="/stats/games/kick-a-lucky-block-10004244222">Kick a Lucky Block</GameLink> followed a similar path,
             each posting a much weaker seven-day stretch after its strongest one. Even{" "}
             <GameLink href="/stats/games/grow-a-garden-7436755782">Grow a Garden</GameLink> cooled, sliding from 161,418
             average players on June 6 to 48,292 on June 30 — a real drop, but still a very large game.

@@ -596,21 +596,36 @@ async function fetchPublishedArticlesByUniverseId(
   return mapArticleIndexRows(data);
 }
 
+// PostgREST returns at most 1,000 rows per request, whatever the limit asks for.
+const ARTICLE_SUMMARY_PAGE_SIZE = 1000;
+
+async function fetchPublishedArticleGameRows() {
+  const sb = supabaseAdmin();
+  const rows: unknown[] = [];
+  // Read every page: a game whose articles all sit past the first 1,000 would
+  // otherwise lose its /articles/games/<slug> archive while articles link to it.
+  for (let offset = 0; ; offset += ARTICLE_SUMMARY_PAGE_SIZE) {
+    const { data, error } = await sb
+      .from("articles")
+      .select(
+        "id,universe_id,published_at,created_at,updated_at,universe:roblox_universes(universe_id,slug,display_name,name,icon_url)"
+      )
+      .eq("is_published", true)
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + ARTICLE_SUMMARY_PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < ARTICLE_SUMMARY_PAGE_SIZE) return rows;
+  }
+}
+
 async function fetchArticleGameSummaries(): Promise<ArticleGameSummary[]> {
   const sb = supabaseAdmin();
-  const { data, error } = await sb
-    .from("articles")
-    .select(
-      "id,universe_id,published_at,created_at,updated_at,universe:roblox_universes(universe_id,slug,display_name,name,icon_url)"
-    )
-    .eq("is_published", true)
-    .order("published_at", { ascending: false })
-    .limit(10000);
-
-  if (error) throw error;
+  const data = await fetchPublishedArticleGameRows();
 
   const groups = new Map<string, ArticleGameSummary>();
-  for (const row of (data ?? []) as unknown as Array<{
+  for (const row of data as Array<{
     universe_id: number | null;
     published_at: string | null;
     created_at: string | null;
