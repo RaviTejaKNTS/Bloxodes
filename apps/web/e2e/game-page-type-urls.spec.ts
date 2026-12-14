@@ -156,19 +156,51 @@ for (const namespace of pilots) {
       for (const [oldPath, newPath] of destinations) await redirects(request, oldPath, newPath, coverage);
 
       // Cover every supported index, including existing numbered index routes.
-      // An empty pilot family has no pilot links or Other games section to require.
+      // Unified directories (wiki, tool, checklist, quiz) render all games inside
+      // #article-body across paginated pages; codes, maps, and catalog keep a
+      // separate "Other games" section for moved non-Roblox pages.
+      const unifiedIndexes = new Set(["wiki", "tool", "checklist", "quiz"]);
       for (const [kind, index] of Object.entries(indexes)) {
         const expectedLinks = live.filter(route => route.page_type === kind);
         await renders(page, index, coverage, false);
-        const numberedIndex = `${index}/page/2`;
-        const hasNumberedIndex = ["wiki", "code", "tool", "checklist"].includes(kind)
-          && await page.locator(`a[href="${numberedIndex}"]`).count() > 0;
-        for (const path of [index, ...(hasNumberedIndex ? [numberedIndex] : [])]) {
-          if (path !== index) await renders(page, path, coverage, false);
-          if (expectedLinks.length) {
-            const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Other games", exact: true }) });
-            await expect(section).toHaveCount(1);
-            for (const route of expectedLinks) await expect(section.locator(`a[href="${route.path}"]`)).toHaveCount(1);
+        if (unifiedIndexes.has(kind)) {
+          const seenCounts = new Map<string, number>();
+          const collectLinks = async () => {
+            for (const route of expectedLinks) {
+              const count = await page.locator(`#article-body a[href="${route.path}"]`).count();
+              if (count > 0) seenCounts.set(route.path, (seenCounts.get(route.path) ?? 0) + count);
+            }
+          };
+          await collectLinks();
+          const numberedIndex = `${index}/page/2`;
+          const hasNumberedIndex = ["wiki", "tool", "checklist"].includes(kind)
+            && await page.locator(`a[href="${numberedIndex}"]`).count() > 0;
+          if (hasNumberedIndex) {
+            await renders(page, numberedIndex, coverage, false);
+            await collectLinks();
+          }
+          let nextPage = 3;
+          while (seenCounts.size < expectedLinks.length && ["wiki", "tool", "checklist"].includes(kind)) {
+            const candidate = `${index}/page/${nextPage}`;
+            if (await page.locator(`a[href="${candidate}"]`).count() === 0) break;
+            await renders(page, candidate, coverage, false);
+            await collectLinks();
+            nextPage += 1;
+          }
+          for (const route of expectedLinks) {
+            expect(seenCounts.get(route.path) ?? 0, `${index} directory must link once to ${route.path}`).toBe(1);
+          }
+        } else {
+          const numberedIndex = `${index}/page/2`;
+          const hasNumberedIndex = kind === "code"
+            && await page.locator(`a[href="${numberedIndex}"]`).count() > 0;
+          for (const path of [index, ...(hasNumberedIndex ? [numberedIndex] : [])]) {
+            if (path !== index) await renders(page, path, coverage, false);
+            if (expectedLinks.length) {
+              const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Other games", exact: true }) });
+              await expect(section).toHaveCount(1);
+              for (const route of expectedLinks) await expect(section.locator(`a[href="${route.path}"]`)).toHaveCount(1);
+            }
           }
         }
       }
@@ -289,7 +321,7 @@ for (const path of ["/__url-review-missing", "/games/url-review-missing", "/wiki
 
 // Error recovery must leave the successful root route's own metadata intact.
 test("homepage retains its own metadata after a 404", async ({ page }) => {
-  const title = "Bloxodes | Roblox stats, wikis, codes, events, quizzes & checklists";
+  const title = "Bloxodes | Game wikis, Roblox codes, catalogs, stats & tools";
   await page.goto("/wiki/url-review-missing", { waitUntil: "domcontentloaded" });
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "404 — Page Not Found | Bloxodes");
   await page.getByRole("link", { name: "Go home", exact: true }).click();

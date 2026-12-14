@@ -127,7 +127,9 @@ describe("shared game top nav pathname parser", () => {
 
   it.each([
     "/", "/articles", "/about", "/wiki", "/codes", "/events", "/checklists", "/quizzes", "/tools", "/stats/games",
-    "/wiki/blox-fruits/swords/extra", "/codes/blox-fruits/extra", "/articles/page/2", "/gta/wiki/gta-5"
+    "/wiki/blox-fruits/swords/extra", "/codes/blox-fruits/extra", "/articles/page/2", "/tools/page/2",
+    "/codes/page/2", "/checklists/page/2", "/wiki/page/2", "/catalog/page/2", "/games/roblox", "/games/roblox/page/2",
+    "/gta/wiki/gta-5"
   ])("does not reserve %s", (pathname) => {
     expect(parseGameTopNavPath(pathname)).toBeNull();
   });
@@ -148,9 +150,18 @@ describe("shared game top nav pathname parser", () => {
     "/articles",
     "/articles/page/2",
     "/codes",
+    "/codes/page/2",
     "/wiki",
+    "/wiki/page/2",
+    "/games/roblox",
+    "/games/roblox/page/2",
     "/catalog",
+    "/catalog/page/2",
+    "/checklists",
+    "/checklists/page/2",
+    "/quizzes",
     "/tools",
+    "/tools/page/2",
     "/stats",
     "/stats/games",
     "/stats/items/123",
