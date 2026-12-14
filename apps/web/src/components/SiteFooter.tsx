@@ -51,7 +51,7 @@ function FooterLinkList({
     <ul className={columns ? "grid grid-cols-2 gap-x-6 gap-y-2" : "grid gap-2"}>
       {links.map((link) => (
         <li key={link.href}>
-          <Link href={link.href} className="text-sm font-medium text-muted transition-colors hover:text-foreground">
+          <Link href={link.href} prefetch={false} className="text-sm font-medium text-muted transition-colors hover:text-foreground">
             {link.label}
           </Link>
         </li>

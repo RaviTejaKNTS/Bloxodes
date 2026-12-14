@@ -110,51 +110,60 @@ export function HomeSuggestions({ groups }: { groups: HomeSuggestionGroup[] }) {
         </div>
       </div>
 
-      <div
-        key={activeGroup.id}
-        id={`home-suggestions-panel-${activeGroup.id}`}
-        role="tabpanel"
-        aria-labelledby={`home-suggestions-tab-${activeGroup.id}`}
-        className="home-tab-fade grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        {activeGroup.items.map((item) => {
-          const Icon = SUGGESTION_ICONS[item.icon] ?? BookOpen;
-          return (
-            <Link
-              key={`${activeGroup.id}:${item.href}`}
-              href={item.href}
-              prefetch={false}
-              className="home-lift group flex flex-col justify-between rounded-lg border border-border/75 bg-card p-4 hover:border-foreground/25 hover:bg-surface-muted/30"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background text-muted transition-colors group-hover:border-accent/40 group-hover:text-accent">
-                  <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {item.badge ? (
-                    <span className="rounded-full border border-border/70 bg-surface-muted/70 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted">
-                      {item.badge}
+      {groups.map((group) => {
+        const isActive = group.id === activeGroup.id;
+        return (
+          <div
+            key={group.id}
+            id={`home-suggestions-panel-${group.id}`}
+            role="tabpanel"
+            aria-labelledby={`home-suggestions-tab-${group.id}`}
+            hidden={!isActive}
+            className={cn(
+              "home-tab-fade grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4",
+              isActive ? "grid" : "hidden"
+            )}
+          >
+            {group.items.map((item) => {
+              const Icon = SUGGESTION_ICONS[item.icon] ?? BookOpen;
+              return (
+                <Link
+                  key={`${group.id}:${item.href}`}
+                  href={item.href}
+                  prefetch={false}
+                  className="home-lift group flex flex-col justify-between rounded-lg border border-border/75 bg-card p-4 hover:border-foreground/25 hover:bg-surface-muted/30"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background text-muted transition-colors group-hover:border-accent/40 group-hover:text-accent">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                     </span>
-                  ) : null}
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 text-muted/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
-                    aria-hidden
-                  />
-                </div>
-              </div>
+                    <div className="flex items-center gap-1.5">
+                      {item.badge ? (
+                        <span className="rounded-full border border-border/70 bg-surface-muted/70 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted">
+                          {item.badge}
+                        </span>
+                      ) : null}
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 text-muted/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+                        aria-hidden
+                      />
+                    </div>
+                  </div>
 
-              <div className="mt-4 space-y-1">
-                <h3 className="mb-0 text-[0.95rem] font-semibold leading-snug tracking-[-0.01em] text-foreground transition-colors group-hover:text-accent">
-                  {item.title}
-                </h3>
-                <p className="mb-0 line-clamp-2 text-xs leading-relaxed text-muted">
-                  {item.description}
-                </p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+                  <div className="mt-4 space-y-1">
+                    <h3 className="mb-0 text-[0.95rem] font-semibold leading-snug tracking-[-0.01em] text-foreground transition-colors group-hover:text-accent">
+                      {item.title}
+                    </h3>
+                    <p className="mb-0 line-clamp-2 text-xs leading-relaxed text-muted">
+                      {item.description}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        );
+      })}
     </section>
   );
 }
