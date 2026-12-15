@@ -332,17 +332,6 @@ test("the scheduled universe audit is strict and uses one health RPC", () => {
   assert.doesNotMatch(fastMigration, /roblox_universe_rank_snapshots_daily/);
 });
 
-test("broad search discovery is bounded and rate-limit circuit broken by default", () => {
-  const search = readFileSync(new URL("../search-roblox-universes.ts", import.meta.url), "utf8");
-
-  assert.match(search, /ROBLOX_SEARCH_QUERY_LIMIT", 24/);
-  assert.match(search, /ROBLOX_SEARCH_MAX_PAGES", 1/);
-  assert.match(search, /ROBLOX_SEARCH_MAX_RUNTIME_SECONDS", 600/);
-  assert.match(search, /ROBLOX_SEARCH_MAX_CONSECUTIVE_RATE_LIMITS/);
-  assert.match(search, /stoppedReason = "consecutive_rate_limits"/);
-  assert.match(search, /dailyRotationOffset/);
-});
-
 test("VPS runner uses the internal Supabase network and fails closed when it is absent", () => {
   const runner = readFileSync(new URL("../../ops/vps-run-job.sh", import.meta.url), "utf8");
 

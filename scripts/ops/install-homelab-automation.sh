@@ -13,12 +13,11 @@ flock -n 9 || { echo 'Another activation is running.' >&2; exit 1; }
 [[ "$(cat "$ROOT/prepared-sha")" == "$SHA" ]]
 [[ "$(git -C "$RELEASE" rev-parse HEAD)" == "$SHA" ]]
 [[ -z "$(git -C "$RELEASE" status --porcelain)" ]]
-[[ -r /etc/bloxodes/article-automation.env ]]
-SERVICES=(bloxodes-codes-discovery.service bloxodes-article-discovery.service bloxodes-site-health.service)
-TIMERS=(bloxodes-codes-discovery.timer bloxodes-article-discovery.timer bloxodes-site-health.timer)
-# Writing and publication belong to the Content Factory on the MacBook Pro.
+SERVICES=(bloxodes-codes-discovery.service bloxodes-site-health.service)
+TIMERS=(bloxodes-codes-discovery.timer bloxodes-site-health.timer)
+# Article topics, writing and publication belong to the Content Factory on the MacBook Pro.
 # Keep these names only for removal and failure rollback, never installation.
-RETIRED=(bloxodes-article-publication.timer bloxodes-article-writer.service bloxodes-article-publication.service bloxodes-article-audit.service)
+RETIRED=(bloxodes-article-publication.timer bloxodes-article-discovery.timer bloxodes-article-writer.service bloxodes-article-publication.service bloxodes-article-audit.service bloxodes-article-discovery.service)
 WRITER_DROPIN=/etc/systemd/system/bloxodes-article-writer.service.d
 # /run/systemd/system can be absent; find fails on a missing path under set -e.
 UNIT_DIRS=(/etc/systemd/system)
@@ -111,7 +110,7 @@ idle
 LOCKED=1
 [[ -f "$ROOT/package-receipt-$SHA.json" ]]
 CHANGED=1
-# Stop the retired trigger first, then its workers. Missing units need no action.
+# Stop the retired triggers first, then their workers. Missing units need no action.
 for unit in "${RETIRED[@]}"; do
   if [[ "$(systemctl show "$unit" -p LoadState --value)" != not-found ]]; then
     systemctl stop "$unit"
@@ -126,8 +125,6 @@ rm -rf "$WRITER_DROPIN"
 if [[ -L "$ROOT/state" || -f "$ROOT/state-relocation.json" && ( ! -L "$LEGACY/state" || -d "$LEGACY/state.before-hdd" ) ]]; then
   python3 "$RELEASE/scripts/ops/relocate-automation-state.py" "$LEGACY" "$ROOT"
 fi
-# Article discovery keeps its state here. It takes the owner of the state folder (the service user).
-install -d -m 0700 -o "$(stat -c %u "$ROOT/state")" -g "$(stat -c %g "$ROOT/state")" "$ROOT/state/articles"
 [[ "$(readlink -f "$RELEASE/tmp/article-writer")" == "$(readlink -f "$SOURCE/tmp/article-writer")" ]]
 # Wiki scheduling belongs to T3 on the MacBook Pro. Never recreate its retired
 # homelab units, model permissions, artifact aliases or correction state.
@@ -142,4 +139,4 @@ for unit in "${SERVICES[@]}" "${TIMERS[@]}"; do cmp "$RELEASE/scripts/ops/system
 # Restore only retained timers that were active before activation.
 # Retired units stay stopped and disabled on success.
 SUCCESS=1
-echo "Activated discovery and site-health automation at $SHA; retired article workers removed. Prior timer enablement/cadence retained. Rollback units: $BACKUP"
+echo "Activated codes discovery and site-health automation at $SHA; retired article units removed. Prior timer enablement/cadence retained. Rollback units: $BACKUP"

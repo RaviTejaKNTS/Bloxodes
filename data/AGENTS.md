@@ -8,7 +8,7 @@ When dataset ownership or a consuming pipeline changes, update that existing can
 
 The documented files below back only file-driven tools and catalog sections that are not modeled in Supabase. Game-collection JSON and `quiz.json` archives have been removed. Public wiki collections, collection-backed tools, mobile collection APIs, sitemaps, and quizzes read Supabase only; temporary collection authoring belongs under ignored `tmp/content-workspace/`.
 
-When turning a game dataset into public wiki or collection pages, use the matching wiki or game collection skill and the house voice in `.agents/skills/bloxodes-voice/SKILL.md`. Use `bloxodes-game-collection-refresh` when checking and refreshing one existing collection dataset, one game's collection datasets, or every registered game collection.
+Public copy follows the house voice in `.agents/skills/bloxodes-voice/SKILL.md`. Game wiki and collection authoring runs in the separate `bloxodes-content-factory` repo and publishes through `content:publish`.
 
 ## Dataset Map
 
@@ -36,7 +36,6 @@ When turning a game dataset into public wiki or collection pages, use the matchi
 ## Rules
 
 - Treat local data files as content sources, not ad hoc dumps. Keep filenames and object shapes stable once routes depend on them.
-- Routine collection refresh starts by exporting a published database revision to an ignored workspace. New collections require an explicit collection-creation or discovery workflow.
 - Game wiki collection workspace datasets must use the v2 separated shape: `{ "meta": {...}, "items": [{ "item": {...}, "system": {...} }] }`.
 - In v2 game collection datasets, `items[].item` is public game data only. Do not put `collectionSection`, `section`, `sortOrder`, `slug`, `image`, source URLs, source pages, verification notes, raw text, image status, or workflow/debug fields there.
 - In v2 game collection datasets, `items[].system` may contain only `slug`, `section`, `sortOrder`, and `image`. Use these for Bloxodes routing, grouping, ordering, and image rendering without interfering with real game fields that may have similar names.
@@ -48,4 +47,4 @@ When turning a game dataset into public wiki or collection pages, use the matchi
 - Before importing quiz data, validate the `QuizData` shape, difficulty counts, option IDs, and answer IDs. Then verify the saved `quiz_pages.quiz_data` readback and rendered `/quizzes/<slug>` page.
 - Do not store manual active-code lists, expired-code lists, code dates, or code rewards in `data/`. Code data belongs to the source-driven codes refresh workflow.
 
-- `data/roblox-emotes/commands.json`: reviewed emote command seed input with provenance, verification dates, and explicit publication state; import through `npm run seed:emote-commands -- --apply`. Runtime reads only published `roblox_emote_commands` rows. Marketplace names and prices remain in the existing item tables and are never converted into commands.
+- `data/roblox-emotes/commands.json`: reviewed emote command reference data with provenance, verification dates, and explicit publication state. Runtime reads only published `roblox_emote_commands` rows. Marketplace names and prices remain in the existing item tables and are never converted into commands.

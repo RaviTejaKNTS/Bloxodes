@@ -1,6 +1,6 @@
 # Database
 
-Last verified: 2026-12-01
+Last verified: 2026-12-15
 
 Two Supabase databases: production (self-hosted on the VPS) and managed development (Supabase cloud). There is no local Supabase.
 
@@ -38,16 +38,14 @@ Old `.env` backups on the VPS keep the old keys, which no longer work after this
 ## Managed development
 
 - A Supabase cloud project at HTTPS `*.supabase.co` (project `bbtcaurrtyoukvjbxbbj`). Credentials in `.envs/targets/managed-dev.env`.
-- All workstation, agent and CI authoring work happens here: previews, imports, article queues, content QA.
+- Migration PR checks, deploy schema checks, and selected-content QA run here. Content Factory content (wikis, articles, codes pages, stats reports) publishes directly to production and does not use managed development.
 - It's remote but not production. Don't call it "local".
 - Every collection publish adds a new dataset revision (`wiki_collection_datasets`, `game_collection_datasets` and their items) and keeps the old one. `managed-dev-cleanup.yml` runs `scripts/ops/prune-managed-dev-datasets.mjs --apply` weekly in the `bloxodes-managed-content-qa` lane, so it never prunes while selected content QA reads development. It deletes revisions older than 2 days that were created before the revision their page publishes now, then vacuums. Revisions staged after the published one, and every revision of a page with nothing published, are kept. The job fails when the database passes 450 MB; the free plan limit is 500 MB. It needs `MANAGED_DEV_SUPABASE_ACCESS_TOKEN` and never touches production. Without `--apply` it only counts.
 
 ## Moving data between them
 
 - **Schema** moves forward only, as migrations in `supabase/migrations/`, through GitHub. See [release](../operations/release.md#schema).
-- **Content** moves to production only through the selected publishers in `publish-content.yml`, or `content:publish` for Roblox and franchise wiki bundles and article bundles. Rows are never copied by cloning a database.
-- `npm run sync:managed-dev-public-sample` copies a public production sample into development (dry run unless `--apply`).
-- `sync:production-collection-runtime:managed-dev` copies missing published collection revisions from production into development. It never writes production.
+- **Content** moves to production only through the selected publishers in `publish-content.yml`, or `content:publish` / `codes:publish` for Content Factory bundles. Rows are never copied by cloning a database.
 
 ## Table families
 

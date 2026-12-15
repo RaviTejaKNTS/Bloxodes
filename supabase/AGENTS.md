@@ -78,7 +78,7 @@ Migration `20260920000032` clarifies that GTA Online contains selected tasks onl
 
 ### Emote command references
 
-`roblox_emote_commands` is server-only with RLS, optional catalog-item foreign keys, provenance, verification dates, and explicit publication state. Its statement trigger targets `/catalog/roblox-emote-commands` through the catalog revalidation flow. Migration `20260915045100` creates the table; `20260915061528` moves revalidation ownership from the Marketplace emote IDs page to the command page. Seed references with `seed:emote-commands` after linked item rows exist. See the catalog pipeline owner for evidence boundaries.
+`roblox_emote_commands` is server-only with RLS, optional catalog-item foreign keys, provenance, verification dates, and explicit publication state. Its statement trigger targets `/catalog/roblox-emote-commands` through the catalog revalidation flow. Migration `20260915045100` creates the table; `20260915061528` moves revalidation ownership from the Marketplace emote IDs page to the command page. See `bloxodes-docs/content/catalog.md`.
 
 ## Shared page-type extension
 

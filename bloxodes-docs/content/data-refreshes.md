@@ -1,13 +1,13 @@
 # Data refreshes
 
-Last verified: 2026-10-30
+Last verified: 2026-12-15
 
 Recurring data collectors that keep catalog, puzzle and ID pages fresh. They all run on the VPS through the stats worker (see [stats](stats.md#the-stats-worker)) and write production directly. Times are UTC.
 
 ## Puzzles
 
 - **Schedule:** early NYT 04:10; Beebom and early 04:45, 05:00, 05:30; late NYT and LinkedIn 07:10, 08:10; full sweep 08:30; strict audit 08:45.
-- **Commands:** `sync:puzzles` (`scripts/puzzles/sync-puzzles.ts`), `audit:puzzles`. Page setup by hand: `upsert:puzzle-pages`, `upload:puzzle-icons`.
+- **Commands:** `sync:puzzles` (`scripts/puzzles/sync-puzzles.ts`), `audit:puzzles`.
 - **Data:** `puzzle_pages` (evergreen copy), `puzzle_answers` (dated answers), `puzzle_sync_runs`. 14 pages, 1,638 answers.
 - LinkedIn needs auth. If it's missing, that puzzle is skipped, not marked fresh.
 
@@ -26,7 +26,7 @@ Every data-backed catalog page's date (`catalog_pages.updated_at`, shown as "Upd
 
 - **Schedule:** 06:20 daily: `collect:top-songs` → `collect:music-ids-curated` → `rerank:music-ids`.
 - **Data:** `roblox_music_ids` and its views. About 61,000 rows.
-- **Artist and genre lists:** `roblox_music_artists_view` and `roblox_music_genres_view` are stored (materialized), not rebuilt per page view, because rebuilding from every song timed out at busy hours. Slugs are built by `private.roblox_music_option_slug()`, which folds Unicode accents/digraphs the exact same way as `apps/web/src/lib/music-option-slug.ts`; keep both in sync. `collect:top-songs`, `collect:music-ids-curated`, `collect:music-ids`, `enrich:music-ids`, `verify:music-ids` and `rerank:music-ids` refresh them when they finish, even after a failure (the `verify` and `rerank` dry runs skip it; the others have no dry run), through `refresh_roblox_music_option_lists()`. After loading or editing songs any other way, run `npm run refresh:music-option-lists`, or new artists and genres won't appear.
+- **Artist and genre lists:** `roblox_music_artists_view` and `roblox_music_genres_view` are stored (materialized), not rebuilt per page view, because rebuilding from every song timed out at busy hours. Slugs are built by `private.roblox_music_option_slug()`, which folds Unicode accents/digraphs the exact same way as `apps/web/src/lib/music-option-slug.ts`; keep both in sync. `collect:top-songs`, `collect:music-ids-curated` and `rerank:music-ids` refresh them when they finish, even after a failure (the `rerank` dry run skips it), through `refresh_roblox_music_option_lists()`.
 - **Page date:** see [catalog page dates](#catalog-page-dates).
 - `collect:top-songs` writes the new ranks first, then clears ranks for songs that left the list, so the trending list is never empty mid-run.
 - Game-specific music and decal usage is by hand: `sync:game-specific-id-sources` writes `data/game-specific-ids/source-backed.json`, then `seed:game-specific-id-usage` loads `roblox_music_id_game_usage` and `roblox_decal_id_game_usage`.

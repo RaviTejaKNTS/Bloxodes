@@ -1,6 +1,6 @@
 # Environment
 
-Last verified: 2026-11-09
+Last verified: 2026-12-15
 
 How env values are stored, changed, loaded and protected. Never print env values, commit them or paste them into docs or logs.
 
@@ -30,7 +30,6 @@ ssh homelab '~/.local/bin/infisical-env apply bloxodes /vps/web-app'  # redeploy
 | Dokploy | Production web runtime env, and the Umami and Vaultwarden composes. Used from the next deploy. | `/vps/web-app`, `/vps/umami`, `/vps/vaultwarden` |
 | VPS `/home/ravitejaknts/bloxodes-stats-worker/env.stats-worker` | Stats worker env, read by each job. | `/vps/stats-worker` |
 | VPS `/home/ravitejaknts/bloxodes-supabase/.env` | Self-hosted Supabase env, used when the containers are recreated. Don't copy it into the repo. | `/vps/supabase` |
-| Homelab `/etc/bloxodes/article-automation.env` | Article discovery runtime env, mode `0640`. | `/homelab/article-automation` |
 
 Each T3 worktree links `.envs` to its machine's main checkout, so every worktree sees the same files.
 
@@ -71,7 +70,7 @@ Process variables always win over file values. Within files, the first file wins
 
 `content:publish`, `content:status`, `content:candidates`, `collect:article-images`, `codes:context` and `codes:publish` pick the `production-preview` profile by default (or `managed-dev` with an explicit `--target managed-dev`, `--target development` for codes) and fail if the loaded credentials don't match the target. The target always overrides a profile inherited from the shell. Production adds the `vps` overlay for a read-only schema-ledger check. They use `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE` and the `WIKI_R2_*` names from `integrations/content.env`; production also needs `REVALIDATE_SECRET` and `VPS_SUPABASE_STUDIO_*`. No new names.
 
-The Roblox article queue lives in Notion and needs `NOTION_ARTICLE_QUEUE_TOKEN` (in `pipelines/articles.env` and the homelab's `/etc/bloxodes/article-automation.env`). `NOTION_ARTICLE_QUEUE_DATABASE_ID`, `NOTION_ARTICLE_QUEUE_DATA_SOURCE_ID` and `ARTICLE_DISCOVERY_STATE_DIR` (default `/srv/data/bloxodes-automation-runtime/state/articles`, `~/.local/state/bloxodes/articles` on macOS) are optional overrides. Discovery and curation also need Python 3 (with `fcntl`) on PATH for their file lock. The `ARTICLE_DEV_*` and `ARTICLE_QUEUE_SUPABASE_*` database credentials are only for the one-off queue migration and the unscheduled legacy article pipeline.
+The Roblox and non-Roblox article queues live in Notion and need `NOTION_ARTICLE_QUEUE_TOKEN` (in `pipelines/articles.env`). `NOTION_ARTICLE_QUEUE_DATABASE_ID` and `NOTION_ARTICLE_QUEUE_DATA_SOURCE_ID` are optional overrides.
 
 The Content Factory has no env files. Its `bin/publisher` runs these commands from the device's main checkout (`/srv/data/projects/Bloxodes` or `~/projects/Bloxodes`), using that checkout's `.envs`.
 

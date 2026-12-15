@@ -3,7 +3,6 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { NotionArticleQueue, ARTICLE_QUEUE_SOURCE, articleQueueNewestGeneration, ARTICLE_QUEUE_DATABASE, articleQueueProperties, articleQueueBody, articleQueueBodyData, articleQueueFromPage, duplicateQueueRow, notionRichText, articleQueueRowsToPick, type ArticleQueueRow } from "../notion-article-queue";
 import { CodesQueue } from "../../codes/discovery-io";
-import { migrateArticleQueue } from "../migrate-article-queue-to-notion";
 
 const row = (extra: Record<string, any> = {}) => ({ article_title: "Fisch Kraken Boss Guide", article_type: "guide", status: "pending", topic_key: "fisch-kraken-boss",
   source_urls: ["https://example.com/guide"], source_items: [{ evidence: "evidence ".repeat(500) }], source_metadata: { count: 1 }, workflow_mode: "agent_runner", ...extra });
@@ -236,22 +235,6 @@ test("queue updates reject changed completion state before writing", async () =>
   assert.deepEqual((await f.queue.get(saved.id)).source_items, [{ evidence: "new" }]);
 });
 
-test("migration plans all open rows and repeat applies skip Dev queue IDs", async () => {
-  const f = fixture();
-  const rows = ["pending", "processing", "blocked", "completed", "published", "skipped"].map(status => row({ id: randomUUID(), status }));
-  const dry = await migrateArticleQueue(rows, f.queue, false);
-  assert.equal(dry.open, 4); assert.equal(dry.would_copy, 4); assert.equal(dry.copied, 0);
-  assert.deepEqual(f.mutations, []);
-  const applied = await migrateArticleQueue(rows, f.queue, true);
-  assert.equal(applied.copied, 4);
-  const again = await migrateArticleQueue(rows, f.queue, true);
-  assert.equal(again.already_copied, 4); assert.equal(again.copied, 0);
-  const copies = await f.queue.list();
-  assert.ok(copies.every(copy => /^[0-9a-f-]{36}$/.test(copy.id) && rows.some(original => original.id === copy.dev_queue_id)));
-  const hydrated = await f.queue.get(copies[0].id);
-  assert.deepEqual(hydrated.source_items, row().source_items);
-});
-
 test("scheduled curation recovers expired claims and due blocked rows without reopening completions", async () => {
   const f = fixture();
   const now = Date.parse("2026-11-16T12:00:00Z");
@@ -266,19 +249,6 @@ test("scheduled curation recovers expired claims and due blocked rows without re
   const rows = await f.queue.list();
   assert.equal(rows.filter(item => item.status === "pending").length, 2);
   assert.equal(rows.filter(item => item.status === "completed").length, 1);
-});
-
-test("published history is copied only with the explicit migration option", async () => {
-  const f = fixture();
-  const published = row({ id: randomUUID(), status: "published", result_slug: "fisch-guide", result_path: "tmp/final.json", production_url: "https://bloxodes.com/articles/fisch-guide", published_at: "2026-11-15T00:00:00Z" });
-  assert.equal((await migrateArticleQueue([published], f.queue, false)).would_copy, 0);
-  assert.equal((await migrateArticleQueue([published], f.queue, false, true)).would_copy, 1);
-  const copied = await migrateArticleQueue([published], f.queue, true, true);
-  assert.ok(copied.id_map[published.id]);
-  const saved = await f.queue.get(copied.id_map[published.id]);
-  assert.equal(saved.status, "published");
-  assert.equal(saved.production_url, published.production_url);
-  assert.equal(saved.result_path, published.result_path);
 });
 
 test("a later scheduled run reconciles duplicate pages left by an interrupted create", async () => {
@@ -376,15 +346,6 @@ test("claim recovery rechecks a row completed on another machine before changing
   const before = f.mutations.length;
   assert.equal(await f.queue.recoverClaims(snapshot, Date.parse("2026-11-16T12:00:00Z")), 0);
   assert.equal(f.mutations.length, before);
-});
-
-test("migration duplicate reconciliation retains a newly completed copy", async () => {
-  const f = fixture(); const devId = randomUUID();
-  let olderId = "";
-  f.race(() => { const p = page(row({ dev_queue_id: devId }), randomUUID(), "2026-10-01T00:00:00Z"); olderId = p.id; f.pages.set(p.id, p); });
-  const result = await migrateArticleQueue([row({ id: devId, status: "completed", result_path: "tmp/final.json", result_slug: "guide" })], f.queue, true);
-  assert.equal((await f.queue.get(result.id_map[devId])).status, "completed");
-  assert.equal((await f.queue.get(olderId)).status, "skipped");
 });
 
 test("the pending list also offers expired claims and Blocked rows that are due", () => {

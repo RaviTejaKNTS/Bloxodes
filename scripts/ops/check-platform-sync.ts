@@ -102,16 +102,15 @@ if (!localOnly) {
     homelabTarget,
     `printf '%s|' "$(git -C ${homelabRoot} rev-parse HEAD)"; ` +
       `printf '%s|' "$(git -C ${homelabRoot} status --porcelain | wc -l | tr -d ' ')"; ` +
-      `systemctl is-active bloxodes-article-discovery.timer; ` +
-      `if systemctl cat bloxodes-article-discovery.service | rg -q '^Environment=ARTICLE_DISCOVERY_STATE_DIR=/srv/data/bloxodes-automation-runtime/state/articles$'; then printf '|notion-local-state'; else printf '|legacy-dev-queue'; fi`
+      // is-active exits 3 for a stopped timer; report that as drift instead of a failed SSH call.
+      `systemctl is-active bloxodes-site-health.timer || true`
   ]);
-  const [homelabSha, homelabDirty, discoveryTimerRaw, articleBackend] = homelabRaw.split("|");
-  const discoveryTimer = discoveryTimerRaw.trim();
+  const [homelabSha, homelabDirty, siteHealthTimerRaw = ""] = homelabRaw.split("|");
+  const siteHealthTimer = siteHealthTimerRaw.trim();
   add(
     "homelab",
-    // The article topic finder was switched off on 2026-11-30; the article runs pick their own topics.
-    homelabSha === originProduction && homelabDirty === "0" && discoveryTimer === "inactive" && articleBackend === "notion-local-state",
-    `sha=${homelabSha?.slice(0, 12)} dirty_paths=${homelabDirty} discovery_timer=${discoveryTimer} article_backend=${articleBackend}`
+    homelabSha === originProduction && homelabDirty === "0" && siteHealthTimer === "active",
+    `sha=${homelabSha?.slice(0, 12)} dirty_paths=${homelabDirty} site_health_timer=${siteHealthTimer || "unknown"}`
   );
 
   const vpsTarget = safeSshTarget(

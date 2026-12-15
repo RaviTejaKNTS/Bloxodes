@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compareArticleTopics, similarArticleTopics, inferArticleScope } from "../article-topic-similarity";
 import { nearDuplicateArticleTitle } from "../article-queue-dedupe";
-import { loadRelevantInventory } from "../curate-article-topics";
 
 for(const [a,b]of [
  ['How to Get Farm Egg in Adopt Me','How to Get Egg in Adopt Me'],
@@ -64,11 +63,6 @@ test("Black Market containment stays a near match with a score and URL",()=>{
  const item={family:'article',title:'Steal An Egg Slick Rick Spawn Times and Black Market Items',key:'black-market-items',universe_id:1};
  const [match]=similarArticleTopics(title,{universeId:1,game:'Steal An Egg'},[item]);
  assert.equal(match.duplicate,false);assert.ok(match.score!>0);assert.equal(match.url,'https://bloxodes.com/articles/black-market-items');
-});
-test("curator overlap context includes near matches with a different task",()=>{
- const item={family:'article',title:'When Does the Ice Dragon Spawn?',key:'ice-dragon-spawn'};
- const candidate={id:'source',source_title:'How to Beat the Ice Dragon',source_description:null,source_evidence:null} as any;
- assert.deepEqual(loadRelevantInventory([item],[candidate]),[item]);
 });
 test("synonyms retain the task and remove game name words",()=>{
  for(const [a,b] of [['How to obtain the Moon Crystal','How to unlock Moon Crystals'],['How to install mods','How to add mods'],['How to defeat the Ice Dragon','How to beat Ice Dragons']])assert.equal(compareArticleTopics(a,b).duplicate,true,`${a}/${b}`);
