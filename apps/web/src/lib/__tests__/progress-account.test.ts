@@ -27,7 +27,7 @@ const routes: [string, Method, (request: Request) => Promise<Response>, object][
   ["wiki collections", "GET", wikiCollections.GET, {}],
   ["wiki collections", "PUT", wikiCollections.PUT, { code: "sample", checkedIds: ["one"] }],
   ["game collections", "GET", (request) => gameCollections.GET(request, context), {}],
-  ["game collections", "PUT", (request) => gameCollections.PUT(request, context), { code: "sample", checkedIds: ["one"] }],
+  ["game collections", "PUT", (request) => gameCollections.PUT(request, context), { code: "example-sample", checkedIds: ["one"] }],
   ["game quizzes", "GET", (request) => gameQuizzes.GET(request, context), {}],
   ["game quizzes", "PUT", (request) => gameQuizzes.PUT(request, context), { code: "example:sample" }]
 ];
