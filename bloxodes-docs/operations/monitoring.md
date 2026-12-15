@@ -1,6 +1,6 @@
 # Monitoring
 
-Last verified: 2026-10-19
+Last verified: 2026-12-15
 
 ## Health endpoints
 
@@ -15,7 +15,6 @@ Automation reports problems as GitHub issues labeled `incident`, not Telegram. T
 
 - `bloxodes-site-health.timer` on the homelab checks `/api/health` every 5 minutes. After two failed checks in a row it opens one `[site-health]` issue (later failures don't add comments), and it closes that issue with a "Recovered" comment on the next healthy check.
 - Jobs report through `scripts/ops/github-incident.mjs`: `openIncident({ key, title, body })` opens or comments on the one open `[key]` issue, and `resolveIncident({ key, body })` closes it. It uses the homelab `gh` login (user `teja`), so no token is stored. Hosts without that login need a GitHub token with issue write access before they can report.
-- The homelab article audit service reports blocked article jobs.
 
 ## Where to look
 
@@ -23,7 +22,7 @@ Automation reports problems as GitHub issues labeled `incident`, not Telegram. T
 | --- | --- |
 | Did a VPS job really work? | `stats_job_runs` in production. Wrapper state files under the worker's `state/` can say "success" for a skipped job. |
 | Is the cache draining? | `revalidation_events`, `cache_warm_events` and their `*_worker_runs` tables. |
-| Did an article publish? | `content:status -- --article <slug> --target production`, the live URL and the queue row in managed development. |
+| Did an article publish? | `content:status -- --article <slug> --target production`, the live URL and the Notion Article Queue row. |
 | What's deployed? | `/api/health?scope=deploy`, or the Dokploy service image. |
 | Is a nightly T3 run done? | The T3 scheduler and the Notion queue row's status and Run report. |
 

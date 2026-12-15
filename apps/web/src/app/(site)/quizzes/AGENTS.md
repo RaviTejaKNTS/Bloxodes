@@ -13,13 +13,9 @@ Shared route-family data belongs in `page-data.tsx`. Quiz detail rendering shoul
 
 ## Content Workflow
 
-Use:
+Follow `bloxodes-voice` and `bloxodes-docs/content/engagement.md`. For a new game quiz, write the approved `final.json` and publish through `publish-content.yml` (`content-final` / `import-content-final.ts`), which validates and writes both page copy and `quiz_data`. The quiz code should be the game slug, such as `wizard-alchemy`, because the route already supplies `/quizzes/`.
 
-- `$bloxodes-quiz-writing`
-
-For a new game quiz, write the approved `final.json`, then use `npm run verify:engagement-finals` so `import-content-final.ts` validates and writes both page copy and `quiz_data` to managed development before route verification. The quiz code should be the game slug, such as `wizard-alchemy`, because the route already supplies `/quizzes/`.
-
-Existing `data/<Game>/quiz.json` files are retained temporarily as migration/archive inputs. Runtime code must never read them. Bulk migration uses `npm run sync:quiz-data`; normal new-quiz work uses the reviewed `final.json` importer.
+Runtime code must never read filesystem `quiz.json` files.
 
 ## Page Copy Rules
 

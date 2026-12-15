@@ -1,4 +1,4 @@
-import { readFile, realpath, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
@@ -11,9 +11,8 @@ import {
 } from "../content/article-image-readiness";
 import { CANONICAL_MEDIA_ORIGIN } from "../shared/storage-public-url";
 import { fetchWithTransientRetries } from "../shared/transient-http";
-import { artifactHashes, type PipelineState } from "./article-pipeline";
 
-// Shared direct-publication helpers and retained pipeline approval readers.
+// Snapshot and cover helpers for direct article publication.
 type ArticleFinal = {
   title: string;
   slug: string;
@@ -34,38 +33,6 @@ type ProductionProvenanceRow = {
   uploaded_path: string | null;
   original_url: string | null;
 };
-
-export async function resolveReleaseArtifactPath(filePath: string, queueId: string, slug: string, worktree = process.cwd()): Promise<string> {
-  const root = await realpath(worktree);
-  const actual = await realpath(filePath);
-  const legacy = await realpath(path.join(root, "tmp", "content-workspace")).catch(() => path.join(root, "tmp", "content-workspace"));
-  if (actual.startsWith(`${legacy}${path.sep}`)) return actual;
-  const pipeline = await realpath(path.join(root, "tmp", "article-pipeline")).catch(() => path.join(root, "tmp", "article-pipeline"));
-  if (!actual.startsWith(`${pipeline}${path.sep}`) || path.basename(path.dirname(actual)) !== "content") {
-    throw new Error(`${filePath} resolves outside an approved article workspace.`);
-  }
-  const runDir = path.dirname(path.dirname(actual));
-  if (path.dirname(runDir) !== pipeline) throw new Error("Invalid pipeline run path.");
-  const state = JSON.parse(await readFile(path.join(runDir, "state.json"), "utf8")) as PipelineState;
-  const review = JSON.parse(await readFile(path.join(runDir, "editorial_review.json"), "utf8"));
-  const hashes = await artifactHashes(path.dirname(actual));
-  if (state.status !== "completed" || state.stage !== "done" || state.job.id !== queueId || state.job.slug !== slug || review.status !== "completed") {
-    throw new Error("Pipeline article has no matching completed approval.");
-  }
-  const ownerApproval = state.ownerApprovals?.slice(-1).pop();
-  if (ownerApproval && (ownerApproval.status !== "completed" || ["brief.md", "media.json", "final.json"].some(name => ownerApproval.approvedArtifacts[name] !== hashes[name] || review.input_hashes?.[name] !== hashes[name]))) {
-    throw new Error("Owner approval is pending or does not match the release inputs.");
-  }
-  for (const name of ["brief.md", "media.json", "final.json"]) {
-    if (!hashes[name] || hashes[name] !== state.artifacts[name]) throw new Error(`Pipeline approval no longer matches ${name}.`);
-  }
-  for (const stage of ["copy_check", "image_check", "import_verify", "browser_verify"] as const) {
-    if (state.history.filter(entry => entry.stage === stage).pop()?.decision.status !== "completed") {
-      throw new Error(`Pipeline article is missing ${stage} verification.`);
-    }
-  }
-  return actual;
-}
 
 export function pickCoverSourceEntry(manifest: ArticleImageManifest, content: string): ArticleImageEntry | null {
   return usedVerifiedArticleImages(manifest, content)[0] ?? null;

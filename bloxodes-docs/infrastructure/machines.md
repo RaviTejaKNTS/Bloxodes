@@ -1,6 +1,6 @@
 # Machines
 
-Last verified: 2026-10-19
+Last verified: 2026-12-15
 
 Three machines on Tailscale share the Bloxodes work. Each can SSH to the others by alias with `~/.ssh/devices_ed25519`. Hosts, users and sudo passwords are in `.envs/infrastructure/devices.env`. Pipe a sudo password to `sudo -S`; never print it.
 
@@ -14,13 +14,13 @@ Rules:
 
 - Work on the machine and checkout where the task started. Ask the owner before moving work to another machine.
 - Keep each main checkout clean on `production`. Task work happens in T3 worktrees.
-- Device administration lives in the Cockpit repo, checked out only on the Air at `~/projects/cockpit` (`github.com/RaviTejaKNTS/cockpit`). Start with its `AGENTS.md`.
+- Device administration lives in the Cockpit repo (`github.com/RaviTejaKNTS/cockpit`), checked out at `/srv/data/projects/cockpit` on the homelab and `~/projects/cockpit` on both Macs. Start with its `AGENTS.md`.
 
 ## Homelab
 
 - **Main checkout and env files:** `/srv/data/projects/Bloxodes` and its `.envs/`, written from Infisical by `infisical-sync.timer`. See [environment](../environment.md).
 - **T3 worktrees:** `/srv/data/t3code/worktrees/Bloxodes/`.
-- **Article automation:** systemd units running `/srv/data/bloxodes-automation-runtime/current`. See [articles](../content/articles.md) and [schedules](../automation/schedules.md).
+- **Automation runtime:** systemd units (`bloxodes-site-health`, `bloxodes-codes-discovery`) running `/srv/data/bloxodes-automation-runtime/current`. See [schedules](../automation/schedules.md).
 - **T3:** user service `t3code.service` on port 3773, with T3 memory budget, state backup and settled-worktree reaper timers.
 - **Env mirror:** `env-mirror-pro.timer` pushes env files to the MacBook Pro every two minutes.
 - **Owner preview:** only when the owner asks for it, run Next bound to `0.0.0.0` and share `http://teja-homelab.tail13b5bd.ts.net:3000/<route>` (fallback `http://100.86.117.125:3000`). Task QA uses GitHub's browser reports instead.
@@ -29,7 +29,7 @@ Rules:
 
 ## MacBook Pro
 
-- **T3 Code:** LaunchAgent `com.t3tools.t3code.service` (always running). Runs the two nightly Bloxodes schedules. See [schedules](../automation/schedules.md#t3-schedules-macbook-pro).
+- **T3 Code:** LaunchAgent `com.t3tools.t3code.service` (always running). Runs the Content Factory schedules. See [schedules](../automation/schedules.md#t3-schedules-macbook-pro).
 - **Worktree reaper:** LaunchAgent `com.ravitejaknts.t3-worktree-reaper`, hourly.
 - **Env:** read-only mirror pushed from the homelab. Each worktree's `.envs` links to the main checkout's.
 - No crontab.

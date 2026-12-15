@@ -6,8 +6,8 @@ import path from "node:path";
 import test from "node:test";
 
 const installer = fs.readFileSync(new URL("../../ops/install-homelab-automation.sh", import.meta.url), "utf8");
-const retained = ["bloxodes-article-discovery.service", "bloxodes-site-health.service", "bloxodes-article-discovery.timer", "bloxodes-site-health.timer", "bloxodes-codes-discovery.service", "bloxodes-codes-discovery.timer"];
-const retired = ["bloxodes-article-publication.timer", "bloxodes-article-writer.service", "bloxodes-article-publication.service", "bloxodes-article-audit.service"];
+const retained = ["bloxodes-codes-discovery.service", "bloxodes-site-health.service", "bloxodes-codes-discovery.timer", "bloxodes-site-health.timer"];
+const retired = ["bloxodes-article-publication.timer", "bloxodes-article-writer.service", "bloxodes-article-publication.service", "bloxodes-article-audit.service", "bloxodes-article-discovery.timer", "bloxodes-article-discovery.service"];
 
 // Run only on GitHub's Linux runner. All host paths and service commands are
 // redirected into a disposable fixture; no real systemd or checkout is touched.
@@ -23,9 +23,8 @@ for (const mode of ["success", "rollback", "absent"]) {
     const runUnits = `${root}/run/systemd/system`;
     const state = `${root}/state`;
     const bin = `${root}/bin`;
-    for (const dir of [bin, state, `${source}/tmp/article-writer`, `${release}/scripts/ops/systemd`, `${release}/tmp`, `${units}/timers.target.wants`, `${units}/multi-user.target.wants`, `${runUnits}/custom.target.wants`, `${root}/run/lock`, `${root}/etc/bloxodes`]) fs.mkdirSync(dir, { recursive: true });
+    for (const dir of [bin, state, `${source}/tmp/article-writer`, `${release}/scripts/ops/systemd`, `${release}/tmp`, `${units}/timers.target.wants`, `${units}/multi-user.target.wants`, `${runUnits}/custom.target.wants`, `${root}/run/lock`]) fs.mkdirSync(dir, { recursive: true });
     fs.symlinkSync(`${source}/tmp/article-writer`, `${release}/tmp/article-writer`);
-    fs.writeFileSync(`${root}/etc/bloxodes/article-automation.env`, "");
     fs.writeFileSync(`${runtime}/prepared-sha`, sha);
     fs.writeFileSync(`${runtime}/package-receipt-${sha}.json`, "{}");
     fs.symlinkSync(`${root}/previous-release`, `${runtime}/current`);
@@ -73,7 +72,6 @@ esac`);
       ["/home/teja/.local/share/bloxodes-automation-runtime", `${root}/legacy`],
       ["/etc/systemd/system", units],
       ["/run/systemd/system", runUnits],
-      ["/etc/bloxodes/article-automation.env", `${root}/etc/bloxodes/article-automation.env`],
       ["/run/lock/bloxodes-automation-install.lock", `${root}/run/lock/install.lock`],
     ]) script = script.replaceAll(from, to);
     const scriptPath = `${root}/install.sh`;
@@ -87,7 +85,6 @@ esac`);
     assert.equal(fs.existsSync(`${state}/${discoveryTimer}`), true);
     assert.equal(fs.readlinkSync(`${units}/timers.target.wants/${discoveryTimer}`), `${units}/${discoveryTimer}`);
     assert.equal(fs.existsSync(`${state}/bloxodes-site-health.timer`), false, "inactive retained timer must stay inactive");
-    assert.equal(fs.existsSync(`${state}/bloxodes-codes-discovery.timer`), false, "a new timer stays off until enabled once");
     if (mode === "rollback") {
       assert.equal(fs.readlinkSync(`${runtime}/current`), `${root}/previous-release`);
       for (const unit of [...retired, ...retained.filter(unit => unit !== "bloxodes-site-health.service")]) assert.equal(fs.readFileSync(`${units}/${unit}`, "utf8"), `old ${unit}\n`);

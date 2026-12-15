@@ -1,23 +1,21 @@
 # Quizzes, checklists, tools and events data
 
-Last verified: 2026-11-01
+Last verified: 2026-12-15
 
 Roblox engagement pages. Quizzes, checklists and tools are made by hand when the owner asks; none have a schedule. Events are collected data only. The non-Roblox versions are in [franchise games](franchise.md).
 
-Every page type follows the same path: runner skill → research → research review → writing → review, with stages routed by `bloxodes-model-routing`, then `bloxodes-release-e2e` to publish. Writing always uses `bloxodes-voice`.
+All page copy follows `bloxodes-voice` and [page standards](page-standards.md), and publishes through `bloxodes-release-e2e` (`publish-content.yml`).
 
 ## Quizzes
 
-- **Skills:** `bloxodes-quiz-workflow-runner`, `bloxodes-quiz-research`, `bloxodes-quiz-writing`. Every question gets a fact check.
-- **Data:** `quiz_pages.quiz_data` (JSONB) plus page copy. Account history in `user_quiz_progress`.
+- **Data:** `quiz_pages.quiz_data` (JSONB) plus page copy. Account history in `user_quiz_progress`. Every question needs a fact check.
 - **Runtime:** database only. Each attempt draws five easy, five medium and five hard questions (`apps/web/src/lib/quizzes.ts`).
 - **Publish:** `import:content-final` (`scripts/content/import-content-final.ts`), the `content-final` publisher.
 - **Live:** 53 published quizzes, last changed 2026-11-01.
 
 ## Standalone checklists
 
-- **Skills:** `bloxodes-checklist-workflow-runner`, `bloxodes-checklist-research`, `bloxodes-checklist-writing`. Every task gets a fact check.
-- **Data:** `checklist_pages`, `checklist_items`, progress in `user_checklist_progress` (key `checklist:<slug>`).
+- **Data:** `checklist_pages`, `checklist_items`, progress in `user_checklist_progress` (key `checklist:<slug>`). Every task needs a fact check.
 - **Publish:** `content-final` publisher. Updates must include every kept task and keep its ID, so saved progress survives.
 - **Live:** 14 pages with 3,216 tasks, last changed 2026-06-07.
 
@@ -46,11 +44,6 @@ We collect Roblox virtual events because wiki hubs and other pages show them. We
 
 ## Tools
 
-- **Skills:** `bloxodes-tool-workflow-runner`, `bloxodes-tool-research`, `bloxodes-tool-writing`, `bloxodes-tool-suggestions`. Research checks formulas and assumptions.
 - **Data:** `tools` and `tools_view` hold copy and metadata. Calculators are TypeScript components; new behaviour needs a code PR.
 - **Publish:** `import:tool-finals` (`scripts/content/import-tool-finals.ts`), the `tool-finals` publisher.
 - **Live:** 13 published tools, last changed 2026-08-11.
-
-## Suggestions
-
-`bloxodes-engagement-suggestions` suggests which codes, quiz and checklist pages a Roblox game should get.

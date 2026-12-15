@@ -15,13 +15,13 @@ The T3 schedule "Bloxodes wiki daily (Content Factory)" runs at 21:00 IST in the
 3. Publishes each game as a `game-wiki@1` bundle with `content:publish`: a production dry run, then the production apply. No managed development, PR or GitHub run.
 4. Sets `Done`, or `Waiting for approval` when the plan has page types the factory doesn't build yet, and writes the Run report.
 
-The factory builds hubs and collections only. Maps, quizzes, checklists, catalogs, codes and tools, and anything that needs code, still use the skills below, by hand.
+The factory builds hubs and collections only. Maps, quizzes, checklists, catalogs, codes and tools, and anything that needs code, are authored by hand and published through `publish:game-pages` or `publish-content.yml`.
 
 Existing games (ARC Raiders and others) are updated by hand, not through the queue.
 
 ## Rules for every franchise page
 
-Every franchise skill follows these. They're here once so the skills don't repeat them.
+Every non-Roblox page follows these rules:
 
 - **Resolve identity first:** namespace, `games.id`, editorial slug, `games.kind` and `parent_id`. Scope every query and write by namespace. No Roblox identifiers.
 - **Keep scope explicit:** campaign, online service, expansion, mode, edition, platform and release generation. Never blend them, and don't call later-release content universal.
@@ -31,7 +31,7 @@ Every franchise skill follows these. They're here once so the skills don't repea
 
 ## Planning a new game
 
-Start with `bloxodes-franchise-plan`. It decides whether the title is a single game or a franchise with several games, picks the useful page types, and checks the registry and routes. Put the final plan in the Other Games Queue row, then set it to `Ready`. A `Planning` row is never taken by the scheduled run, including its self-found step.
+Decide whether the title is a single game or a franchise with several games, pick the useful page types, and check the registry and routes. Put the final plan in the Other Games Queue row, then set it to `Ready`. A `Planning` row is never taken by the scheduled run, including its self-found step.
 
 ## Routes
 
@@ -64,23 +64,12 @@ RLS is on and only the service role reads tables directly. Public reads go throu
 
 Live counts on 2026-10-19: 30 visible hubs and 405 visible collections (GTA 18/291, Red Dead 6/60, Minecraft 3/48, ARC Raiders 1/0, Mario Kart 2/6). Plus nine GTA maps, four GTA checklists, 13 Minecraft tools and one Mario Kart quiz.
 
-## Skills
-
-| Work | Skill |
-| --- | --- |
-| Plan | `bloxodes-franchise-plan` |
-| Wiki hub | `bloxodes-franchise-wiki-workflow-runner` (+ research, writing, suggestions) |
-| Collections | `bloxodes-franchise-game-collection-workflow-runner` (+ suggestions, research, data, images, writing, refresh) |
-| Maps, quizzes, catalogs, checklists | `bloxodes-franchise-reference-pages` |
-| Codes | `bloxodes-franchise-codes` |
-| Tools | `bloxodes-franchise-tools` |
-
 ## Publishing
 
 - **Articles:** `npm run content:publish` with a `game-article@1` bundle ([articles](articles.md#articles-for-other-games)). It never creates a game, so publish the hub first.
 - **Wiki bundles (hubs and collections):** `npm run content:publish -- <abs-bundle>` with a `game-wiki@1` bundle (`contracts/game-wiki/v1/README.md`). It dry-runs against production by default, writes with `--target production --apply --allow-prod` (`--target managed-dev --apply` is a manual opt-in), and uses the same production guard as Roblox ([publishing](roblox-wiki.md#publishing)). Each target resolves its own game and page rows by namespace and slug, so development and production IDs don't need to match, and existing page UUIDs are kept. Cover and hero art, and item images, upload to R2 through the command. New games need no code. Dry runs and applies reject links in the retired `/<namespace>/wiki/...` style anywhere in the copy, naming the field and link. `content:status -- --namespace <ns> --game <slug>` shows what exists.
 - `publish:game-pages` (`scripts/games/publish-game-pages.ts`) validates a whole typed batch and rolls it back unless `--apply`. It uses the `game-pages` publisher on GitHub.
-- `sync:shared-game-collection-runtime` (the `franchise-collection` publisher) also publishes single collections. Export an existing one with `npm run export:shared-game-collection-workspace -- --namespace <slug>`. New images get `<namespace>/<game>/<collection>/<item>-<hash>` keys; an unchanged item keeps its stored key.
+- `sync:franchise-collection-runtime` (the `franchise-collection` publisher) also publishes single collections. New images get `<namespace>/<game>/<collection>/<item>-<hash>` keys; an unchanged item keeps its stored key.
 - Hubs use the `franchise-wiki` publisher.
 - Stage new game identities and hubs before their collections or quizzes. Shared page payloads need stable page UUIDs: choose them before first staging, or read and keep the existing IDs. A missing ID can fail the route ownership guard.
 - Fully imaged collections are checked with `--require-images`. A missing item image needs an exact per-item accepted-gap record in the bundle's `images.json`.
@@ -97,5 +86,5 @@ Live counts on 2026-10-19: 30 visible hubs and 405 visible collections (GTA 18/2
 ## Known issues
 
 - Managed development has 25 `games` rows whose IDs differ from production (the GTA, Red Dead and Minecraft roots were aligned on 2026-10-19). `publish:game-pages` on the GitHub path needs matching IDs, so the first update to one of those games fails in CI staging until its development ID is aligned. `content:publish` isn't affected.
-- `game_catalog_pages`, `game_code_pages` and `game_codes` have no production rows yet. The tables, skills and publishers exist, but nothing is published.
+- `game_catalog_pages`, `game_code_pages` and `game_codes` have no production rows yet. The tables and publishers exist, but nothing is published.
 - `apps/web/src/data/gta-maps/*.json` and `gta5-map-*.json` are only importer inputs and test fixtures now. The live maps read `game_map_pages`. Importer navigation and guide links use canonical page-type URLs; static `/gta/maps/` asset paths stay unchanged.
