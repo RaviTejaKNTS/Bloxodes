@@ -53,7 +53,7 @@
  * Cards per row by main-column width. Each card stays close to its narrowest width in the old
  * full-width layout, so desktop rows hold about as many cards as before the right rail.
  * Small: index, item, promo and decal cards. Medium: option, dictionary and error cards.
- * Music cards are compact enough for three from a 1280px laptop's main column.
+ * Music cards use the wider classic layout: two per row beside the desktop rail, three on wide screens.
  */
 @container catalog (min-width: 420px) {
   .catalog-main .journey-content-stream--decals,
@@ -67,11 +67,16 @@
   }
 }
 @container catalog (min-width: 560px) {
-  .catalog-main .journey-content-stream:is(.journey-content-stream--music, .journey-content-stream--options, .journey-content-stream--game-ids, .journey-content-stream--dictionary, .journey-content-stream--errors) {
+  .catalog-main .journey-content-stream:is(.journey-content-stream--options, .journey-content-stream--game-ids, .journey-content-stream--dictionary, .journey-content-stream--errors) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .catalog-main .journey-content-stream--color-codes {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container catalog (min-width: 620px) {
+  .catalog-main .journey-content-stream:is(.journey-content-stream--music) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container catalog (min-width: 600px) {
@@ -103,11 +108,6 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
-@container catalog (min-width: 820px) {
-  .catalog-main .journey-content-stream:is(.journey-content-stream--music) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @container catalog (min-width: 850px) {
   .catalog-main .journey-content-stream:is(.journey-content-stream--options, .journey-content-stream--dictionary, .journey-content-stream--errors) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -123,7 +123,7 @@
   }
 }
 @container catalog (min-width: 1100px) {
-  .catalog-main .journey-content-stream:is(.journey-content-stream--font) {
+  .catalog-main .journey-content-stream:is(.journey-content-stream--music, .journey-content-stream--font) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

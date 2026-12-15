@@ -262,6 +262,7 @@ function MusicIdsBrowserContent({
                 assetId: song.asset_id,
                 title: song.title,
                 artist: song.artist,
+                album: song.album,
                 genre: song.genre,
                 durationLabel: formatDuration(song.duration_seconds),
                 thumbnailUrl: buildThumbnailUrl(song),
