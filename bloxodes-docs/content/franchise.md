@@ -1,6 +1,6 @@
 # Franchise games
 
-Last verified: 2026-11-16
+Last verified: 2026-12-15
 
 Non-Roblox games: GTA, Red Dead, Minecraft, ARC Raiders, Mario Kart and whatever comes next. They share one set of `game_*` tables and one route system. Roblox content stays separate.
 
@@ -45,11 +45,12 @@ Prefer the page's stored `canonical_path`. For a page that doesn't exist yet, `e
 
 ## Data
 
-- `games` is the registry. `kind` is `franchise` or `game`. A child game sets `parent_id`. `namespace` is the root URL slug.
+- `games` is the registry. `kind` is `franchise` or `game`. A child game sets `parent_id`. `namespace` is the root URL slug. Additive metadata columns hold timeline ordering (`initial_release_date`, `release_year`, `story_order`, `timeline_summary`), classification (`genres_json`, `age_ratings_json`, `pricing_model`), links and external IDs (`store_links_json`, `social_links_json`, `external_ids_json`), and player specs (`multiplayer_json`, `playtime_json`, `system_requirements_json`).
 
 | Page type | Tables |
 | --- | --- |
-| Wiki | `game_wiki_pages` |
+| Wiki | `game_wiki_pages` (also holds franchise `play_order_md`, `faq_json`, `timeline_entries_json`) |
+| Platform ratings | `game_platform_ratings` (service-only, public reads through `game_platform_ratings_view`; official API scores per game and platform) |
 | Collections | `game_collection_pages`, immutable `game_collection_datasets` and `game_collection_items`, progress in `game_collection_progress` |
 | Maps | `game_map_pages` (credited art, verified pins, `faq_json`) |
 | Quizzes | `game_quiz_pages`, account history in `game_quiz_progress` |

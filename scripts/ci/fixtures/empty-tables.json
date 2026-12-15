@@ -33,6 +33,8 @@
   "game_collection_progress",
   "game_map_pages",
   "game_map_pages_view",
+  "game_platform_ratings",
+  "game_platform_ratings_view",
   "game_quiz_pages",
   "game_quiz_pages_view",
   "game_quiz_progress",
