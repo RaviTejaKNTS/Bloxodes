@@ -35,6 +35,17 @@ const defaultAllowedState: ConsentState = {
   updatedAt: Date.now()
 };
 
+// Used where the site's own consent tools are off: nothing to ask and nothing to save.
+const noConsentNeeded: ConsentContextValue = {
+  ready: true,
+  state: defaultAllowedState,
+  requiresConsent: false,
+  shouldShowBanner: false,
+  acceptAll: () => undefined,
+  rejectAll: () => undefined,
+  updateConsent: () => undefined
+};
+
 const ConsentContext = createContext<ConsentContextValue | null>(null);
 
 function readStoredConsent(): ConsentState | null {
@@ -173,9 +184,5 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
 }
 
 export function useConsent() {
-  const ctx = useContext(ConsentContext);
-  if (!ctx) {
-    throw new Error("useConsent must be used within a ConsentProvider");
-  }
-  return ctx;
+  return useContext(ConsentContext) ?? noConsentNeeded;
 }

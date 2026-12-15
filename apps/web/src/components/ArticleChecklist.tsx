@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FiCheckCircle } from "react-icons/fi";
+import { CircleCheckBig } from "lucide-react";
 import type { ArticleChecklistBlockData, ArticleChecklistItem } from "@/lib/article-blocks";
 import { ProgressBar } from "@/components/ProgressBar";
 import { cn } from "@/lib/utils";
@@ -69,7 +69,7 @@ function ChecklistItemCard({
           )}
         />
         {checked ? (
-          <FiCheckCircle className="relative z-10 h-3.5 w-3.5 text-background transition-colors duration-150" />
+          <CircleCheckBig className="relative z-10 h-3.5 w-3.5 text-background transition-colors duration-150" />
         ) : null}
       </span>
       <div className="flex-1 space-y-1 leading-snug">

@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu";
+import { useLazyComponent } from "@/hooks/use-lazy-component";
 import type { CatalogTopNavContext, GameTopNavContext, GameTopNavLink } from "@/lib/game-top-nav-types";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +29,8 @@ const gameNavOrder = {
 
 const tabLinkClass =
   "inline-flex h-11 shrink-0 items-center border-b-2 border-transparent px-1 text-[0.875rem] font-medium whitespace-nowrap text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+const loadToolsMenu = () => import("@/components/SiteToolsMenu").then((module) => module.SiteToolsMenu);
 
 /**
  * Clean section bar inspired by stack127UI's SectionBar: game or catalog name,
@@ -84,6 +81,7 @@ export function SiteTopNav({ className, catalogNav = null, gameNav = null, onNav
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(tabLinkClass, active && "border-accent font-semibold text-foreground")}
@@ -123,6 +121,7 @@ export function SiteTopNav({ className, catalogNav = null, gameNav = null, onNav
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(tabLinkClass, active && "border-accent font-semibold text-foreground")}
@@ -148,24 +147,49 @@ function ToolsDropdown({
   toolsActive: boolean;
   onNavigate?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [Menu, requestMenu] = useLazyComponent(loadToolsMenu);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerId = useId();
+
+  const openMenu = () => {
+    requestMenu();
+    setOpen(true);
+  };
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <span className="relative inline-flex shrink-0">
+      <button
+        ref={triggerRef}
+        id={triggerId}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
         aria-current={toolsActive ? "page" : undefined}
+        data-state={open ? "open" : "closed"}
         className={cn(tabLinkClass, "gap-1", toolsActive && "border-accent font-semibold text-foreground")}
+        onPointerEnter={requestMenu}
+        onFocus={requestMenu}
+        onClick={openMenu}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          openMenu();
+        }}
       >
         <span>Tools</span>
         <ChevronDown aria-hidden className="h-3.5 w-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        {gameNav.tools.map((tool) => (
-          <DropdownMenuItem key={tool.href} asChild className={cn(tool.active ? "bg-surface-muted font-medium text-foreground" : "")}>
-            <Link href={tool.href} onClick={onNavigate} aria-current={tool.active ? "page" : undefined}>
-              {tool.label}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </button>
+      {Menu ? (
+        <Menu
+          tools={gameNav.tools}
+          open={open}
+          onOpenChange={setOpen}
+          onNavigate={onNavigate}
+          triggerId={triggerId}
+          triggerRef={triggerRef}
+        />
+      ) : null}
+    </span>
   );
 }

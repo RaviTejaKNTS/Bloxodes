@@ -1,7 +1,9 @@
 import { quotePostgrestPattern } from "@/lib/postgrest-search";
 import { publicContentCache } from "@/lib/public-content-cache";
+import { requestCache } from "@/lib/request-cache";
 import { ROBLOX_ARTICLE_GAME_SLUG, articleGameSlugFromUniverse } from "@/lib/slug";
 import { supabaseAdmin } from "@/lib/supabase";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 export type Author = {
   id: string;
@@ -58,17 +60,6 @@ export type CodePage = {
   created_at: string;
   updated_at: string;
   content_updated_at?: string | null;
-};
-
-export type RobloxUniverseInfo = {
-  universe_id: number;
-  name: string | null;
-  display_name: string | null;
-  creator_name: string | null;
-  creator_id: number | null;
-  creator_type: string | null;
-  social_links: Record<string, unknown> | null;
-  created_at_api?: string | null;
 };
 
 export type Article = {
@@ -251,17 +242,6 @@ export type Code = {
   last_seen_at: string;
 };
 
-export async function listPublishedCodePages(): Promise<CodePage[]> {
-  const sb = supabaseAdmin();
-  const { data, error } = await sb
-    .from("code_pages")
-    .select("*")
-    .eq("is_published", true)
-    .order("name", { ascending: true });
-  if (error) throw error;
-  return data as CodePage[];
-}
-
 export async function listAuthors(): Promise<Author[]> {
   const cached = publicContentCache(
     async () => {
@@ -283,34 +263,8 @@ export async function listAuthors(): Promise<Author[]> {
   return cached();
 }
 
-export async function listAuthorSlugs(): Promise<string[]> {
-  const cached = publicContentCache(
-    async () => {
-      const sb = supabaseAdmin();
-      const { data, error } = await sb
-        .from("authors")
-        .select("slug")
-        .not("slug", "is", null);
-      if (error) throw error;
-      return (data ?? [])
-        .map((row) => (row as { slug: string | null }).slug)
-        .filter((slug): slug is string => typeof slug === "string" && slug.length > 0);
-    },
-    ["listAuthorSlugs"],
-    {
-      revalidate: 2592000, // 30 days
-      tags: ["authors-index"]
-    }
-  );
-
-  return cached();
-}
-
-function articleSelectFields() {
-  return `*, author:authors(id,name,slug,avatar_url,gravatar_email,bio_md,twitter,youtube,website,facebook,linkedin,instagram,roblox,discord,created_at,updated_at), universe:roblox_universes(universe_id,slug,display_name,name)`;
-}
-
-export async function getAuthorBySlug(slug: string): Promise<Author | null> {
+/** Metadata and the page read the same author, so one render loads it once. */
+export const getAuthorBySlug = requestCache(async (slug: string): Promise<Author | null> => {
   const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("authors")
@@ -319,7 +273,7 @@ export async function getAuthorBySlug(slug: string): Promise<Author | null> {
     .maybeSingle();
   if (error) throw error;
   return (data as Author) || null;
-}
+});
 
 type CodePageSummaryFields = Pick<CodePage, "id" | "name" | "slug" | "cover_image" | "created_at" | "updated_at" | "universe_id">;
 
@@ -331,16 +285,6 @@ export type CodePageWithCounts = CodePageSummaryFields & {
   genre_l2?: string | null;
 };
 
-
-export async function listAllCodePages(): Promise<CodePage[]> {
-  const sb = supabaseAdmin();
-  const { data, error } = await sb
-    .from("code_pages")
-    .select("*")
-    .order("name", { ascending: true });
-  if (error) throw error;
-  return data as CodePage[];
-}
 
 type CodePageSummary = CodePageSummaryFields & {
   active_code_count?: number | null;
@@ -362,13 +306,15 @@ function mapCodePageRowToCounts(row: CodePageSummary): CodePageWithCounts {
   };
 }
 
-async function fetchCodePagesWithActiveCounts(): Promise<CodePageWithCounts[]> {
+async function fetchCodePagesWithActiveCounts(limit?: number): Promise<CodePageWithCounts[]> {
   const sb = supabaseAdmin();
-  const { data, error } = await sb
+  let query = sb
     .from("code_pages_index_view")
     .select("id,name,slug,cover_image,created_at,updated_at,universe_id,genre_l1,genre_l2,active_code_count,latest_code_first_seen_at,content_updated_at")
     .eq("is_published", true)
     .order("content_updated_at", { ascending: false });
+  if (limit) query = query.limit(limit);
+  const { data, error } = await query;
   if (error) throw error;
 
   return (data ?? []).map((row) => mapCodePageRowToCounts(row as CodePageSummary));
@@ -387,29 +333,9 @@ export async function listCodePagesWithActiveCounts(): Promise<CodePageWithCount
   return cachedListCodePagesWithActiveCounts();
 }
 
-export async function listPublishedCodeSlugs(): Promise<string[]> {
-  const cached = publicContentCache(
-    async () => {
-      const sb = supabaseAdmin();
-      const { data, error } = await sb
-        .from("code_pages_index_view")
-        .select("slug")
-        .eq("is_published", true)
-        .not("slug", "is", null)
-        .order("content_updated_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? [])
-        .map((row) => (row as { slug: string | null }).slug)
-        .filter((slug): slug is string => typeof slug === "string" && slug.length > 0);
-    },
-    ["listPublishedCodeSlugs"],
-    {
-      revalidate: 21600, // 6 hours
-      tags: ["codes-index", "home"]
-    }
-  );
-
-  return cached();
+/** The most recently updated code pages, for pages that show only a few of them. */
+export async function listRecentCodePages(limit: number): Promise<CodePageWithCounts[]> {
+  return fetchCodePagesWithActiveCounts(Math.max(1, Math.floor(limit)));
 }
 
 export async function listCodePagesWithActiveCountsPage(page: number, pageSize: number): Promise<{ games: CodePageWithCounts[]; total: number }> {
@@ -463,31 +389,6 @@ export async function listCodePagesWithActiveCountsPage(page: number, pageSize: 
   return cached();
 }
 
-export async function listCodePagesWithActiveCountsForIds(codePageIds: string[]): Promise<CodePageWithCounts[]> {
-  if (!codePageIds.length) {
-    return [];
-  }
-
-  const uniqueIds = Array.from(new Set(codePageIds));
-  const sb = supabaseAdmin();
-  const { data, error } = await sb
-    .from("code_pages_index_view")
-    .select("id,name,slug,cover_image,created_at,updated_at,universe_id,genre_l1,genre_l2,active_code_count,latest_code_first_seen_at,content_updated_at")
-    .eq("is_published", true)
-    .in("id", uniqueIds);
-  if (error) throw error;
-
-  const codePageList = (data ?? []) as CodePageSummary[];
-  if (!codePageList.length) {
-    return [];
-  }
-
-  const withCounts = codePageList.map((row) => mapCodePageRowToCounts(row));
-  const map = new Map(withCounts.map((codePage) => [codePage.id, codePage]));
-
-  return codePageIds.map((id) => map.get(id)).filter((codePage): codePage is CodePageWithCounts => Boolean(codePage));
-}
-
 export async function listCodePagesWithActiveCountsByUniverseId(universeId: number, limit = 1): Promise<CodePageWithCounts[]> {
   const sb = supabaseAdmin();
   const { data, error } = await sb
@@ -528,17 +429,6 @@ async function fetchPublishedArticles(limit: number, offset: number): Promise<Ar
 
   if (error) throw error;
   return mapArticleIndexRows(data);
-}
-
-async function fetchPublishedArticleSlugs(): Promise<string[]> {
-  const sb = supabaseAdmin();
-  const slugs: string[] = [];
-  for (let offset=0;;offset+=1000) {
-    const {data,error}=await sb.from("published_articles_view").select("slug").order("slug").range(offset,offset+999);
-    if(error) throw error;
-    slugs.push(...(data??[]).map(row=>String(row.slug)));
-    if(!data || data.length<1000) return slugs;
-  }
 }
 
 async function fetchPublishedArticlesPage(
@@ -597,7 +487,8 @@ async function fetchPublishedArticlesByUniverseId(
 }
 
 // PostgREST returns at most 1,000 rows per request, whatever the limit asks for.
-const ARTICLE_SUMMARY_PAGE_SIZE = 1000;
+const POSTGREST_PAGE_SIZE = 1000;
+const ARTICLE_SUMMARY_PAGE_SIZE = POSTGREST_PAGE_SIZE;
 
 async function fetchPublishedArticleGameRows() {
   const sb = supabaseAdmin();
@@ -620,18 +511,18 @@ async function fetchPublishedArticleGameRows() {
   }
 }
 
-async function fetchArticleGameSummaries(): Promise<ArticleGameSummary[]> {
-  const sb = supabaseAdmin();
-  const data = await fetchPublishedArticleGameRows();
+type ArticleGameRow = {
+  universe_id: number | null;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  universe?: UniverseSummary | UniverseSummary[] | null;
+};
 
+/** Groups Roblox articles by game archive. Rows are newest first, so the newest article names the game. */
+function groupRobloxArticleGames(rows: ArticleGameRow[]): Map<string, ArticleGameSummary> {
   const groups = new Map<string, ArticleGameSummary>();
-  for (const row of data as Array<{
-    universe_id: number | null;
-    published_at: string | null;
-    created_at: string | null;
-    updated_at: string | null;
-    universe?: UniverseSummary | UniverseSummary[] | null;
-  }>) {
+  for (const row of rows) {
     const universe = Array.isArray(row.universe) ? row.universe[0] ?? null : row.universe ?? null;
     const slug = universe ? articleGameSlugFromUniverse(universe) : ROBLOX_ARTICLE_GAME_SLUG;
     const title = universe?.display_name ?? universe?.name ?? "Roblox";
@@ -654,27 +545,49 @@ async function fetchArticleGameSummaries(): Promise<ArticleGameSummary[]> {
       universe
     });
   }
+  return groups;
+}
 
-  const shared = await sb.from("game_article_game_summary").select("*");
+type SharedArticleGameRow = {
+  game_slug: string;
+  namespace: string;
+  game_id: string;
+  title: string;
+  icon_url: string | null;
+  article_count: number | string;
+  latest_updated_at: string | null;
+};
+
+function mapSharedArticleGame(row: SharedArticleGameRow): ArticleGameSummary {
+  return {
+    slug: row.game_slug,
+    namespace: row.namespace,
+    gameId: row.game_id,
+    title: row.title,
+    universeId: null,
+    universe: null,
+    iconUrl: row.icon_url,
+    articleCount: Number(row.article_count),
+    latestUpdatedAt: row.latest_updated_at
+  };
+}
+
+async function fetchArticleGameSummaries(): Promise<ArticleGameSummary[]> {
+  const [rows, shared] = await Promise.all([
+    fetchPublishedArticleGameRows(),
+    supabaseAdmin().from("game_article_game_summary").select("*")
+  ]);
   if (shared.error) throw shared.error;
-  for (const row of shared.data ?? []) {
+
+  const groups = groupRobloxArticleGames(rows as ArticleGameRow[]);
+  for (const row of (shared.data ?? []) as SharedArticleGameRow[]) {
     // The publisher refuses these clashes. If a later Roblox article creates one,
     // the Roblox archive keeps its URL and every other archive still works.
     if (groups.has(row.game_slug)) {
       console.warn(`[articles] Archive slug is already used, skipping game archive: ${row.game_slug}`);
       continue;
     }
-    groups.set(row.game_slug, {
-      slug: row.game_slug,
-      namespace: row.namespace,
-      gameId: row.game_id,
-      title: row.title,
-      universeId: null,
-      universe: null,
-      iconUrl: row.icon_url,
-      articleCount: Number(row.article_count),
-      latestUpdatedAt: row.latest_updated_at
-    });
+    groups.set(row.game_slug, mapSharedArticleGame(row));
   }
   return Array.from(groups.values()).sort(
     (left, right) =>
@@ -685,12 +598,102 @@ async function fetchArticleGameSummaries(): Promise<ArticleGameSummary[]> {
   );
 }
 
-async function fetchArticleGameSummaryBySlug(slug: string): Promise<ArticleGameSummary | null> {
+const ARTICLE_UNIVERSE_FIELDS = "universe_id,slug,display_name,name,icon_url";
+
+/**
+ * Finds the Roblox games behind an archive slug. The slug comes from the game's
+ * name, so SQL narrows the list and articleGameSlugFromUniverse decides. Every
+ * match is returned, because only the articles read can tell which one owns the archive.
+ */
+async function findUniversesForArticleGameSlug(slug: string): Promise<UniverseSummary[]> {
+  // Archive slugs hold only letters, digits and single hyphens, so nothing here needs LIKE escaping.
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return [];
+  const sb = supabaseAdmin();
+  const namePattern = `%${slug.replaceAll("-", "%")}%`;
+  const universeId = slug.match(/^roblox-game-(\d{1,15})$/)?.[1];
+
+  const matches = new Map<number, UniverseSummary>();
+  const collect = async (
+    readPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>
+  ) => {
+    for (let offset = 0; ; offset += POSTGREST_PAGE_SIZE) {
+      const { data, error } = await readPage(offset, offset + POSTGREST_PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as UniverseSummary[];
+      for (const universe of rows) {
+        if (articleGameSlugFromUniverse(universe) === slug) matches.set(Number(universe.universe_id), universe);
+      }
+      if (rows.length < POSTGREST_PAGE_SIZE) return;
+    }
+  };
+
+  await Promise.all([
+    collect((from, to) => sb
+      .from("roblox_universes")
+      .select(ARTICLE_UNIVERSE_FIELDS)
+      .or([
+        `display_name.ilike.${quotePostgrestPattern(namePattern)}`,
+        `slug.ilike.${quotePostgrestPattern(`${slug}%`)}`,
+        ...(universeId ? [`universe_id.eq.${universeId}`] : [])
+      ].join(","))
+      .order("universe_id", { ascending: true })
+      .range(from, to)),
+    // Games saved without a display name use their Roblox name.
+    collect((from, to) => sb
+      .from("roblox_universes")
+      .select(ARTICLE_UNIVERSE_FIELDS)
+      .is("display_name", null)
+      .ilike("name", namePattern)
+      .order("universe_id", { ascending: true })
+      .range(from, to))
+  ]);
+  return Array.from(matches.values());
+}
+
+async function fetchRobloxArticleGame(slug: string): Promise<ArticleGameSummary | null> {
+  const platformArchive = slug === ROBLOX_ARTICLE_GAME_SLUG;
+  const universes = platformArchive ? [] : await findUniversesForArticleGameSlug(slug);
+  if (!platformArchive && !universes.length) return null;
+  const universeById = new Map(universes.map((universe) => [Number(universe.universe_id), universe]));
+
+  const sb = supabaseAdmin();
+  const rows: ArticleGameRow[] = [];
+  for (let offset = 0; ; offset += ARTICLE_SUMMARY_PAGE_SIZE) {
+    const query = sb
+      .from("articles")
+      .select("id,universe_id,published_at,created_at,updated_at")
+      .eq("is_published", true);
+    const { data, error } = await (platformArchive
+      ? query.is("universe_id", null)
+      : query.in("universe_id", Array.from(universeById.keys())))
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + ARTICLE_SUMMARY_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as ArticleGameRow[];
+    rows.push(...page.map((row) => ({
+      ...row,
+      universe: row.universe_id == null ? null : universeById.get(Number(row.universe_id)) ?? null
+    })));
+    if (page.length < ARTICLE_SUMMARY_PAGE_SIZE) break;
+  }
+  return groupRobloxArticleGames(rows).get(slug) ?? null;
+}
+
+/** One game's archive summary, without reading the articles of every other game. */
+const fetchArticleGameSummaryBySlug = requestCache(async (slug: string): Promise<ArticleGameSummary | null> => {
   const normalizedSlug = slug.trim().toLowerCase();
   if (!normalizedSlug) return null;
-  const groups = await fetchArticleGameSummaries();
-  return groups.find((group) => group.slug === normalizedSlug) ?? null;
-}
+  const [roblox, shared] = await Promise.all([
+    fetchRobloxArticleGame(normalizedSlug),
+    supabaseAdmin().from("game_article_game_summary").select("*").eq("game_slug", normalizedSlug).limit(1)
+  ]);
+  if (shared.error) throw shared.error;
+  // A Roblox archive keeps its URL when another game has the same slug.
+  if (roblox) return roblox;
+  const row = ((shared.data ?? []) as SharedArticleGameRow[])[0];
+  return row ? mapSharedArticleGame(row) : null;
+});
 
 async function fetchPublishedArticlesByArticleGameSlugPage(
   slug: string,
@@ -741,7 +744,8 @@ async function fetchPublishedArticlesByArticleGameSlugPage(
   }
 }
 
-async function fetchArticleBySlug(normalizedSlug: string): Promise<ArticleWithRelations | null> {
+/** Metadata and the page read the same article, so one render loads it once. */
+const fetchArticleBySlug = requestCache(async (normalizedSlug: string): Promise<ArticleWithRelations | null> => {
   const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("articles")
@@ -762,7 +766,7 @@ async function fetchArticleBySlug(normalizedSlug: string): Promise<ArticleWithRe
     return result.data ? {...result.data,universe_id:null,universe:null,sources:(result.data.sources_json ?? []).map((source: {url:string})=>source.url)} as ArticleWithRelations : null;
   }
   return data as unknown as ArticleWithRelations;
-}
+});
 
 async function fetchPublishedArticlesByAuthor(
   authorId: string,
@@ -798,22 +802,6 @@ export async function listPublishedArticles(limit = 20, offset = 0): Promise<Art
     return fetchPublishedArticles(limit, offset);
   }
   return cachedListPublishedArticles(limit, offset);
-}
-
-export async function listPublishedArticleSlugs(): Promise<string[]> {
-  if (BYPASS_ARTICLE_CACHE) {
-    return fetchPublishedArticleSlugs();
-  }
-  const cached = publicContentCache(
-    fetchPublishedArticleSlugs,
-    ["listPublishedArticleSlugs"],
-    {
-      revalidate: 21600, // 6 hours
-      tags: ["articles-index"]
-    }
-  );
-
-  return cached();
 }
 
 export async function listPublishedArticlesPage(
@@ -950,10 +938,6 @@ export async function getArticleBySlug(slug: string): Promise<ArticleWithRelatio
   return cached();
 }
 
-export async function listRecentArticlesForSitemap(): Promise<ArticleWithRelations[]> {
-  return listPublishedArticles(200, 0);
-}
-
 export async function listPublishedArticlesByAuthor(
   authorId: string,
   limit = 12,
@@ -977,7 +961,7 @@ export async function listPublishedArticlesByAuthor(
   return cached();
 }
 
-const cachedGetChecklistPageBySlug = publicContentCache(
+const cachedGetChecklistPageBySlug = requestCache(publicContentCache(
   async (slug: string) => {
     const normalizedSlug = slug.trim().toLowerCase();
     const sb = supabaseAdmin();
@@ -1025,33 +1009,12 @@ const cachedGetChecklistPageBySlug = publicContentCache(
     revalidate: 1800,
     tags: ["checklists-index"]
   }
-);
+));
 
 export async function getChecklistPageBySlug(
   slug: string
 ): Promise<{ page: ChecklistPage; items: ChecklistItem[] } | null> {
   return cachedGetChecklistPageBySlug(slug.trim().toLowerCase());
-}
-
-export async function listPublishedChecklistSlugs(): Promise<string[]> {
-  const cached = publicContentCache(
-    async () => {
-      const sb = supabaseAdmin();
-      const { data, error } = await sb
-        .from("checklist_pages")
-        .select("slug")
-        .eq("is_public", true);
-      if (error) throw error;
-      return (data ?? []).map((row) => (row as { slug: string }).slug);
-    },
-    ["listPublishedChecklistSlugs"],
-    {
-      revalidate: 1800,
-      tags: ["checklists-index"]
-    }
-  );
-
-  return cached();
 }
 
 export type ChecklistSummaryRow = {
@@ -1304,32 +1267,12 @@ export async function getEventsPageByUniverseId(universeId: number): Promise<Eve
   return cached();
 }
 
-export async function listPublishedEventsPageSlugs(): Promise<string[]> {
-  const cached = publicContentCache(
-    async () => {
-      const sb = supabaseAdmin();
-      const { data, error } = await sb
-        .from("events_pages")
-        .select("slug")
-        .eq("is_published", true)
-        .not("slug", "is", null);
-      if (error) throw error;
-      return (data ?? [])
-        .map((row) => (row as { slug: string | null }).slug)
-        .filter((slug): slug is string => typeof slug === "string" && slug.length > 0);
-    },
-    ["listPublishedEventsPageSlugs"],
-    {
-      revalidate: 3600,
-      tags: ["events-pages"]
-    }
-  );
-
-  return cached();
+export async function getCodePageBySlug(slug: string): Promise<CodePage | null> {
+  return loadCodePageBySlug(slug.trim().toLowerCase());
 }
 
-export async function getCodePageBySlug(slug: string): Promise<CodePage | null> {
-  const normalizedSlug = slug.trim().toLowerCase();
+/** Metadata and the page read the same code page, so one render loads it once. */
+const loadCodePageBySlug = requestCache(async (normalizedSlug: string): Promise<CodePage | null> => {
   const cached = publicContentCache(
     async () => {
       const sb = supabaseAdmin();
@@ -1391,54 +1334,56 @@ export async function getCodePageBySlug(slug: string): Promise<CodePage | null> 
   );
 
   return cached();
-}
+});
 
-const cachedGetRobloxUniverseById = publicContentCache(
-  async (universeId: number) => {
-    const sb = supabaseAdmin();
-  const { data, error } = await sb
-    .from("roblox_universes")
-    .select("universe_id, name, display_name, creator_name, creator_id, creator_type, social_links, created_at_api")
-    .eq("universe_id", universeId)
-    .maybeSingle();
+const CODE_FIELDS =
+  "id,code_page_id,code,status,rewards_text,level_requirement,is_new,posted_online,first_seen_at,last_seen_at";
 
+/** Every code of a page. Reads the codes table itself: code_pages_view builds every code list before it filters. */
+export const listCodesForCodePage = requestCache(async (codePageId: string): Promise<Code[]> => {
+  const codes: Code[] = [];
+  for (let offset = 0; ; offset += POSTGREST_PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin()
+      .from("codes")
+      .select(CODE_FIELDS)
+      .eq("code_page_id", codePageId)
+      .order("status", { ascending: true })
+      .order("last_seen_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + POSTGREST_PAGE_SIZE - 1);
     if (error) throw error;
-    return (data as RobloxUniverseInfo) || null;
-  },
-  ["getRobloxUniverseById"],
-  {
-    revalidate: 21600, // 6 hours
-    tags: ["codes-index"]
+    const page = (data ?? []) as Code[];
+    codes.push(...page);
+    if (page.length < POSTGREST_PAGE_SIZE) return codes;
   }
-);
+});
 
-export async function getRobloxUniverseById(universeId: number): Promise<RobloxUniverseInfo | null> {
-  return cachedGetRobloxUniverseById(universeId);
-}
-
-const cachedListCodesForCodePage = publicContentCache(
-  async (codePageId: string) => {
-    const sb = supabaseAdmin();
-    const { data, error } = await sb
-      .from("code_pages_view")
-      .select("codes")
-      .eq("id", codePageId)
-      .maybeSingle();
+/**
+ * Active codes of several code pages, newest first. Stops once every page's newest active code is
+ * in the list, so it is usually one read and may leave out a page's older codes.
+ */
+export async function listActiveCodesForCodePageIds(codePageIds: string[]): Promise<Code[]> {
+  const ids = Array.from(new Set(codePageIds.filter(Boolean)));
+  if (!ids.length) return [];
+  const missing = new Set(ids);
+  const codes: Code[] = [];
+  for (let offset = 0; ; offset += POSTGREST_PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin()
+      .from("codes")
+      .select(CODE_FIELDS)
+      .in("code_page_id", ids)
+      .eq("status", "active")
+      .order("first_seen_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + POSTGREST_PAGE_SIZE - 1);
     if (error) throw error;
-    const codes = (data as { codes?: unknown })?.codes;
-    if (!Array.isArray(codes)) return [];
-    return codes as Code[];
-  },
-  ["listCodesForCodePage"],
-  {
-    revalidate: 21600, // 6 hours
-    tags: ["codes-index"]
+    const page = (data ?? []) as Code[];
+    codes.push(...page);
+    for (const code of page) missing.delete(code.code_page_id);
+    if (!missing.size || page.length < POSTGREST_PAGE_SIZE) return codes;
   }
-);
-
-export async function listCodesForCodePage(codePageId: string): Promise<Code[]> {
-  return cachedListCodesForCodePage(codePageId);
 }
+
 // ========================================
 // Free Roblox Items Catalog
 // ========================================
@@ -1469,15 +1414,11 @@ export type FreeItemsFilters = {
   sort?: 'featured' | 'newest' | 'popular' | 'updated';
 };
 
-function buildFreeItemsSearchPattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
-}
-
 type FreeItemRow = Omit<FreeItem, "thumbnail_url" | "roblox_url"> & {
-  raw_economy_json: Record<string, unknown> | null;
+  roblox_url: string | null;
 };
+/** What sorting, the featured mix, category counts and totals need from every free item. */
+type FreeItemIndexRow = Pick<FreeItem, "asset_id" | "category" | "subcategory" | "favorite_count">;
 type FeaturedFreeItemBucket = "accessories" | "clothing" | "body" | "animations" | "other";
 
 type FreeItemThumbnailRow = {
@@ -1491,8 +1432,9 @@ type FreeItemThumbnailRow = {
 const FREE_ITEM_THUMBNAIL_SIZE = "420x420";
 const FREE_ITEM_THUMBNAIL_FORMAT = "Png";
 const FREE_ITEMS_SELECT_FIELDS =
-  'asset_id, item_type, name, description, category, subcategory, creator_name, creator_id, creator_type, asset_type_id, favorite_count, price_robux, last_seen_at, created_at, raw_economy_json';
-const FEATURED_FREE_ITEMS_BATCH_SIZE = 1000;
+  'asset_id, item_type, name, description, category, subcategory, creator_name, creator_id, creator_type, asset_type_id, favorite_count, price_robux, last_seen_at, created_at, roblox_url:raw_economy_json->>roblox_url';
+const FREE_ITEM_INDEX_FIELDS = 'asset_id, category, subcategory, favorite_count';
+const FREE_ITEM_INDEX_BATCH_SIZE = 1000;
 const FEATURED_FREE_ITEM_PATTERN: FeaturedFreeItemBucket[] = [
   "accessories",
   "accessories",
@@ -1521,10 +1463,9 @@ function getFreeItemThumbnailPriority(row: FreeItemThumbnailRow): number {
   return score;
 }
 
-function extractFreeItemRobloxUrl(row: { asset_id: number; item_type?: string | null; raw_economy_json?: Record<string, unknown> | null }) {
-  const explicitUrl = row.raw_economy_json?.roblox_url;
-  if (typeof explicitUrl === "string" && explicitUrl.length > 0) {
-    return explicitUrl;
+function extractFreeItemRobloxUrl(row: { asset_id: number; item_type?: string | null; roblox_url?: string | null }) {
+  if (row.roblox_url) {
+    return row.roblox_url;
   }
 
   if (row.item_type === "Bundle" && Number.isFinite(row.asset_id)) {
@@ -1535,10 +1476,13 @@ function extractFreeItemRobloxUrl(row: { asset_id: number; item_type?: string | 
   return `https://www.roblox.com/catalog/${row.asset_id}`;
 }
 
-const FREE_ITEM_VERIFICATION_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const FREE_ITEM_VERIFICATION_MAX_AGE_MS = 72 * HOUR_MS;
 
+/** Starts on the hour, so every read in a render sends the same request and is shared. */
 function getFreeItemVerificationCutoff(): string {
-  return new Date(Date.now() - FREE_ITEM_VERIFICATION_MAX_AGE_MS).toISOString();
+  const hour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+  return new Date(hour - FREE_ITEM_VERIFICATION_MAX_AGE_MS).toISOString();
 }
 
 function applyFreeItemLibraryFilters<TQuery extends { eq: Function; not: Function; gte: Function }>(query: TQuery): TQuery {
@@ -1557,12 +1501,10 @@ function applyFreeItemLibraryFilters<TQuery extends { eq: Function; not: Functio
     .not('favorite_count', 'is', null);
 }
 
-function createFreeItemsBaseQuery(sb: ReturnType<typeof supabaseAdmin>, includeCount = false) {
-  const query = includeCount
-    ? sb.from('roblox_catalog_items').select(FREE_ITEMS_SELECT_FIELDS, { count: 'exact' })
-    : sb.from('roblox_catalog_items').select(FREE_ITEMS_SELECT_FIELDS);
-
-  return applyFreeItemLibraryFilters(query);
+function createFreeItemsBaseQuery(sb: ReturnType<typeof supabaseAdmin>) {
+  return applyFreeItemLibraryFilters(
+    sb.from('roblox_catalog_items').select(FREE_ITEMS_SELECT_FIELDS, { count: 'exact' })
+  );
 }
 
 function applyFreeItemsFilters(query: any, filters: FreeItemsFilters = {}) {
@@ -1578,7 +1520,7 @@ function applyFreeItemsFilters(query: any, filters: FreeItemsFilters = {}) {
 
   const searchTerm = (filters.search ?? "").trim();
   if (searchTerm) {
-    const pattern = quotePostgrestPattern(buildFreeItemsSearchPattern(searchTerm));
+    const pattern = quotePostgrestPattern(buildLoosePattern(searchTerm));
     const orParts = [
       `name.ilike.${pattern}`,
       `description.ilike.${pattern}`,
@@ -1602,7 +1544,7 @@ function resolveFeaturedFreeItemBucket(category: string | null | undefined): Fea
   return "other";
 }
 
-function wouldCreateFeaturedTriple(items: FreeItemRow[], candidate: FreeItemRow): boolean {
+function wouldCreateFeaturedTriple(items: FreeItemIndexRow[], candidate: FreeItemIndexRow): boolean {
   if (items.length < 2) return false;
 
   const candidateBucket = resolveFeaturedFreeItemBucket(candidate.category);
@@ -1613,8 +1555,8 @@ function wouldCreateFeaturedTriple(items: FreeItemRow[], candidate: FreeItemRow)
 }
 
 function pickFeaturedFallbackBucket(
-  queues: Map<FeaturedFreeItemBucket, FreeItemRow[]>,
-  items: FreeItemRow[]
+  queues: Map<FeaturedFreeItemBucket, FreeItemIndexRow[]>,
+  items: FreeItemIndexRow[]
 ): FeaturedFreeItemBucket | null {
   const availableBuckets = FEATURED_FREE_ITEM_BUCKET_ORDER.filter((bucket) => (queues.get(bucket)?.length ?? 0) > 0);
   if (!availableBuckets.length) return null;
@@ -1635,8 +1577,8 @@ function pickFeaturedFallbackBucket(
   })[0] ?? null;
 }
 
-function mixFeaturedFreeItems(items: FreeItemRow[]): FreeItemRow[] {
-  const queues = new Map<FeaturedFreeItemBucket, FreeItemRow[]>(
+function mixFeaturedFreeItems(items: FreeItemIndexRow[]): FreeItemIndexRow[] {
+  const queues = new Map<FeaturedFreeItemBucket, FreeItemIndexRow[]>(
     FEATURED_FREE_ITEM_BUCKET_ORDER.map((bucket) => [bucket, []])
   );
 
@@ -1645,7 +1587,7 @@ function mixFeaturedFreeItems(items: FreeItemRow[]): FreeItemRow[] {
     queues.get(bucket)?.push(item);
   }
 
-  const mixedItems: FreeItemRow[] = [];
+  const mixedItems: FreeItemIndexRow[] = [];
   let patternIndex = 0;
 
   while (mixedItems.length < items.length) {
@@ -1675,29 +1617,55 @@ function mixFeaturedFreeItems(items: FreeItemRow[]): FreeItemRow[] {
   return mixedItems;
 }
 
-async function fetchFeaturedFreeItemRows(filters: FreeItemsFilters = {}): Promise<FreeItemRow[]> {
+/** Every matching free item, most favorited first, with only the fields that order and count them. */
+async function fetchFreeItemIndex(filters: FreeItemsFilters = {}): Promise<FreeItemIndexRow[]> {
   const sb = supabaseAdmin();
-  const rows: FreeItemRow[] = [];
-
-  for (let offset = 0; ; offset += FEATURED_FREE_ITEMS_BATCH_SIZE) {
-    let query = createFreeItemsBaseQuery(sb);
-    query = applyFreeItemsFilters(query, filters);
-    query = query
+  const readBatch = async (offset: number, includeCount = false) => {
+    const select = sb.from('roblox_catalog_items');
+    const base = includeCount
+      ? select.select(FREE_ITEM_INDEX_FIELDS, { count: 'exact' })
+      : select.select(FREE_ITEM_INDEX_FIELDS);
+    const { data, count, error } = await applyFreeItemsFilters(applyFreeItemLibraryFilters(base), filters)
       .order('favorite_count', { ascending: false, nullsFirst: false })
       .order('asset_id', { ascending: true })
-      .range(offset, offset + FEATURED_FREE_ITEMS_BATCH_SIZE - 1);
-
-    const { data, error } = await query;
+      .range(offset, offset + FREE_ITEM_INDEX_BATCH_SIZE - 1);
     if (error) throw error;
+    return { rows: (data ?? []) as FreeItemIndexRow[], count: (count ?? 0) as number };
+  };
 
-    const batchRows = (data ?? []) as FreeItemRow[];
-    if (!batchRows.length) break;
-
-    rows.push(...batchRows);
-    if (batchRows.length < FEATURED_FREE_ITEMS_BATCH_SIZE) break;
+  const first = await readBatch(0, true);
+  const offsets: number[] = [];
+  for (let offset = FREE_ITEM_INDEX_BATCH_SIZE; offset < first.count; offset += FREE_ITEM_INDEX_BATCH_SIZE) {
+    offsets.push(offset);
   }
+  const rest = await Promise.all(offsets.map((offset) => readBatch(offset)));
+  return [first, ...rest].flatMap((batch) => batch.rows);
+}
 
-  return rows;
+/** The whole free-item library. The list, its category menus and the metadata of one page share this read. */
+const loadFreeItemLibrary = requestCache(() => fetchFreeItemIndex());
+
+/** Loads the cards of one page in the order of `assetIds`. */
+async function fetchFreeItemsByIds(assetIds: number[]): Promise<FreeItem[]> {
+  if (!assetIds.length) return [];
+  const [{ data, error }, thumbnailMap] = await Promise.all([
+    supabaseAdmin().from('roblox_catalog_items').select(FREE_ITEMS_SELECT_FIELDS).in('asset_id', assetIds),
+    loadFreeItemThumbnailUrls(assetIds)
+  ]);
+  if (error) throw error;
+  const rowById = new Map(((data ?? []) as unknown as FreeItemRow[]).map((row) => [row.asset_id, row]));
+  return assetIds.flatMap((assetId) => {
+    const row = rowById.get(assetId);
+    return row ? [decorateFreeItem(row, thumbnailMap)] : [];
+  });
+}
+
+function decorateFreeItem(row: FreeItemRow, thumbnailMap: Map<number, string>): FreeItem {
+  return {
+    ...row,
+    roblox_url: extractFreeItemRobloxUrl(row),
+    thumbnail_url: thumbnailMap.get(row.asset_id) ?? null
+  };
 }
 
 async function loadFreeItemThumbnailUrls(assetIds: number[]): Promise<Map<number, string>> {
@@ -1756,23 +1724,24 @@ async function fetchFreeItems(
   const effectiveSort = filters.sort ?? 'featured';
 
   if (effectiveSort === 'featured') {
-    const featuredRows = mixFeaturedFreeItems(await fetchFeaturedFreeItemRows(filters));
-    const pageRows = featuredRows.slice(offset, offset + limit);
-    const thumbnailMap = await loadFreeItemThumbnailUrls(pageRows.map((item) => item.asset_id));
+    // Only a text search needs SQL. Category lists come from the library the category menu already loads.
+    const matchingRows = (filters.search ?? "").trim()
+      ? await fetchFreeItemIndex(filters)
+      : (await loadFreeItemLibrary()).filter(
+        (row) =>
+          (!filters.category || row.category === filters.category) &&
+          (!filters.subcategory || row.subcategory === filters.subcategory)
+      );
+    const pageRows = mixFeaturedFreeItems(matchingRows).slice(offset, offset + limit);
 
     return {
-      items: pageRows.map(({ raw_economy_json, ...item }) => ({
-        ...item,
-        roblox_url: extractFreeItemRobloxUrl({ ...item, raw_economy_json }),
-        thumbnail_url: thumbnailMap.get(item.asset_id) ?? null
-      })),
-      total: featuredRows.length
+      items: await fetchFreeItemsByIds(pageRows.map((item) => item.asset_id)),
+      total: matchingRows.length
     };
   }
 
   const sb = supabaseAdmin();
-  let query = createFreeItemsBaseQuery(sb, true);
-  query = applyFreeItemsFilters(query, filters);
+  let query = applyFreeItemsFilters(createFreeItemsBaseQuery(sb), filters);
 
   // Apply sorting
   switch (effectiveSort) {
@@ -1794,15 +1763,11 @@ async function fetchFreeItems(
 
   if (error) throw error;
 
-  const items = (data ?? []) as FreeItemRow[];
+  const items = (data ?? []) as unknown as FreeItemRow[];
   const thumbnailMap = await loadFreeItemThumbnailUrls(items.map((item) => item.asset_id));
 
   return {
-    items: items.map(({ raw_economy_json, ...item }) => ({
-      ...item,
-      roblox_url: extractFreeItemRobloxUrl({ ...item, raw_economy_json }),
-      thumbnail_url: thumbnailMap.get(item.asset_id) ?? null
-    })),
+    items: items.map((item) => decorateFreeItem(item, thumbnailMap)),
     total: count ?? 0
   };
 }
@@ -1847,7 +1812,7 @@ export async function getFreeItemsCount(filters: FreeItemsFilters = {}): Promise
 
       const searchTerm = (filters.search ?? "").trim();
       if (searchTerm) {
-        const pattern = quotePostgrestPattern(buildFreeItemsSearchPattern(searchTerm));
+        const pattern = quotePostgrestPattern(buildLoosePattern(searchTerm));
         const orParts = [
           `name.ilike.${pattern}`,
           `description.ilike.${pattern}`,
@@ -1873,48 +1838,14 @@ export async function getFreeItemsCount(filters: FreeItemsFilters = {}): Promise
   return cached();
 }
 
-const FREE_ITEM_FACET_BATCH_SIZE = 1000;
-
-async function fetchAllFreeItemFacetRows(
-  field: 'category' | 'subcategory',
-  category?: string
-): Promise<Array<{ category?: string | null; subcategory?: string | null }>> {
-  const sb = supabaseAdmin();
-  const rows: Array<{ category?: string | null; subcategory?: string | null }> = [];
-
-  for (let offset = 0; ; offset += FREE_ITEM_FACET_BATCH_SIZE) {
-    let query = applyFreeItemLibraryFilters(
-      sb
-      .from('roblox_catalog_items')
-      .select(field)
-      .range(offset, offset + FREE_ITEM_FACET_BATCH_SIZE - 1)
-    );
-
-    if (category) {
-      query = query.eq('category', category);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    const batchRows = (data ?? []) as Array<{ category?: string | null; subcategory?: string | null }>;
-    if (!batchRows.length) break;
-
-    rows.push(...batchRows);
-    if (batchRows.length < FREE_ITEM_FACET_BATCH_SIZE) break;
-  }
-
-  return rows;
-}
-
 export async function getFreeItemCategories(): Promise<Array<{ category: string; count: number }>> {
   const cached = publicContentCache(
     async () => {
-      const data = await fetchAllFreeItemFacetRows('category');
+      const data = await loadFreeItemLibrary();
 
       // Count occurrences
       const counts = new Map<string, number>();
-      for (const item of data ?? []) {
+      for (const item of data) {
         if (item.category) {
           counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
         }
@@ -1937,11 +1868,11 @@ export async function getFreeItemCategories(): Promise<Array<{ category: string;
 export async function getFreeItemSubcategories(category?: string): Promise<Array<{ subcategory: string; count: number }>> {
   const cached = publicContentCache(
     async () => {
-      const data = await fetchAllFreeItemFacetRows('subcategory', category);
+      const data = (await loadFreeItemLibrary()).filter((item) => !category || item.category === category);
 
       // Count occurrences
       const counts = new Map<string, number>();
-      for (const item of data ?? []) {
+      for (const item of data) {
         if (item.subcategory) {
           counts.set(item.subcategory, (counts.get(item.subcategory) ?? 0) + 1);
         }

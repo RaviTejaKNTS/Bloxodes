@@ -9,7 +9,7 @@ export function TraceAnalytics() {
     <Script
       id="trace-analytics"
       src={TRACE_SCRIPT_SRC}
-      strategy="afterInteractive"
+      strategy="lazyOnload"
       data-site={TRACE_SITE_ID}
       data-domains="bloxodes.com,www.bloxodes.com"
       data-exclude-search="true"

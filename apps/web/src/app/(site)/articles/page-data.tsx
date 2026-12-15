@@ -93,7 +93,7 @@ function ArticlesPageView({
                 data-analytics-position={index + 1}
                 data-analytics-content-type="article"
               >
-                <ArticleCard article={article} />
+                <ArticleCard article={article} priority={index === 0} />
               </div>
             ))
           )}

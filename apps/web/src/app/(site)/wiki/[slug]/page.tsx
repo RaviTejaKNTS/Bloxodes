@@ -1,8 +1,9 @@
 import { wikiHubGameName, wikiHubSeoTitle } from "@/lib/wiki-hub-seo";
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveWikiGameRoute } from "@/components/games/routes/wiki-route";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "@/styles/article-content.css";
+import "@/styles/ads-content.css";
 import { markdownToPlainText } from "@/lib/markdown";
 import { buildAlternates, SITE_NAME, SITE_URL, WIKI_DESCRIPTION } from "@/lib/seo";
 import { getWikiPageBySlug, loadWikiHubCollections } from "@/lib/wiki";
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const page = await getWikiPageBySlug(slug);
 
   if (!page) {
-    const gameRoute = await resolvePageTypeGameRoute(`/wiki/${(await params).slug}`);
+    const gameRoute = await resolveWikiGameRoute(`/wiki/${(await params).slug}`);
     if (gameRoute) return gameRoute.metadata();
 
     // Metadata must fail with the page so Next also recovers the hydrated head.
@@ -97,7 +98,7 @@ export default async function WikiDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const data = await loadWikiDetailPageData(slug);
   if (!data) {
-    const gameRoute = await resolvePageTypeGameRoute(`/wiki/${(await params).slug}`);
+    const gameRoute = await resolveWikiGameRoute(`/wiki/${(await params).slug}`);
     if (gameRoute) return gameRoute.render();
 
     notFound();

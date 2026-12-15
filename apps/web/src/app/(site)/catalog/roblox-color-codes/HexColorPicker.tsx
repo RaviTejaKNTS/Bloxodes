@@ -18,29 +18,6 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function normalizeHex(value: string): string {
-  const cleaned = value.trim().replace(/^#/, "").toUpperCase();
-  if (/^[0-9A-F]{6}$/.test(cleaned)) return `#${cleaned}`;
-  if (/^[0-9A-F]{3}$/.test(cleaned)) {
-    return `#${cleaned
-      .split("")
-      .map((char) => `${char}${char}`)
-      .join("")}`;
-  }
-  return "";
-}
-
-function hexToRgb(hex: string): [number, number, number] | null {
-  const normalized = normalizeHex(hex);
-  if (!normalized) return null;
-  const raw = normalized.slice(1);
-  return [
-    Number.parseInt(raw.slice(0, 2), 16),
-    Number.parseInt(raw.slice(2, 4), 16),
-    Number.parseInt(raw.slice(4, 6), 16)
-  ];
-}
-
 function rgbToHex([r, g, b]: [number, number, number]): string {
   return `#${[r, g, b]
     .map((channel) => channel.toString(16).padStart(2, "0"))
@@ -72,28 +49,6 @@ function hsvToRgb({ h, s, v }: HSV): [number, number, number] {
     Math.round((g + m) * 255),
     Math.round((b + m) * 255)
   ];
-}
-
-function rgbToHsv([r, g, b]: [number, number, number]): HSV {
-  const red = r / 255;
-  const green = g / 255;
-  const blue = b / 255;
-  const max = Math.max(red, green, blue);
-  const min = Math.min(red, green, blue);
-  const delta = max - min;
-
-  let h = 0;
-  if (delta !== 0) {
-    if (max === red) h = 60 * (((green - blue) / delta) % 6);
-    else if (max === green) h = 60 * ((blue - red) / delta + 2);
-    else h = 60 * ((red - green) / delta + 4);
-  }
-
-  return {
-    h: h < 0 ? h + 360 : h,
-    s: max === 0 ? 0 : delta / max,
-    v: max
-  };
 }
 
 function distance(a: [number, number, number], b: [number, number, number]) {
@@ -166,14 +121,6 @@ export function HexColorPicker({ items }: Props) {
     target.addEventListener("pointermove", move);
     target.addEventListener("pointerup", end);
     target.addEventListener("pointercancel", end);
-  }
-
-  function handleHexInputChange(value: string) {
-    const normalized = normalizeHex(value);
-    if (!normalized) return;
-    const nextRgb = hexToRgb(normalized);
-    if (!nextRgb) return;
-    setHsv(rgbToHsv(nextRgb));
   }
 
   async function handleCopy(field: "hex" | "rgb" | "hsv", value: string) {

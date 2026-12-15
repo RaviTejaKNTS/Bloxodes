@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
+import { useRobloxImage } from "@/hooks/use-roblox-image";
 
 type Props = {
   src: string;
@@ -11,9 +11,9 @@ type Props = {
 };
 
 export function MusicCoverImage({ src, alt, sizes, className }: Props) {
-  const [failed, setFailed] = useState(false);
+  const image = useRobloxImage(src);
 
-  if (!src || failed) {
+  if (!image.src) {
     return (
       <div className="flex h-full w-full items-center justify-center text-muted/60" aria-hidden>
         <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -27,12 +27,13 @@ export function MusicCoverImage({ src, alt, sizes, className }: Props) {
 
   return (
     <Image
-      src={src}
+      ref={image.imageRef}
+      src={image.src}
       alt={alt}
       fill
       sizes={sizes}
       className={className}
-      onError={() => setFailed(true)}
+      onError={image.onError}
     />
   );
 }

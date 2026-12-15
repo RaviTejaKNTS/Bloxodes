@@ -286,35 +286,6 @@ export async function listPublishedWikiPages(): Promise<WikiListEntry[]> {
   return cached();
 }
 
-export async function listPublishedWikiSlugs(): Promise<string[]> {
-  const fetchSlugs = async () => {
-    const supabase = supabaseAdmin();
-    const { data, error } = await supabase
-      .from("wiki_pages")
-      .select("slug")
-      .eq("is_published", true)
-      .not("slug", "is", null);
-
-    if (error) throw error;
-    return (data ?? [])
-      .map((row) => (row as { slug?: string | null }).slug)
-      .filter((slug): slug is string => typeof slug === "string" && slug.trim().length > 0);
-  };
-
-  if (BYPASS_WIKI_CACHE) return fetchSlugs();
-
-  const cached = publicContentCache(
-    fetchSlugs,
-    ["wiki-index-slugs-v2"],
-    {
-      revalidate: WIKI_REVALIDATE_SECONDS,
-      tags: ["wiki-index"]
-    }
-  );
-
-  return cached();
-}
-
 export async function getWikiByUniverseId(
   universeId: number
 ): Promise<{ slug: string; title: string; iconUrl: string | null } | null> {
@@ -540,8 +511,18 @@ export async function loadWikiRelatedData(page: WikiPageContent): Promise<WikiRe
     };
   }
 
+  // Active codes need the code page, so they follow it without holding up the rest.
+  const codePagesPromise = safeList("codes", () => listCodePagesWithActiveCountsByUniverseId(universeId, 1))
+    .then((codes) => codes.filter((game) => (game.active_count ?? 0) > 0));
+  const activeCodesPromise = codePagesPromise.then(async ([primaryCodePage]): Promise<Code[]> => {
+    if (!primaryCodePage) return [];
+    const codes = await safeList("active codes", () => listCodesForCodePage(primaryCodePage.id));
+    return sortCodesByFirstSeenDesc(codes.filter((code) => code.status === "active")).slice(0, 3);
+  });
+
   const [
-    codes,
+    codePages,
+    activeCodes,
     tools,
     articles,
     checklists,
@@ -556,7 +537,8 @@ export async function loadWikiRelatedData(page: WikiPageContent): Promise<WikiRe
     servers,
     developerGames
   ] = await Promise.all([
-    safeList("codes", () => listCodePagesWithActiveCountsByUniverseId(universeId, 1)),
+    codePagesPromise,
+    activeCodesPromise,
     safeList("tools", () => listPublishedToolsByUniverseId(universeId, 6)),
     safeList("articles", () => listPublishedArticlesByUniverseId(universeId, 8, 0)),
     safeList("checklists", () => listPublishedChecklistsByUniverseId(universeId, 4)),
@@ -571,14 +553,6 @@ export async function loadWikiRelatedData(page: WikiPageContent): Promise<WikiRe
     safeList("servers", () => listWikiServersByUniverseId(universeId, 12)),
     safeList("developer games", () => listOtherWikiDeveloperGames(universeId, page.universe_creator_id, 6))
   ]);
-  const codePages = codes.filter((game) => (game.active_count ?? 0) > 0);
-  const primaryCodePage = codePages[0] ?? null;
-  const activeCodes = primaryCodePage
-    ? sortCodesByFirstSeenDesc(
-        (await safeList("active codes", () => listCodesForCodePage(primaryCodePage.id))).filter((code) => code.status === "active")
-      ).slice(0, 3)
-    : [];
-
   return {
     codes: codePages,
     activeCodes,
@@ -618,8 +592,8 @@ function mergeCatalogPages(left: WikiCollectionListEntry[], right: WikiCollectio
 export const loadWikiHubCollections = requestCache(async (slug: string | null | undefined, universeId: number | null) => {
   const normalized = slug?.trim().toLowerCase() ?? "";
   const [byUniverse, bySlug] = await Promise.all([
-    universeId ? listPublishedWikiCollectionPagesByUniverseId(universeId) : Promise.resolve([]),
-    normalized ? listPublishedWikiCollectionPagesByWikiSlug(normalized) : Promise.resolve([])
+    universeId ? listPublishedWikiCollectionPagesByUniverseId(universeId, null, { includeWikiMd: true }) : Promise.resolve([]),
+    normalized ? listPublishedWikiCollectionPagesByWikiSlug(normalized, null, { includeWikiMd: true }) : Promise.resolve([])
   ]);
   return universeId ? mergeCatalogPages(byUniverse, bySlug) : bySlug;
 });

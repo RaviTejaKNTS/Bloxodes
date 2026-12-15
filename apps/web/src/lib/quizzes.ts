@@ -1,7 +1,8 @@
 import "server-only";
 import { publicContentCache } from "@/lib/public-content-cache";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
-import { parseQuizData, type QuizData, type QuizQuestion } from "@/lib/quiz-types";
+import { parseQuizData, type QuizData } from "@/lib/quiz-types";
 
 export type { QuizData, QuizOption, QuizQuestion } from "@/lib/quiz-types";
 
@@ -74,6 +75,11 @@ export async function loadQuizData(code: string): Promise<QuizData | null> {
 export async function getQuizPageByCode(code: string): Promise<QuizPage | null> {
   const normalized = normalizeCode(code);
   if (!normalized) return null;
+  return loadQuizPageByCode(normalized);
+}
+
+/** Metadata and the page read the same quiz, so one render loads it once. */
+const loadQuizPageByCode = requestCache(async (normalized: string): Promise<QuizPage | null> => {
   const supabase = supabaseAdmin();
 
   const { data, error } = await supabase
@@ -102,17 +108,19 @@ export async function getQuizPageByCode(code: string): Promise<QuizPage | null> 
   }
 
   return (fallback as QuizPage) ?? null;
-}
+});
 
 const cachedListPublishedQuizzes = publicContentCache(
-  async () => {
+  async (limit?: number) => {
     const supabase = supabaseAdmin();
-    const { data, error } = await supabase
+    let query = supabase
       .from("quiz_pages_view")
       .select(QUIZ_SELECT_FIELDS_VIEW)
       .eq("is_published", true)
       .order("content_updated_at", { ascending: false })
       .order("id", { ascending: true });
+    if (limit) query = query.limit(limit);
+    const { data, error } = await query;
 
     if (error && !["42P01", "42703", "PGRST204", "PGRST205"].includes(error.code)) throw error;
 
@@ -120,12 +128,14 @@ const cachedListPublishedQuizzes = publicContentCache(
       return (data ?? []) as QuizListEntry[];
     }
 
-    const { data: fallback, error: fallbackError } = await supabase
+    let fallbackQuery = supabase
       .from("quiz_pages")
       .select(QUIZ_SELECT_FIELDS_BASE)
       .eq("is_published", true)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: true });
+    if (limit) fallbackQuery = fallbackQuery.limit(limit);
+    const { data: fallback, error: fallbackError } = await fallbackQuery;
 
     if (fallbackError) {
       console.error("Error fetching quiz pages", fallbackError);
@@ -161,28 +171,7 @@ export async function getQuizByUniverseId(universeId: number): Promise<QuizListE
   return cached();
 }
 
-export async function listPublishedQuizzes(): Promise<QuizListEntry[]> {
-  return cachedListPublishedQuizzes();
-}
-
-export async function listPublishedQuizCodes(): Promise<string[]> {
-  const cached = publicContentCache(
-    async () => {
-      const supabase = supabaseAdmin();
-      const { data, error } = await supabase
-        .from("quiz_pages")
-        .select("code")
-        .eq("is_published", true);
-
-      if (error) throw error;
-      return (data ?? []).map((row) => (row as { code: string }).code).filter(Boolean);
-    },
-    ["listPublishedQuizCodes"],
-    {
-      revalidate: 21600,
-      tags: ["quizzes-index"]
-    }
-  );
-
-  return cached();
+/** Newest first. Pass a limit when only a few recent quizzes are shown. */
+export async function listPublishedQuizzes(limit?: number): Promise<QuizListEntry[]> {
+  return cachedListPublishedQuizzes(limit);
 }

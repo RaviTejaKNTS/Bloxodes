@@ -1,6 +1,7 @@
 import "server-only";
 import { publicContentCache } from "@/lib/public-content-cache";
 import { partitionPuzzleAnswersByDate } from "@/lib/puzzle-dates";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export type PuzzleFaqEntry = { q: string; a: string };
@@ -92,8 +93,11 @@ export async function listPublishedPuzzleSlugs(): Promise<string[]> {
 
 export async function getPuzzlePageBySlug(slug: string): Promise<PuzzlePage | null> {
   const normalized = normalizeSlug(slug);
-  if (!normalized) return null;
+  return normalized ? loadPuzzlePageBySlug(normalized) : null;
+}
 
+/** Metadata and the page read the same puzzle, so one render loads it once. */
+const loadPuzzlePageBySlug = requestCache(async (normalized: string): Promise<PuzzlePage | null> => {
   const cached = publicContentCache(
     async (value: string) => {
       const sb = supabaseAdmin();
@@ -116,7 +120,7 @@ export async function getPuzzlePageBySlug(slug: string): Promise<PuzzlePage | nu
   );
 
   return cached(normalized);
-}
+});
 
 export async function getPuzzleAnswers(slug: string, limit = 40): Promise<PuzzleAnswer[]> {
   const normalized = normalizeSlug(slug);

@@ -19,8 +19,17 @@ function normalizeCollectionCode(value: string): string {
     .replace(/^-|-$/g, "");
 }
 
-async function readCollectionImageUrls(code: string, limit: number): Promise<string[]> {
-  const page = await getWikiCollectionPageByCode(code);
+type CollectionImagePage = Pick<WikiCollectionPageContent, "code" | "published_dataset_id" | "wiki_slug" | "thumb_url">;
+type FallbackWiki = Parameters<typeof resolveWikiMetadataImage>[0];
+
+/**
+ * Rows the caller has already loaded. Passing them saves one full read of the
+ * collection page (and of its wiki, when a card falls back to game artwork).
+ */
+export type LoadedCollectionImageSource = { page?: CollectionImagePage | null; wiki?: FallbackWiki | null };
+
+async function readCollectionImageUrls(code: string, limit: number, loaded?: LoadedCollectionImageSource): Promise<string[]> {
+  const page = loaded?.page ?? await getWikiCollectionPageByCode(code);
   if (!page) return [];
 
   const runtimeImages = await listPublishedWikiCollectionRuntimeImages(page, limit);
@@ -28,18 +37,18 @@ async function readCollectionImageUrls(code: string, limit: number): Promise<str
     throw new Error(`Required database runtime images for ${code} did not load. Local fallback is disabled.`);
   }
   if (runtimeImages.length) return runtimeImages;
-  const fallback = await getWikiCollectionFallbackImage(page);
+  const fallback = await getWikiCollectionFallbackImage(page, loaded?.wiki);
   return fallback ? [fallback] : [];
 }
 
-export async function listGameCollectionImageUrls(code: string, limit = 6): Promise<string[]> {
+export async function listGameCollectionImageUrls(code: string, limit = 6, loaded?: LoadedCollectionImageSource): Promise<string[]> {
   const normalizedCode = normalizeCollectionCode(code);
   if (!normalizedCode) return [];
 
   const requestedLimit = Number.isFinite(limit) ? Math.floor(limit) : 6;
   const safeLimit = Math.max(1, Math.min(12, requestedLimit));
   const cached = publicContentCache(
-    () => readCollectionImageUrls(normalizedCode, safeLimit),
+    () => readCollectionImageUrls(normalizedCode, safeLimit, loaded),
     ["game-collection-images-v4", normalizedCode, String(safeLimit)],
     {
       revalidate: COLLECTION_IMAGES_REVALIDATE_SECONDS,
@@ -50,9 +59,12 @@ export async function listGameCollectionImageUrls(code: string, limit = 6): Prom
   return cached();
 }
 
-export async function getWikiCollectionFallbackImage(page: Pick<WikiCollectionPageContent, "wiki_slug" | "thumb_url">): Promise<string | null> {
+export async function getWikiCollectionFallbackImage(
+  page: Pick<WikiCollectionPageContent, "wiki_slug" | "thumb_url">,
+  loadedWiki?: FallbackWiki | null
+): Promise<string | null> {
   const thumbnail = gameImageUrl(page.thumb_url);
   if (thumbnail) return thumbnail;
-  const wiki = await getWikiPageBySlug(page.wiki_slug);
+  const wiki = loadedWiki ?? await getWikiPageBySlug(page.wiki_slug);
   return wiki ? gameImageUrl(resolveWikiMetadataImage(wiki)) || gameImageUrl(wiki.cover_image) || gameImageUrl(wiki.icon_url) : null;
 }

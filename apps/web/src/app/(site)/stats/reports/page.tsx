@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
-import { listStatsReportsOrStatic } from "@/lib/stats-reports";
+import { listStatsReports } from "@/lib/stats-reports";
 import { breadcrumbJsonLd, buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const pageUrl = `${SITE_URL}/stats/reports`;
@@ -22,7 +22,9 @@ export const metadata: Metadata = {
   }
 };
 
-export const dynamic = "force-dynamic";
+// Publishing a report also revalidates this page. A failed read must throw here, so this
+// page keeps its last good list instead of caching a short one for an hour.
+export const revalidate = 3600;
 
 const breadcrumbStructuredData = breadcrumbJsonLd([
   { name: "Home", url: SITE_URL },
@@ -31,7 +33,7 @@ const breadcrumbStructuredData = breadcrumbJsonLd([
 ]);
 
 export default async function StatsReportsPage() {
-  const reports = await listStatsReportsOrStatic("the reports archive");
+  const reports = await listStatsReports();
   return (
     <StatsContentLayout title="Monthly Roblox reports" canonicalPath="/stats/reports">
     <main className="min-w-0">

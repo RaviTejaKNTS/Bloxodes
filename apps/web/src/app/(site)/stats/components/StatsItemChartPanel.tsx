@@ -1,72 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { Line } from "recharts/es6/cartesian/Line";
-import { CartesianGrid } from "recharts/es6/cartesian/CartesianGrid";
-import { XAxis } from "recharts/es6/cartesian/XAxis";
-import { YAxis } from "recharts/es6/cartesian/YAxis";
-import { LineChart } from "recharts/es6/chart/LineChart";
 import { BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCompactNumber } from "@/lib/stats-format";
 import type { StatsItemChartPoint } from "@/lib/stats";
+import type { StatsItemSeriesKey as SeriesKey } from "./StatsItemChartPlot";
 
-type SeriesKey = "priceRobux" | "lowestResalePriceRobux" | "favoriteCount" | "availableUnits" | "resaleVolume";
+// Recharts loads after the page. The fixed-height box around it keeps the layout still.
+const StatsItemChartPlot = dynamic(() => import("./StatsItemChartPlot").then((module) => module.StatsItemChartPlot), { ssr: false });
+
 type SourceKey = "hourly" | "daily" | "resale";
-
-const seriesLabels: Record<SeriesKey, string> = {
-  priceRobux: "Price",
-  lowestResalePriceRobux: "Resale",
-  favoriteCount: "Favorites",
-  availableUnits: "Available",
-  resaleVolume: "Volume"
-};
-
-const chartConfig: ChartConfig = {
-  priceRobux: { label: "Price", color: "rgb(var(--color-accent))" },
-  lowestResalePriceRobux: { label: "Resale", color: "#22c55e" },
-  favoriteCount: { label: "Favorites", color: "#f59e0b" },
-  availableUnits: { label: "Available", color: "#38bdf8" },
-  resaleVolume: { label: "Volume", color: "#ec4899" }
-};
-
-function valueLabel(value: unknown) {
-  return formatCompactNumber(typeof value === "number" ? value : Number(value), 0);
-}
-
-function tooltipLabel(value: string) {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00.000Z` : value);
-  if (!Number.isFinite(date.getTime())) return value;
-  return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", hour12: true, timeZone: "UTC" });
-}
-
-function StatsItemTooltip({
-  active,
-  payload,
-  label
-}: {
-  active?: boolean;
-  payload?: Array<{ color?: string; name?: string; value?: unknown; dataKey?: string | number }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const visiblePayload = payload.filter((item) => item.value != null && Number.isFinite(Number(item.value)));
-  if (!visiblePayload.length) return null;
-  return (
-    <div className="grid min-w-[10rem] gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
-      <div className="font-medium">{label ? tooltipLabel(label) : ""}</div>
-      {visiblePayload.map((entry) => (
-        <div key={String(entry.dataKey ?? entry.name)} className="flex items-center gap-2">
-          <span className="h-3 w-1 rounded-[2px]" style={{ backgroundColor: entry.color }} />
-          <span className="text-muted">{entry.name}</span>
-          <span className="ml-auto font-mono font-medium text-foreground">{valueLabel(entry.value)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function StatsItemChartPanel({
   hourlyPoints,
@@ -103,26 +48,9 @@ export function StatsItemChartPanel({
       </CardHeader>
       <CardContent>
         {points.length > 0 && series.length > 0 ? (
-          <ChartContainer config={chartConfig} className="h-[320px] w-full">
-            <LineChart data={points} margin={{ left: 8, right: 16, top: 12, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="sampledAt" tickFormatter={(value: string) => points.find((point) => point.sampledAt === value)?.label ?? value} minTickGap={24} tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={valueLabel} tickLine={false} axisLine={false} width={54} />
-              <ChartTooltip content={<StatsItemTooltip />} />
-              {series.map((key) => (
-                <Line
-                  key={key}
-                  type="monotone"
-                  dataKey={key}
-                  name={seriesLabels[key]}
-                  stroke={`var(--color-${key})`}
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                />
-              ))}
-            </LineChart>
-          </ChartContainer>
+          <div className="h-[320px] w-full">
+            <StatsItemChartPlot points={points} series={series} />
+          </div>
         ) : (
           <div className="flex h-[220px] items-center justify-center rounded-lg border border-dashed border-border/70 text-sm text-muted">
             No item history has been captured yet.

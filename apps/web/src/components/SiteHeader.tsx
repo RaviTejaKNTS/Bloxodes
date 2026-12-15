@@ -106,7 +106,7 @@ export function SiteHeader({ account, linkPaths = {} }: SiteHeaderProps) {
 
       <header className={cn("site-header sticky top-0 md:hidden", styles.mobileHeader)}>
         <div className={styles.mobileHeaderInner}>
-          <SiteLogo className="h-7" />
+          <SiteLogo className="h-7" eager />
           <div className={styles.mobileActions}>
             <button
               type="button"

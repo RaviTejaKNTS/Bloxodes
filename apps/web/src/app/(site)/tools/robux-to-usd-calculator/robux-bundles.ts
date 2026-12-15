@@ -177,19 +177,3 @@ export const ROBUX_BUNDLES: RobuxBundle[] = [
 export async function fetchRobuxBundles(): Promise<RobuxBundle[]> {
   return ROBUX_BUNDLES.map((bundle) => ({ ...bundle }));
 }
-
-export const ROBUX_BUNDLES_TABLE_SQL = `
-create table if not exists robux_bundles (
-  id text primary key,
-  label text not null,
-  price_usd numeric(10,2) not null,
-  base_mobile integer,
-  base_pc_web integer,
-  bonus_mobile integer,
-  bonus_pc_web integer,
-  platforms text[] not null default '{}',
-  active boolean not null default true,
-  sort_order integer not null,
-  notes text
-);
-`;

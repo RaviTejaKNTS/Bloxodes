@@ -2,7 +2,7 @@ import { finalizeCatalogMetadata } from "@/lib/catalog-metadata";
 import type { Metadata } from "next";
 import "@/styles/article-content.css";
 import { renderMarkdown } from "@/lib/markdown";
-import { CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
+import { CATALOG_DESCRIPTION, SITE_NAME, buildAlternates } from "@/lib/seo";
 import { getCatalogPageContentByCodes } from "@/lib/catalog";
 import {
   CANONICAL,
@@ -10,21 +10,11 @@ import {
   renderRobloxErrorsPage,
   type CatalogContentHtml
 } from "./page-data";
+import { sortOrderedContentEntries } from "@/lib/page-content";
 
 export const revalidate = 86400;
 
 const CATALOG_CODE_CANDIDATES = ["roblox-errors-and-fixes"];
-
-function sortDescriptionEntries(description: Record<string, string> | null | undefined) {
-  return Object.entries(description ?? {}).sort((a, b) => {
-    const left = Number.parseInt(a[0], 10);
-    const right = Number.parseInt(b[0], 10);
-    if (Number.isNaN(left) && Number.isNaN(right)) return a[0].localeCompare(b[0]);
-    if (Number.isNaN(left)) return 1;
-    if (Number.isNaN(right)) return -1;
-    return left - right;
-  });
-}
 
 async function buildCatalogContent(): Promise<{ contentHtml: CatalogContentHtml | null }> {
   const catalog = await getCatalogPageContentByCodes(CATALOG_CODE_CANDIDATES);
@@ -35,7 +25,7 @@ async function buildCatalogContent(): Promise<{ contentHtml: CatalogContentHtml 
   const introHtml = catalog.intro_md ? await renderMarkdown(catalog.intro_md, { paragraphizeLineBreaks: true }) : "";
   const howHtml = catalog.how_it_works_md ? await renderMarkdown(catalog.how_it_works_md, { paragraphizeLineBreaks: true }) : "";
 
-  const descriptionEntries = sortDescriptionEntries(catalog.description_json ?? {});
+  const descriptionEntries = sortOrderedContentEntries(catalog.description_json ?? {});
   const descriptionHtml = await Promise.all(
     descriptionEntries.map(async ([key, value]) => ({
       key,

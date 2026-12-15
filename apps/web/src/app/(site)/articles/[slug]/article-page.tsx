@@ -35,7 +35,6 @@ import {
   type Author,
 } from "@/lib/db";
 import { extractHowToSteps } from "@/lib/how-to";
-import { ContentSlot } from "@/components/ContentSlot";
 import { ArticleImageLightbox } from "@/components/ArticleImageLightbox";
 import { ArticleTierList } from "@/components/ArticleTierList";
 import { ArticleChecklist } from "@/components/ArticleChecklist";
@@ -430,14 +429,6 @@ export async function renderArticlePage(article: ArticleWithRelations, currentPa
             analytics={{ contentType: "article", itemId: article.slug }}
           />
         </section>
-        <ContentSlot
-          slot="4767824441"
-          className="w-full"
-          adLayout={null}
-          adFormat="auto"
-          fullWidthResponsive
-          minHeight="clamp(280px, 40vw, 600px)"
-        />
 
         {article.namespace ? <GameRelatedLinks namespace={article.namespace} gameId={article.game_id??undefined} canonicalPath={`/articles/${article.slug}`} /> : <GameDiscoverySidebar universeId={universeId} universeName={universeLabel} currentType="articles" currentSlug={article.slug} />}
       </PageSidebar>

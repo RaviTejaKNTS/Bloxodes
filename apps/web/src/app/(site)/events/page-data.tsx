@@ -4,6 +4,7 @@ import { EVENTS_DESCRIPTION } from "@/lib/seo";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const REVALIDATE_SECONDS = 3600;
+const THUMBNAIL_TIMEOUT_MS = 1500;
 
 type UniverseSummary = {
   universe_id: number;
@@ -247,7 +248,8 @@ async function fetchThumbnailUrls(mediaIds: number[]): Promise<Map<number, strin
   const chunks = chunkArray(unique, 100);
   const urlMap = new Map<number, string>();
 
-  for (const chunk of chunks) {
+  // All batches run together, and a slow Roblox API can't hold the page: cards fall back to the game icon.
+  await Promise.all(chunks.map(async (chunk) => {
     const params = new URLSearchParams({
       assetIds: chunk.join(","),
       size: "768x432",
@@ -257,9 +259,10 @@ async function fetchThumbnailUrls(mediaIds: number[]): Promise<Map<number, strin
 
     try {
       const res = await fetch(`https://thumbnails.roblox.com/v1/assets?${params.toString()}`, {
-        next: { revalidate: REVALIDATE_SECONDS }
+        next: { revalidate: REVALIDATE_SECONDS },
+        signal: AbortSignal.timeout(THUMBNAIL_TIMEOUT_MS)
       });
-      if (!res.ok) continue;
+      if (!res.ok) return;
       const payload = (await res.json()) as RobloxThumbnailResponse;
       for (const item of payload.data ?? []) {
         if (typeof item.targetId === "number" && typeof item.imageUrl === "string") {
@@ -267,9 +270,9 @@ async function fetchThumbnailUrls(mediaIds: number[]): Promise<Map<number, strin
         }
       }
     } catch {
-      continue;
+      // Thumbnails are optional.
     }
-  }
+  }));
 
   return urlMap;
 }

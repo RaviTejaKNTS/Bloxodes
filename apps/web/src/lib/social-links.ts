@@ -19,7 +19,6 @@ type ProviderResult = {
   links: SocialLinks;
 };
 
-const PROVIDER_PRIORITY: Provider[] = ["beebom", "robloxden", "destructoid", "progameguides"];
 const PROVIDER_RANK: Record<Provider, number> = {
   beebom: 0,
   robloxden: 1,
@@ -406,7 +405,3 @@ export async function scrapeSocialLinksFromSources(
 }
 
 export const SOCIAL_LINK_FIELDS: SocialLinkType[] = ["roblox", "community", "discord", "twitter", "youtube"];
-
-export function providerPriorityList(): Provider[] {
-  return [...PROVIDER_PRIORITY];
-}

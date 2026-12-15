@@ -68,7 +68,7 @@ export function RailLinkList({ heading, links, footer }: {
             <li key={link.href}>
               <Link href={link.href} prefetch={false} className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-secondary/60">
                 <span className="relative flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-lg bg-accent/10 text-accent">
-                  {link.image ? <CardImage src={link.image} alt="" /> : <Icon className="h-[1.05rem] w-[1.05rem]" aria-hidden />}
+                  {link.image ? <CardImage src={link.image} alt="" maxWidth={72} /> : <Icon className="h-[1.05rem] w-[1.05rem]" aria-hidden />}
                 </span>
                 <span className="min-w-0">
                   <span className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{link.title}</span>

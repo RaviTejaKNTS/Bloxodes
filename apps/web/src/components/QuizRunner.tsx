@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useClientSession } from "@/lib/auth/client-session";
 import type { QuizData } from "@/lib/quiz-types";
 import { DEFAULT_QUIZ_PROGRESS } from "@/lib/engagement/config";
 import type { QuizProgressConfig } from "@/lib/engagement/types";
@@ -30,8 +31,6 @@ type QuizRunnerProps = {
   /** Deep-link from the sidebar quiz card: pre-answers question 1 and starts at question 2. */
   startAnswerOptionId?: string;
 };
-
-type SessionState = { status: "loading" | "ready"; userId: string | null };
 
 type Breakdown = Record<Difficulty, { correct: number; total: number }>;
 
@@ -86,11 +85,11 @@ function getStorageKey(quizCode: string) {
 
 export function QuizRunner(props: QuizRunnerProps) {
   const { quizCode, questions } = props;
-  const { sessionEndpoint, progressEndpoint } = props.progress ?? DEFAULT_QUIZ_PROGRESS;
+  const { progressEndpoint } = props.progress ?? DEFAULT_QUIZ_PROGRESS;
   const initialAttempt = props.initialAttempt ?? [];
   const heroImage = props.heroImage ?? null;
   const heroAlt = props.heroAlt ?? null;
-  const [session, setSession] = useState<SessionState>({ status: "loading", userId: null });
+  const session = useClientSession();
   const [progressStatus, setProgressStatus] = useState<"idle" | "loading" | "ready">("idle");
   const [seenQuestionIds, setSeenQuestionIds] = useState<string[]>([]);
   const [attempt, setAttempt] = useState<AttemptQuestion[]>(() => initialAttempt);
@@ -102,29 +101,6 @@ export function QuizRunner(props: QuizRunnerProps) {
   const storageKey = useMemo(() => getStorageKey(quizCode), [quizCode]);
   const initializedStorageKey = useRef<string | null>(null);
   const [restoredStorageKey, setRestoredStorageKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadSession() {
-      try {
-        const res = await fetch(sessionEndpoint, { credentials: "include" });
-        const payload = await res.json().catch(() => ({}));
-        if (cancelled) return;
-        const userId = typeof payload?.userId === "string" ? payload.userId : null;
-        setSession({ status: "ready", userId });
-      } catch {
-        if (!cancelled) {
-          setSession({ status: "ready", userId: null });
-        }
-      }
-    }
-
-    void loadSession();
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionEndpoint]);
 
   useEffect(() => {
     let cancelled = false;

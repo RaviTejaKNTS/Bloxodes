@@ -5,6 +5,7 @@ import { loadStatsGameInsights, loadWeeklyMovers, loadPlayersCalendar } from "@/
 import { quotePostgrestPattern } from "@/lib/postgrest-search";
 import { isUsefulRelatedRobloxGame } from "@/lib/roblox-related-games";
 import { formatAgeRating } from "@/lib/age-rating";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 import { slugify, statsUniverseSlug } from "@/lib/slug";
 import { loadStatsGameRowBySlug as loadSharedStatsGameRowBySlug, statsGameCanonicalSlug } from "@/lib/stats-game-slug";
@@ -38,11 +39,6 @@ const STATS_HOME_RISERS_MIN_GAIN = 1000;
 export const STATS_GAME_MIN_RATING_VOTES = 25;
 const SUPABASE_READ_PAGE_SIZE = 1000;
 const SUPABASE_IN_CHUNK_SIZE = 500;
-let statsIndexAvailability: Promise<boolean> | null = null;
-let statsItemIndexAvailability: Promise<boolean> | null = null;
-let statsItemHistoryAvailability: Promise<boolean> | null = null;
-export const STATS_DESCRIPTION =
-  "Live Roblox game stats tracked by Bloxodes, including current players, visits, favorites, ratings, trends, and public history charts.";
 
 export type StatsSortKey =
   | "playing"
@@ -64,7 +60,6 @@ export type StatsItemSaleFilter = "all" | "free" | "paid" | "resale";
 export type StatsItemCreatorFilter = "all" | "roblox" | "creators" | "verified";
 
 export type StatsTimeRange = "1d" | "7d" | "14d" | "30d" | "90d";
-export type StatsMetricKey = "players" | "visits" | "favorites" | "rating";
 export type StatsChartResolution = "hourly" | "daily" | "weekly" | "monthly";
 export type StatsGameColumnKey =
   | "rank"
@@ -324,11 +319,8 @@ export type StatsHomeData = {
   };
   topGames: StatsGame[];
   risers: StatsGame[];
-  fallers: StatsGame[];
   mostVisited: StatsGame[];
   genres: StatsGenreSummary[];
-  recentGames: StatsGame[];
-  platformTrend: StatsChartPoint[];
   platformChart: StatsGameChartData;
   visitShareChart: StatsVisitShareChartData;
 };
@@ -1055,13 +1047,6 @@ export const STATS_TIME_RANGES: Array<{ value: StatsTimeRange; label: string }> 
   { value: "90d", label: "90d" }
 ];
 
-export const STATS_METRICS: Array<{ value: StatsMetricKey; label: string }> = [
-  { value: "players", label: "Playing" },
-  { value: "visits", label: "Visits" },
-  { value: "favorites", label: "Favorites" },
-  { value: "rating", label: "Rating" }
-];
-
 export const STATS_CHART_RESOLUTIONS: Array<{ value: StatsChartResolution; label: string }> = [
   { value: "hourly", label: "Hourly" },
   { value: "daily", label: "Daily" },
@@ -1408,60 +1393,47 @@ function mapStatsItem(row: StatsItemIndexRow, thumbnailUrl: string | null): Stat
   };
 }
 
-async function isStatsIndexAvailable() {
-  statsIndexAvailability ??= (async () => {
-    try {
-      const { data, error } = await supabaseAdmin()
-        .from("stats_game_current_index")
-        .select("universe_id")
-        .limit(1);
-      return !error && (data?.length ?? 0) > 0;
-    } catch {
-      return false;
-    }
-  })();
-  return statsIndexAvailability;
+const AVAILABILITY_RETRY_MS = 5 * 60_000;
+
+/**
+ * Remembers a yes for the life of the process. A no is asked again after five
+ * minutes, so one failed or early check can't keep every page on the slow
+ * fallback tables until the next restart.
+ */
+function availabilityCheck(check: () => Promise<boolean>) {
+  let current: Promise<boolean> | null = null;
+  let retryAt = 0;
+  return (): Promise<boolean> => {
+    if (current && Date.now() < retryAt) return current;
+    retryAt = Infinity;
+    current = check().catch(() => false).then((available) => {
+      if (!available) retryAt = Date.now() + AVAILABILITY_RETRY_MS;
+      return available;
+    });
+    return current;
+  };
 }
 
-async function isStatsItemIndexAvailable() {
-  statsItemIndexAvailability ??= (async () => {
-    try {
-      const { data, error } = await supabaseAdmin()
-        .from("stats_item_current_index")
-        .select("asset_id,indexed_at")
-        .order("indexed_at", { ascending: false, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      if (error || !data?.indexed_at) return false;
-      const indexedAt = Date.parse(data.indexed_at);
-      const maxAgeMs = Math.max(15, Number(process.env.STATS_ITEM_INDEX_MAX_AGE_MINUTES ?? "120")) * 60 * 1000;
-      return Number.isFinite(indexedAt) && Date.now() - indexedAt <= maxAgeMs;
-    } catch {
-      return false;
-    }
-  })();
-  return statsItemIndexAvailability;
-}
+const isStatsIndexAvailable = availabilityCheck(async () => {
+  const { data, error } = await supabaseAdmin()
+    .from("stats_game_current_index")
+    .select("universe_id")
+    .limit(1);
+  return !error && (data?.length ?? 0) > 0;
+});
 
-async function isStatsItemHistoryAvailable() {
-  statsItemHistoryAvailability ??= (async () => {
-    try {
-      const [hourly, daily, resale] = await Promise.all([
-        supabaseAdmin().from("roblox_catalog_item_stats_hourly").select("asset_id").limit(1),
-        supabaseAdmin().from("roblox_catalog_item_stats_daily").select("asset_id").limit(1),
-        supabaseAdmin().from("roblox_catalog_item_resale_points").select("asset_id").limit(1)
-      ]);
-      return !hourly.error && !daily.error && !resale.error;
-    } catch {
-      return false;
-    }
-  })();
-  return statsItemHistoryAvailability;
-}
-
-function hoursAgo(hours: number) {
-  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-}
+const isStatsItemIndexAvailable = availabilityCheck(async () => {
+  const { data, error } = await supabaseAdmin()
+    .from("stats_item_current_index")
+    .select("asset_id,indexed_at")
+    .order("indexed_at", { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data?.indexed_at) return false;
+  const indexedAt = Date.parse(data.indexed_at);
+  const maxAgeMs = Math.max(15, Number(process.env.STATS_ITEM_INDEX_MAX_AGE_MINUTES ?? "120")) * 60 * 1000;
+  return Number.isFinite(indexedAt) && Date.now() - indexedAt <= maxAgeMs;
+});
 
 function chunkArray<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -1554,9 +1526,17 @@ function hydrateGrowthFromRows(game: StatsGame, index: number, rows: GrowthHourl
   return { ...hydrated, trendScore: trendScore(hydrated) };
 }
 
+/** Rows from stats_game_current_index already carry growth and peaks; roblox_universes rows don't. */
+function hasStoredGrowth(game: StatsGame): boolean {
+  return [game.growth24h, game.growth7d, game.peak24h, game.peak7d].some((value) => value != null);
+}
+
 async function attachGrowth(games: StatsGame[]): Promise<StatsGame[]> {
   if (!games.length) return games;
-  const ids = games.map((game) => game.universeId);
+  // Seven days of hourly rows per game is the largest read on a stats page, so
+  // only games without stored growth pay for it.
+  const ids = games.filter((game) => !hasStoredGrowth(game)).map((game) => game.universeId);
+  if (!ids.length) return games.map((game, index) => ({ ...game, rank: index + 1 }));
   const nowMs = Date.now();
   const startIso = new Date(nowMs - (24 * 7 + 3) * 60 * 60 * 1000).toISOString();
   let data: GrowthHourlyRow[];
@@ -1572,36 +1552,10 @@ async function attachGrowth(games: StatsGame[]): Promise<StatsGame[]> {
   const byId = groupHourlyRows(data);
 
   return games.map((game, index) => {
+    if (hasStoredGrowth(game)) return { ...game, rank: index + 1 };
     const rows = byId.get(game.universeId) ?? [];
     return hydrateGrowthFromRows(game, index, rows, nowMs);
   });
-}
-
-async function attachGrowthBaselines(games: StatsGame[]): Promise<StatsGame[]> {
-  if (!games.length) return games;
-  const nowMs = Date.now();
-  const ids = games.map((game) => game.universeId);
-  const references = games.map((game) => statsGrowthReferenceMs(game.lastPlayingRefreshedAt, nowMs));
-  const maxTolerance = Math.max(...games.map((game) => statsGrowthBaselineToleranceMs(game.statsTier)));
-  const oldestReference = Math.min(...references);
-  const newestReference = Math.max(...references);
-  const baselineWindows = [24, 24 * 7].map((hours) => ({
-    startIso: new Date(oldestReference - hours * 60 * 60 * 1000 - maxTolerance).toISOString(),
-    endIso: new Date(newestReference - hours * 60 * 60 * 1000 + maxTolerance).toISOString()
-  }));
-  let data: GrowthHourlyRow[];
-
-  try {
-    const chunks = await Promise.all(baselineWindows.map((window) => loadHourlyGrowthRows(ids, window)));
-    data = chunks.flat();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn("Failed to load hourly growth baselines", message);
-    return games.map((game, index) => ({ ...game, rank: index + 1, trendScore: trendScore(game) }));
-  }
-
-  const byId = groupHourlyRows(data);
-  return games.map((game, index) => hydrateGrowthFromRows(game, index, byId.get(game.universeId) ?? [], nowMs));
 }
 
 async function listBaseGames(options: {
@@ -1610,6 +1564,7 @@ async function listBaseGames(options: {
   q?: string;
   genre?: string | string[];
   subgenre?: string | string[];
+  creatorId?: number | null;
   minPlayers?: number | null;
   sort?: StatsSortKey;
   count?: "exact" | "planned" | "estimated" | null;
@@ -1649,6 +1604,10 @@ async function listBaseGames(options: {
     indexQuery = indexQuery.eq("genre_l2", subgenreFilters[0]);
   } else if (subgenreFilters.length > 1) {
     indexQuery = indexQuery.in("genre_l2", subgenreFilters);
+  }
+
+  if (options.creatorId) {
+    indexQuery = indexQuery.eq("creator_id", options.creatorId);
   }
 
   if (typeof options.minPlayers === "number" && options.minPlayers > 0) {
@@ -1727,6 +1686,10 @@ async function listBaseGames(options: {
     query = query.in("genre_l2", subgenreFilters);
   }
 
+  if (options.creatorId) {
+    query = query.eq("creator_id", options.creatorId);
+  }
+
   if (typeof options.minPlayers === "number" && options.minPlayers > 0) {
     query = query.gte("playing", options.minPlayers);
   }
@@ -1755,27 +1718,6 @@ async function listBaseGames(options: {
     rows: ((data ?? []) as UniverseRow[]).map(mapUniverse),
     total: count ?? 0
   };
-}
-
-async function listAllBaseGames(options: Omit<Parameters<typeof listBaseGames>[0], "limit" | "offset" | "count"> & { maxRows?: number }) {
-  const { maxRows: requestedMaxRows, ...listOptions } = options;
-  const maxRows = Math.max(requestedMaxRows ?? 5000, STATS_HOME_RISERS_LIMIT);
-  const rows: StatsGame[] = [];
-  let offset = 0;
-
-  while (rows.length < maxRows) {
-    const { rows: chunk } = await listBaseGames({
-      ...listOptions,
-      limit: Math.min(SUPABASE_READ_PAGE_SIZE, maxRows - rows.length),
-      offset,
-      count: null
-    });
-    rows.push(...chunk);
-    if (chunk.length < SUPABASE_READ_PAGE_SIZE) break;
-    offset += SUPABASE_READ_PAGE_SIZE;
-  }
-
-  return rows;
 }
 
 async function listCurrentRisers(limit: number): Promise<StatsGame[]> {
@@ -1818,23 +1760,20 @@ export async function getUniverseStatsSummary(
   universeId: number
 ): Promise<{ rank: number | null; playing: number | null; slug: string | null; iconUrl: string | null } | null> {
   try {
-    // Rank comes from the same source the stats page uses (latest hourly snapshot)
-    // so the sidebar and the stats page never disagree.
-    const [{ data, error }, latestRank] = await Promise.all([
-      supabaseAdmin()
-        .from("stats_game_current_index")
-        .select("playing, slug, icon_url, last_playing_refreshed_at")
-        .eq("universe_id", universeId)
-        .limit(1),
-      loadLatestRank(universeId)
-    ]);
+    // The rank sits on the same row the stats page reads, so one read is enough
+    // and the sidebar and the stats page never disagree.
+    const { data, error } = await supabaseAdmin()
+      .from("stats_game_current_index")
+      .select("playing, slug, icon_url, last_playing_refreshed_at, global_playing_rank")
+      .eq("universe_id", universeId)
+      .limit(1);
     if (error) throw error;
     const row = (data ?? [])[0] as
-      | { playing?: number | null; slug?: string | null; icon_url?: string | null; last_playing_refreshed_at?: string | null }
+      | (IndexedRankRow & { playing?: number | null; slug?: string | null; icon_url?: string | null })
       | undefined;
     if (!row) return null;
     return {
-      rank: latestRank ?? null,
+      rank: indexedRank(row),
       playing: currentPlayingValue(row.playing, row.last_playing_refreshed_at),
       slug: row.slug ?? null,
       iconUrl: row.icon_url ?? null
@@ -1981,22 +1920,35 @@ function mapPlatformTrendRow(row: PlatformTrendRow): StatsChartPoint {
   };
 }
 
+/** The home chart: 14 daily points, or today's hourly points while there is no daily history. */
+async function loadHomePlatformChart(): Promise<StatsGameChartData> {
+  const chart = await getStatsPlatformChart("14d", "daily");
+  if (chart.points.length) return chart;
+  return { range: "1d", requestedResolution: "hourly", resolution: "hourly", points: await getPlatformTrend() };
+}
+
+function latestStatsRefresh(games: StatsGame[]): string | null {
+  const times = games
+    .map((game) => game.lastStatsRefreshedAt ?? game.lastPlayingRefreshedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  return times[times.length - 1] ?? null;
+}
+
+/**
+ * `lightweight` is for pages that only show the totals and top games (the
+ * homepage). It skips every other read, including the platform chart.
+ */
 export async function getStatsHome(options?: { lightweight?: boolean }): Promise<StatsHomeData> {
   if (options?.lightweight) {
-    const [{ rows: topGames }, { total: trackedGames }, platformTotals, platformChart] = await Promise.all([
-      listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing" }),
-      listBaseGames({ limit: 1, sort: "playing", count: "exact" }),
-      getStatsPlatformTotals(),
-      getStatsPlatformChart("14d", "daily")
+    // The count comes with the top games: both use the same filters.
+    const [{ rows: topGames, total: trackedGames }, platformTotals] = await Promise.all([
+      listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing", count: "exact" }),
+      getStatsPlatformTotals()
     ]);
-    const platformTrend = platformChart.points.length ? platformChart.points : await getPlatformTrend();
     const livePlayers = platformTotals?.livePlayers ?? topGames.reduce((sum, game) => sum + (game.playing ?? 0), 0);
     const totalVisits = platformTotals?.totalVisits ?? 0;
-    const sortedRefreshTimes = topGames
-      .map((game) => game.lastStatsRefreshedAt ?? game.lastPlayingRefreshedAt)
-      .filter((value): value is string => Boolean(value))
-      .sort();
-    const lastUpdatedAt = platformTotals?.lastUpdatedAt ?? sortedRefreshTimes[sortedRefreshTimes.length - 1] ?? null;
+    const lastUpdatedAt = platformTotals?.lastUpdatedAt ?? latestStatsRefresh(topGames);
 
     return {
       totals: {
@@ -2006,21 +1958,11 @@ export async function getStatsHome(options?: { lightweight?: boolean }): Promise
         totalVisits,
         lastUpdatedAt
       },
-      topGames: topGames.slice(0, STATS_HOME_TOP_GAMES_LIMIT),
+      topGames,
       risers: [],
-      fallers: [],
       mostVisited: [],
       genres: [],
-      recentGames: [],
-      platformTrend,
-      platformChart: platformChart.points.length
-        ? platformChart
-        : {
-            range: "1d",
-            requestedResolution: "hourly",
-            resolution: "hourly",
-            points: platformTrend
-          },
+      platformChart: { range: "14d", requestedResolution: "daily", resolution: "daily", points: [] },
       visitShareChart: {
         range: "30d",
         points: [],
@@ -2035,21 +1977,26 @@ export async function getStatsHome(options?: { lightweight?: boolean }): Promise
     };
   }
 
-  const [{ rows: topBase }, { rows: visitedBase }, { total: trackedGames }, genres, riserBase, platformTotals, visitShareChart, weeklyMovers, calendar] = await Promise.all([
-    listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing" }),
+  const [
+    { rows: topGames, total: trackedGames },
+    { rows: mostVisited },
+    genres,
+    activeRisers,
+    platformTotals,
+    visitShareChart,
+    weeklyMovers,
+    calendar,
+    platformChart
+  ] = await Promise.all([
+    listBaseGames({ limit: STATS_HOME_TOP_GAMES_LIMIT, sort: "playing", count: "exact" }),
     listBaseGames({ limit: 10, sort: "visits" }),
-    listBaseGames({ limit: 1, sort: "playing", count: "exact" }),
     listStatsGenres(STATS_HOME_GENRES_LIMIT),
     listCurrentRisers(STATS_HOME_RISERS_LIMIT),
     getStatsPlatformTotals(),
     getStatsVisitShareChart("30d"),
     loadWeeklyMovers(),
-    loadPlayersCalendar()
-  ]);
-  const [topGames, mostVisited, activeRisers] = await Promise.all([
-    Promise.resolve(topBase),
-    Promise.resolve(visitedBase),
-    Promise.resolve(riserBase)
+    loadPlayersCalendar(),
+    loadHomePlatformChart()
   ]);
   const sortedByTrend = activeRisers
     .filter(isEligibleHomeRiser)
@@ -2060,20 +2007,8 @@ export async function getStatsHome(options?: { lightweight?: boolean }): Promise
       if (growthDelta !== 0) return growthDelta;
       return (b.playing ?? -Infinity) - (a.playing ?? -Infinity);
     });
-  const fallers = [...topGames]
-    .filter((game) => typeof game.growth24h === "number" && game.growth24h < 0)
-    .sort((a, b) => (a.growth24h ?? 0) - (b.growth24h ?? 0))
-    .slice(0, 6);
-  const { rows: recentGames } = await listBaseGames({ limit: 8, sort: "updated" });
-  const platformChart = await getStatsPlatformChart("14d", "daily");
-  const platformTrend = platformChart.points.length ? platformChart.points : await getPlatformTrend();
   const livePlayers = platformTotals?.livePlayers ?? topGames.reduce((sum, game) => sum + (game.playing ?? 0), 0);
   const totalVisits = platformTotals?.totalVisits ?? mostVisited.reduce((sum, game) => sum + (game.visits ?? 0), 0);
-  const sortedRefreshTimes = topGames
-    .map((game) => game.lastStatsRefreshedAt ?? game.lastPlayingRefreshedAt)
-    .filter((value): value is string => Boolean(value))
-    .sort();
-  const lastUpdatedAt = platformTotals?.lastUpdatedAt ?? sortedRefreshTimes[sortedRefreshTimes.length - 1] ?? null;
 
   return {
     totals: {
@@ -2081,23 +2016,13 @@ export async function getStatsHome(options?: { lightweight?: boolean }): Promise
       featuredGames: topGames.length,
       livePlayers,
       totalVisits,
-      lastUpdatedAt
+      lastUpdatedAt: platformTotals?.lastUpdatedAt ?? latestStatsRefresh(topGames)
     },
-    topGames: topGames.slice(0, STATS_HOME_TOP_GAMES_LIMIT),
+    topGames,
     risers: sortedByTrend.slice(0, STATS_HOME_RISERS_LIMIT),
-    fallers,
     mostVisited,
     genres,
-    recentGames,
-    platformTrend,
-    platformChart: platformChart.points.length
-      ? platformChart
-      : {
-          range: "1d",
-          requestedResolution: "hourly",
-          resolution: "hourly",
-          points: platformTrend
-        },
+    platformChart,
     visitShareChart,
     weeklyMovers,
     playersCalendar: calendar
@@ -2416,6 +2341,8 @@ async function loadSimilarStatsItems(item: StatsItem, indexed: boolean): Promise
   return rows.map((row, index) => ({ ...mapStatsItem(row, thumbnailMap.get(row.asset_id) ?? null), rank: index + 1 }));
 }
 
+// Item pages are cached for an hour. Only a history table that doesn't exist counts as "no
+// history"; any other failed read throws, so the page keeps its last good charts.
 async function loadStatsItemHourlyPoints(assetId: number): Promise<StatsItemChartPoint[]> {
   const startIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabaseAdmin()
@@ -2425,6 +2352,7 @@ async function loadStatsItemHourlyPoints(assetId: number): Promise<StatsItemChar
     .gte("hour_start", startIso)
     .order("hour_start", { ascending: true });
   if (error) {
+    if (isMissingPostgrestRelationError(error)) return [];
     console.warn("Failed to load item hourly points", error.message);
     throw error;
   }
@@ -2448,6 +2376,7 @@ async function loadStatsItemDailyPoints(assetId: number): Promise<StatsItemChart
     .gte("stat_date", startDate)
     .order("stat_date", { ascending: true });
   if (error) {
+    if (isMissingPostgrestRelationError(error)) return [];
     console.warn("Failed to load item daily points", error.message);
     throw error;
   }
@@ -2471,6 +2400,7 @@ async function loadStatsItemResalePoints(assetId: number): Promise<StatsItemChar
     .gte("point_date", startDate)
     .order("point_date", { ascending: true });
   if (error) {
+    if (isMissingPostgrestRelationError(error)) return [];
     console.warn("Failed to load item resale points", error.message);
     throw error;
   }
@@ -2485,7 +2415,8 @@ async function loadStatsItemResalePoints(assetId: number): Promise<StatsItemChar
   }));
 }
 
-export async function getStatsItemDetail(assetId: number): Promise<StatsItemDetailData | null> {
+/** Metadata and the page ask for the same item, so one render loads it once. */
+export const getStatsItemDetail = requestCache(async (assetId: number): Promise<StatsItemDetailData | null> => {
   if (!Number.isFinite(assetId) || assetId <= 0) return null;
   const routeAssetId = Math.trunc(assetId);
   let { row, indexed } = await loadStatsItemRow(routeAssetId);
@@ -2497,16 +2428,15 @@ export async function getStatsItemDetail(assetId: number): Promise<StatsItemDeta
   if (!row) return null;
   const thumbnailMap = indexed ? new Map<number, string>() : await loadStatsItemThumbnailUrls([row.asset_id]);
   const item = mapStatsItem(row, thumbnailMap.get(row.asset_id) ?? null);
-  const hasHistory = await isStatsItemHistoryAvailable();
   const [hourlyPoints, dailyPoints, resalePoints, similarItems] = await Promise.all([
-    hasHistory ? loadStatsItemHourlyPoints(item.assetId) : Promise.resolve([]),
-    hasHistory ? loadStatsItemDailyPoints(item.assetId) : Promise.resolve([]),
-    hasHistory ? loadStatsItemResalePoints(item.assetId) : Promise.resolve([]),
+    loadStatsItemHourlyPoints(item.assetId),
+    loadStatsItemDailyPoints(item.assetId),
+    loadStatsItemResalePoints(item.assetId),
     loadSimilarStatsItems(item, indexed)
   ]);
 
   return { item, hourlyPoints, dailyPoints, resalePoints, similarItems };
-}
+});
 
 export async function listStatsCreators(input: {
   page?: number;
@@ -2647,9 +2577,9 @@ async function getStatsIndexLastModifiedAt(
   return (data as { indexed_at?: string | null } | null)?.indexed_at ?? null;
 }
 
-export async function getStatsGamesLastModifiedAt() {
-  return getStatsIndexLastModifiedAt("stats_genre_current_index", "stats games");
-}
+export const getStatsGamesLastModifiedAt = requestCache(() =>
+  getStatsIndexLastModifiedAt("stats_genre_current_index", "stats games")
+);
 
 export async function getStatsSitemapLastModifiedTimes() {
   const [games, creators, items] = await Promise.all([
@@ -2661,12 +2591,14 @@ export async function getStatsSitemapLastModifiedTimes() {
   return { stats: latest, platform: games, games, creators, items };
 }
 
-export async function getStatsGamesSeoTaxonomy(): Promise<StatsGamesSeoTaxonomy> {
+export const getStatsGamesSeoTaxonomy = requestCache(async (): Promise<StatsGamesSeoTaxonomy> => {
   const [genres, subgenres] = await Promise.all([getStatsGenreOptions(), getStatsSubgenreOptions()]);
   return { genres, subgenres };
-}
+});
 
-export async function getStatsGenreOptions(): Promise<string[]> {
+// Metadata and the games list both need these options. React doesn't share RPC
+// calls (they are POST requests), so they are shared here for one render.
+export const getStatsGenreOptions = requestCache(async (): Promise<string[]> => {
   const sb = supabaseAdmin();
   const genreIndex = await sb
     .from("stats_genre_current_index")
@@ -2692,9 +2624,9 @@ export async function getStatsGenreOptions(): Promise<string[]> {
         .filter((value): value is string => Boolean(value?.trim()))
     )
   ).sort((a, b) => a.localeCompare(b));
-}
+});
 
-export async function getStatsSubgenreOptions(): Promise<StatsSubgenreOption[]> {
+export const getStatsSubgenreOptions = requestCache(async (): Promise<StatsSubgenreOption[]> => {
   const rpcResult = await supabaseAdmin().rpc("get_stats_subgenre_options");
   if (!rpcResult.error) {
     return ((rpcResult.data ?? []) as Array<{ genre: string; subgenre: string; games: number; playing: number | string }>)
@@ -2742,7 +2674,7 @@ export async function getStatsSubgenreOptions(): Promise<StatsSubgenreOption[]> 
   }
 
   return [...byKey.values()].sort((a, b) => a.genre.localeCompare(b.genre) || b.playing - a.playing || a.subgenre.localeCompare(b.subgenre));
-}
+});
 
 export async function searchStatsGamesForCompare(input: {
   q?: string | null;
@@ -2791,10 +2723,6 @@ const RESOLUTION_HOURS: Record<StatsChartResolution, number> = {
   weekly: 24 * 7,
   monthly: 24 * 30
 };
-
-function chartRangeStart(range: StatsTimeRange) {
-  return hoursAgo(RANGE_DAYS[range] * 24);
-}
 
 function chartWindow(range: StatsTimeRange, offsetPeriods = 0) {
   const durationMs = RANGE_DAYS[range] * 24 * 60 * 60 * 1000;
@@ -3121,10 +3049,9 @@ export async function getStatsPlatformChart(
 }
 
 export async function getStatsPlatformPage(): Promise<StatsPlatformPageData> {
-  const [{ rows: topGames }, { rows: mostVisited }, { total: trackedGames }, genres, riserBase, platformTotals, chart] = await Promise.all([
-    listBaseGames({ limit: 12, sort: "playing" }),
+  const [{ rows: topGames, total: trackedGames }, { rows: mostVisited }, genres, riserBase, platformTotals, chart] = await Promise.all([
+    listBaseGames({ limit: 12, sort: "playing", count: "exact" }),
     listBaseGames({ limit: 10, sort: "visits" }),
-    listBaseGames({ limit: 1, sort: "playing", count: "exact" }),
     listStatsGenres(12),
     listCurrentRisers(12),
     getStatsPlatformTotals(),
@@ -3183,18 +3110,17 @@ async function getStatsGameComparisons(
 ): Promise<StatsChartComparison[]> {
   if (!universeIds.length) return [];
   const games = await Promise.all(universeIds.map((id) => getStatsGameSummaryByUniverseId(id)));
-  const comparisons: StatsChartComparison[] = [];
-  for (const game of games) {
-    if (!game) continue;
-    comparisons.push({
-      universeId: game.universeId,
-      name: game.name,
-      slug: game.slug,
-      iconUrl: game.iconUrl,
-      points: await getBucketedChart(game.universeId, range, resolution, window)
-    });
-  }
-  return comparisons;
+  return Promise.all(
+    games
+      .filter((game): game is StatsGame => Boolean(game))
+      .map(async (game): Promise<StatsChartComparison> => ({
+        universeId: game.universeId,
+        name: game.name,
+        slug: game.slug,
+        iconUrl: game.iconUrl,
+        points: await getBucketedChart(game.universeId, range, resolution, window)
+      }))
+  );
 }
 
 function rankComparisonMatchesScope(
@@ -3217,22 +3143,23 @@ async function getStatsRankChartComparisons(
 ): Promise<StatsRankChartComparison[]> {
   if (!universeIds.length) return [];
   const games = await Promise.all(universeIds.map((id) => getStatsGameSummaryByUniverseId(id)));
-  const comparisons: StatsRankChartComparison[] = [];
-  for (const game of games) {
-    if (!game || !rankComparisonMatchesScope(game, baseGame, scope)) continue;
-    const rows = await getRankRows(game.universeId, range, window);
-    const publishableRows = rows.filter((row) =>
-      isPlayingRankSnapshotWithinFreshnessWindow(row.sampled_at, game.lastPlayingRefreshedAt)
-    );
-    comparisons.push({
-      universeId: game.universeId,
-      name: game.name,
-      slug: game.slug,
-      iconUrl: game.iconUrl,
-      points: bucketRankRows(publishableRows, range, resolution, window)
-    });
-  }
-  return comparisons;
+  return Promise.all(
+    games
+      .filter((game): game is StatsGame => Boolean(game && rankComparisonMatchesScope(game, baseGame, scope)))
+      .map(async (game): Promise<StatsRankChartComparison> => {
+        const rows = await getRankRows(game.universeId, range, window);
+        const publishableRows = rows.filter((row) =>
+          isPlayingRankSnapshotWithinFreshnessWindow(row.sampled_at, game.lastPlayingRefreshedAt)
+        );
+        return {
+          universeId: game.universeId,
+          name: game.name,
+          slug: game.slug,
+          iconUrl: game.iconUrl,
+          points: bucketRankRows(publishableRows, range, resolution, window)
+        };
+      })
+  );
 }
 
 function annotationTime(annotation: Pick<StatsChartAnnotation, "startAt" | "endAt">) {
@@ -3446,7 +3373,19 @@ function summarizeRankRows(
   });
 }
 
+/** Reads each rank type on its own, at the same time. Together they pass 1,000 rows at 14 days, which forced a second round trip. */
 async function getRankRows(universeId: number, range: StatsTimeRange, window = chartWindow(range)): Promise<RankSnapshotRow[]> {
+  const byType = await Promise.all(
+    Object.values(RANK_TYPES_BY_KEY).map((rankType) => getRankRowsForType(universeId, rankType, window))
+  );
+  return byType.flat();
+}
+
+async function getRankRowsForType(
+  universeId: number,
+  rankType: string,
+  window: ReturnType<typeof chartWindow>
+): Promise<RankSnapshotRow[]> {
   const sb = supabaseAdmin();
   const rows: RankSnapshotRow[] = [];
   const pageSize = 1000;
@@ -3456,7 +3395,7 @@ async function getRankRows(universeId: number, range: StatsTimeRange, window = c
       .from("roblox_universe_rank_snapshots_hourly")
       .select("rank_type, rank_value, metric_value, hour_start, sampled_at")
       .eq("universe_id", universeId)
-      .in("rank_type", Object.values(RANK_TYPES_BY_KEY))
+      .eq("rank_type", rankType)
       .gte("hour_start", window.start.toISOString())
       .lte("hour_start", window.end.toISOString())
       .order("hour_start", { ascending: true })
@@ -3551,12 +3490,14 @@ const STATS_GAME_FIELDS = `
   console_enabled, vr_enabled
 `;
 
-async function loadStatsGameRowBySlug(slug: string): Promise<UniverseRow | StatsGameIndexRow | null> {
-  return loadSharedStatsGameRowBySlug<UniverseRow | StatsGameIndexRow>(supabaseAdmin(), slug, {
-    index: STATS_GAME_INDEX_FIELDS,
-    universe: STATS_GAME_FIELDS
-  });
-}
+// Metadata and the page both resolve the slug, so one render reads the row once.
+const loadStatsGameRowBySlug = requestCache(
+  (slug: string): Promise<UniverseRow | StatsGameIndexRow | null> =>
+    loadSharedStatsGameRowBySlug<UniverseRow | StatsGameIndexRow>(supabaseAdmin(), slug, {
+      index: STATS_GAME_INDEX_FIELDS,
+      universe: STATS_GAME_FIELDS
+    })
+);
 
 export async function getStatsGameSummaryBySlug(slug: string): Promise<StatsGame | null> {
   const row = await loadStatsGameRowBySlug(slug);
@@ -3570,24 +3511,25 @@ export async function getStatsGameBySlug(slug: string): Promise<StatsGameDetailD
 }
 
 async function buildStatsGameDetail(row: UniverseRow | StatsGameIndexRow): Promise<StatsGameDetailData> {
-  const baseGame =
-    "indexed_at" in row
-      ? mapIndexedGame(row)
-      : (await attachGrowth([mapUniverse(row)]))[0];
-  const [initialChart, initialRankChart, relatedLinks, sameCreator, similarGames, globalRank, insights] = await Promise.all([
-    getStatsGameChart(baseGame.universeId, DEFAULT_STATS_CHART_RANGE, DEFAULT_STATS_CHART_RESOLUTION, { includeAnnotations: true }),
-    getStatsGameRankChart(baseGame, DEFAULT_STATS_CHART_RANGE, DEFAULT_STATS_CHART_RESOLUTION, { includeAnnotations: true }),
+  const indexedRow = "indexed_at" in row ? row : null;
+  const baseGame = indexedRow ? mapIndexedGame(indexedRow) : (await attachGrowth([mapUniverse(row)]))[0];
+  // Both charts open on the same range, so they share one read of the markers.
+  const window = chartWindow(DEFAULT_STATS_CHART_RANGE);
+  const [chart, rankChart, annotations, relatedLinks, sameCreator, similarGames, globalRank, insights] = await Promise.all([
+    getStatsGameChart(baseGame.universeId, DEFAULT_STATS_CHART_RANGE, DEFAULT_STATS_CHART_RESOLUTION),
+    getStatsGameRankChart(baseGame, DEFAULT_STATS_CHART_RANGE, DEFAULT_STATS_CHART_RESOLUTION),
+    getStatsChartAnnotations(baseGame.universeId, window.start, window.end),
     loadRelatedLinks(baseGame.universeId, baseGame),
     loadSameCreatorGames(baseGame),
     loadSimilarGames(baseGame),
-    loadLatestRank(baseGame.universeId),
+    indexedRow ? indexedRank(indexedRow) : loadLatestRank(baseGame.universeId),
     loadStatsGameInsights(baseGame)
   ]);
 
   return {
     game: { ...baseGame, rank: globalRank ?? baseGame.rank, links: relatedLinks },
-    initialChart,
-    initialRankChart,
+    initialChart: { ...chart, annotations },
+    initialRankChart: { ...rankChart, annotations },
     insights,
     relatedLinks,
     sameCreator,
@@ -3660,13 +3602,48 @@ async function loadRelatedLinks(universeId: number, game: StatsGame): Promise<St
 
 async function loadSameCreatorGames(game: StatsGame): Promise<StatsGame[]> {
   if (!game.creatorId) return [];
-  const { rows } = await listBaseGames({ limit: 6, sort: "playing" });
-  return attachGrowth(rows.filter((row) => row.creatorId === game.creatorId && row.universeId !== game.universeId && isUsefulRelatedRobloxGame(row.playing, row.visits)).slice(0, 4));
+  // Group and user IDs can clash, so the creator type must match too.
+  const { rows } = await listBaseGames({ limit: 20, sort: "playing", creatorId: game.creatorId });
+  return attachGrowth(rows.filter((row) => row.creatorType === game.creatorType && row.universeId !== game.universeId && isUsefulRelatedRobloxGame(row.playing, row.visits)).slice(0, 4));
 }
 
 async function loadSimilarGames(game: StatsGame): Promise<StatsGame[]> {
   const { rows } = await listBaseGames({ limit: 20, sort: "playing", genre: game.genre ?? undefined });
   return attachGrowth(rows.filter((row) => row.universeId !== game.universeId && isUsefulRelatedRobloxGame(row.playing, row.visits)).slice(0, 6));
+}
+
+type IndexedRankRow = { global_playing_rank?: unknown; last_playing_refreshed_at?: string | null };
+
+/** The global rank on a current-index row, or null once its player count is stale. */
+function indexedRank(row: IndexedRankRow): number | null {
+  return isPlayingTimestampFresh(row.last_playing_refreshed_at) ? toNumber(row.global_playing_rank) : null;
+}
+
+/** Player count and rank for live refreshes: one index row, or the base table for games outside it. */
+export async function getStatsGameLive(
+  universeId: number
+): Promise<{ universeId: number; playing: number | null; rank: number | null } | null> {
+  const sb = supabaseAdmin();
+  const indexed = await sb
+    .from("stats_game_current_index")
+    .select("playing, last_playing_refreshed_at, global_playing_rank")
+    .eq("universe_id", universeId)
+    .limit(1)
+    .maybeSingle();
+  if (!indexed.error && indexed.data) {
+    return {
+      universeId,
+      playing: currentPlayingValue(toNumber(indexed.data.playing), indexed.data.last_playing_refreshed_at),
+      rank: indexedRank(indexed.data)
+    };
+  }
+
+  const [{ data, error }, rank] = await Promise.all([
+    sb.from("roblox_universes").select("playing, last_playing_refreshed_at").eq("universe_id", universeId).limit(1).maybeSingle(),
+    loadLatestRank(universeId)
+  ]);
+  if (error) throw error;
+  return data ? { universeId, playing: currentPlayingValue(toNumber(data.playing), data.last_playing_refreshed_at), rank } : null;
 }
 
 export async function loadLatestRank(universeId: number): Promise<number | null> {
@@ -3679,10 +3656,7 @@ export async function loadLatestRank(universeId: number): Promise<number | null>
     .maybeSingle();
   // Rank is optional on every caller: an index error falls back to the snapshot,
   // and a snapshot error returns null below.
-  if (!indexed.error && indexed.data) {
-    if (!isPlayingTimestampFresh(indexed.data.last_playing_refreshed_at)) return null;
-    return toNumber(indexed.data.global_playing_rank);
-  }
+  if (!indexed.error && indexed.data) return indexedRank(indexed.data);
 
   const [{ data, error }, universe] = await Promise.all([
     sb

@@ -31,12 +31,10 @@ import { processHtmlLinks } from "@/lib/link-utils";
 import { renderHtmlAsReactNodes } from "@/lib/html-to-react";
 import { formatAgeRating } from "@/lib/age-rating";
 import {
-  EMPTY_WIKI_RELATED_DATA,
   getWikiPageBySlug,
   loadWikiRelatedData,
   type WikiBadgeItem,
   type WikiGamePassItem,
-  type WikiMediaItem,
   type WikiPageContent,
   type WikiRelatedData,
   type WikiServerItem
@@ -60,7 +58,6 @@ import { resolveWikiHeaderImage } from "@/lib/wiki-images";
 import { WikiCollectionCta } from "@/components/wiki/WikiCollectionCta";
 
 const ROBLOX_BASE_URL = "https://www.roblox.com";
-const FALLBACK_IMAGE = `${SITE_URL}/Bloxodes.png`;
 const compactNumberFormatter = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const PT_TIME_ZONE = "America/Los_Angeles";
 const ptDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
@@ -198,17 +195,6 @@ function formatIsoDate(value?: string | null): string | null {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return date.toISOString();
-}
-
-function formatUpdated(value?: string | null): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  try {
-    return formatDistanceToNow(date, { addSuffix: true });
-  } catch {
-    return null;
-  }
 }
 
 function formatShortDate(value?: string | null): string | null {
@@ -750,7 +736,7 @@ function getWikiCollectionBlockHeading(page: WikiRelatedData["catalogPages"][num
   return `${label}:`;
 }
 
-async function buildWikiCollectionBlocks(related: WikiRelatedData) {
+async function buildWikiCollectionBlocks(wiki: WikiPageContent, related: WikiRelatedData) {
   const pagesWithCopy = related.catalogPages
     .map((page) => ({ page, copy: normalizeText(page.wiki_md) }))
     .filter((entry) => Boolean(entry.copy)) as Array<{
@@ -762,7 +748,7 @@ async function buildWikiCollectionBlocks(related: WikiRelatedData) {
     pagesWithCopy.map(async ({ page, copy }) => {
       const [html, imageUrls] = await Promise.all([
         renderMarkdown(copy, { paragraphizeLineBreaks: true }),
-        listGameCollectionImageUrls(page.code, 6)
+        listGameCollectionImageUrls(page.code, 6, { page, wiki: page.wiki_slug === wiki.slug ? wiki : null })
       ]);
       const nodes = renderHtmlAsReactNodes(processHtmlLinks(html).__html, { keyPrefix: `wiki-collection-${page.code}` });
 
@@ -774,63 +760,6 @@ async function buildWikiCollectionBlocks(related: WikiRelatedData) {
         imageUrls
       };
     })
-  );
-}
-
-function mediaToDisplayItems(page: WikiPageContent, related: WikiRelatedData): WikiMediaItem[] {
-  const existing = related.media.filter((item) => item.image_url || item.video_url);
-  if (existing.length) return existing;
-  const thumbnail = pickThumbnail(page.thumbnail_urls);
-  if (!thumbnail) return [];
-  return [
-    {
-      id: "thumbnail",
-      media_type: "screenshot",
-      image_url: thumbnail,
-      video_url: null,
-      alt_text: `${getUniverseLabel(page)} thumbnail`,
-      is_primary: true,
-      fetched_at: null
-    }
-  ];
-}
-
-function renderMediaGrid(page: WikiPageContent, related: WikiRelatedData) {
-  const items = mediaToDisplayItems(page, related);
-  if (!items.length) return null;
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map((item) => {
-        const image = normalizeImageSrc(item.image_url);
-        const video = normalizeText(item.video_url);
-        return (
-          <div key={item.id} className="overflow-hidden rounded-xl border border-border/60 bg-surface/40">
-            {image ? (
-              <div className="relative aspect-video bg-surface-muted">
-                <Image
-                  src={image}
-                  alt={item.alt_text ?? `${getUniverseLabel(page)} media`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover"
-                />
-              </div>
-            ) : null}
-            <div className="px-4 py-3 text-sm">
-              <p className="font-semibold text-foreground">{formatKeyLabel(item.media_type)}</p>
-              {video ? (
-                <a href={video} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline-offset-4 hover:underline">
-                  Open video
-                </a>
-              ) : item.fetched_at ? (
-                <p className="text-muted">Updated {formatUpdated(item.fetched_at)}</p>
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -1072,12 +1001,14 @@ export async function renderWikiDetailPage({ page, related }: WikiDetailPageData
   const universeLabel = getUniverseLabel(page);
   const descriptionMarkdown = getDescriptionMarkdown(page);
   const summary = descriptionMarkdown ? summarizeCardText(descriptionMarkdown, WIKI_DESCRIPTION) : null;
-  const descriptionNodes = await renderWikiDescriptionNodes(page);
+  const [descriptionNodes, tipsNodes, catalogBlocks] = await Promise.all([
+    renderWikiDescriptionNodes(page),
+    renderTipsNodes(page.tips_md),
+    buildWikiCollectionBlocks(page, related)
+  ]);
   const heroImage = getHeroImage(page, related);
   const controlColumns = getControlDeviceColumns(page.controls_json);
   const controlRows = parseControls(page.controls_json, controlColumns);
-  const tipsNodes = await renderTipsNodes(page.tips_md);
-  const catalogBlocks = await buildWikiCollectionBlocks(related);
   const catalogGroups = [
     { heading: "Game data", blocks: catalogBlocks.filter((block) => block.pageType !== "collectible") },
     { heading: "Collectibles", blocks: catalogBlocks.filter((block) => block.pageType === "collectible") }

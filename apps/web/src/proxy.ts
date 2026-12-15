@@ -4,7 +4,6 @@ import { registryRequestRedirect } from "@/lib/site-route-resolver";
 import { readRedirectSnapshot, readGameIndexPaths } from "@/lib/site-route-snapshot";
 import type { NextFetchEvent } from "next/server";
 import { CACHE_TAG_HEADER, cacheTagsForPath, serializeCacheTags } from "@/lib/public-cache-tags";
-import { CONSENT_HEADER, resolveRequiresConsent, serializeConsentRequirement } from "@/lib/privacy/consent";
 import { REQUEST_PATHNAME_HEADER } from "@/lib/request-headers";
 import { SEARCH_INDEXING_ENABLED } from "@/lib/site-config";
 import { buildSecurityHeaders } from "@/lib/security/csp";
@@ -16,6 +15,7 @@ import {
   STATS_GAMES_PATH,
   statsGameSlugFromPath
 } from "@/lib/stats-game-slug";
+import { wikiIndexOptions, wikiIndexQuery } from "@/lib/wiki-index-options";
 
 const DEFAULT_CANONICAL_HOST = "bloxodes.com";
 
@@ -119,14 +119,24 @@ const statsGameRedirects = createStatsGameRedirectResolver((slug) => loadStatsGa
 /** Page one of a paginated ISR list lives at the list's own URL. */
 function pageOneRedirectPath(pathname: string): string | null {
   if (pathname === "/codes/page/1") return "/codes";
+  if (pathname === "/games/roblox/page/1") return "/games/roblox";
   const article = /^\/articles\/([^/]+)\/page\/1$/.exec(pathname);
   return article ? `/articles/${article[1]}` : null;
 }
 
-async function isrPageRedirect(url: NextRequest["nextUrl"]): Promise<URL | null> {
+/**
+ * Filtered Roblox hub views stay out of search. The hub is one cached page for
+ * every query and filters in the browser, so the robots rule is set here.
+ */
+function isFilteredRobloxHub(url: NextRequest["nextUrl"]): boolean {
+  return Boolean(url.search) && /^\/games\/roblox(?:\/page\/\d+)?$/.test(url.pathname)
+    && Boolean(wikiIndexQuery(wikiIndexOptions(Object.fromEntries(url.searchParams))));
+}
+
+async function isrPageRedirect(url: NextRequest["nextUrl"], background?: (work: Promise<unknown>) => void): Promise<URL | null> {
   const pageOne = pageOneRedirectPath(url.pathname);
   const statsSlug = pageOne ? null : statsGameSlugFromPath(url.pathname);
-  const statsTarget = statsSlug ? await statsGameRedirects.resolve(statsSlug) : null;
+  const statsTarget = statsSlug ? await statsGameRedirects.resolve(statsSlug, background) : null;
   const pathname = pageOne ?? (statsTarget ? `${STATS_GAMES_PATH}/${statsTarget}` : null);
   if (!pathname) return null;
   // Next 16's middleware adapter requires an absolute Location.
@@ -136,14 +146,14 @@ async function isrPageRedirect(url: NextRequest["nextUrl"]): Promise<URL | null>
 }
 
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
-  const requiresConsent = resolveRequiresConsent(req.headers, (req as any).geo?.country);
   const url = req.nextUrl;
   const hostname = getRequestHostname(req);
   const hostRedirectNeeded = shouldRedirectToCanonicalHost(hostname);
-  const snapshot = await readRedirectSnapshot(event ? work => event.waitUntil(work) : undefined);
+  const background = event ? (work: Promise<unknown>) => event.waitUntil(work) : undefined;
+  const snapshot = await readRedirectSnapshot(background);
   // Only root aliases participate in the old combined host/path correction.
-  let registry = (/^\/[^/]+$/.test(url.pathname.replace(/\/+$/, '')) || url.pathname.toLowerCase().startsWith('/catalog/'))
-    ? registryRequestRedirect(snapshot, url.pathname, url.search) : null;
+  const registryChecked = /^\/[^/]+$/.test(url.pathname.replace(/\/+$/, '')) || url.pathname.toLowerCase().startsWith('/catalog/');
+  let registry = registryChecked ? registryRequestRedirect(snapshot, url.pathname, url.search) : null;
   // These rules previously ran in Next's config redirect stage, before host correction.
   if (registry?.origin === 'next.config') return registryRedirectResponse(registry, url, hostname);
   // Root aliases previously combined the path and host correction in one 301.
@@ -162,23 +172,24 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
     return applySecurityHeaders(redirectWithStatus(redirectUrl, hostRedirectNeeded ? 301 : registry!.code), redirectUrl.pathname, hostname);
   }
 
-  registry ??= registryRequestRedirect(snapshot, url.pathname, url.search);
+  if (!registryChecked) registry = registryRequestRedirect(snapshot, url.pathname, url.search);
   if (registry) return registryRedirectResponse(registry, url, hostname);
 
-  const isrRedirect = await isrPageRedirect(url);
+  const isrRedirect = await isrPageRedirect(url, background);
   if (isrRedirect) return applySecurityHeaders(redirectWithStatus(isrRedirect, 308), isrRedirect.pathname, hostname);
 
   // Cold HTML game pages briefly wait for publication evidence. Redirects never do.
   const gamePolicyPath = /^\/(?:games|wiki|maps|checklists|quizzes|tools|codes|catalog)\//.test(url.pathname);
   const waitForPolicy = isGooglePolicyHtmlPath(url.pathname) && gamePolicyPath;
-  const gameIndexPaths = await readGameIndexPaths(event ? work => event.waitUntil(work) : undefined, waitForPolicy);
+  const gameIndexPaths = await readGameIndexPaths(background, waitForPolicy);
 
-  // Pass a header downstream for routes that need request-time consent context.
   const requestHeaders = new Headers(req.headers);
-  requestHeaders.set(CONSENT_HEADER, serializeConsentRequirement(requiresConsent));
   requestHeaders.set(REQUEST_PATHNAME_HEADER, url.pathname);
 
   const response = applySecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), url.pathname, hostname);
+  if (isFilteredRobloxHub(url) && !response.headers.has("X-Robots-Tag")) {
+    response.headers.set("X-Robots-Tag", "noindex, follow");
+  }
   // An existing all-engine robots header (private routes, indexing disabled) already covers Google.
   // Until the published game page list has loaded once (null), leave paths that
   // could be game pages open: a failed load must not hide them all from Google.
@@ -193,6 +204,6 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|favicon-16x16\\.png|favicon-32x32\\.png|favicon-48x48\\.png|android-chrome-192x192\\.png|android-chrome-512x512\\.png|apple-touch-icon\\.png|site\\.webmanifest|og-image\\.png|Bloxodes-dark\\.png|Bloxodes-light\\.png|Bloxodes\\.png).*)"
+    "/((?!_next/static|_next/image|favicon\\.ico|favicon-16x16\\.png|favicon-32x32\\.png|favicon-48x48\\.png|android-chrome-192x192\\.png|android-chrome-512x512\\.png|apple-touch-icon\\.png|site\\.webmanifest|og-image\\.png|Bloxodes-dark\\.png|Bloxodes-light\\.png|Bloxodes\\.png|Bloxodes-dark\\.webp|Bloxodes-light\\.webp|bloxodes-mark\\.webp).*)"
   ]
 };

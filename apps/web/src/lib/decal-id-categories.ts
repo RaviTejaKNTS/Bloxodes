@@ -128,14 +128,6 @@ export function normalizeCategorySlug(value: string | null | undefined): string 
   return CATEGORY_BY_SLUG.has(normalized) ? normalized : SOURCE_CATEGORY_ALIASES[normalized] ?? null;
 }
 
-export function getDecalCategoryLabel(slug: string): string {
-  return CATEGORY_BY_SLUG.get(slug)?.label ?? slug.replace(/-/g, " ");
-}
-
-export function getDecalCategoryDescription(slug: string): string {
-  return CATEGORY_BY_SLUG.get(slug)?.description ?? "Browse Roblox decal IDs in this category.";
-}
-
 export function normalizeDecalCategorySlugs(values: Array<string | null | undefined>): string[] {
   const slugs = new Set<string>();
   for (const value of values) {

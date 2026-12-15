@@ -1,17 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Script from "next/script";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { UmamiAnalytics } from "@/components/UmamiAnalytics";
 import { UmamiEngagementTracker } from "@/components/UmamiEngagementTracker";
-import { ConsentBanner } from "@/components/consent/ConsentBanner";
-import { ConsentGate } from "@/components/consent/ConsentGate";
-import { ConsentMode } from "@/components/consent/ConsentMode";
-import { ConsentProvider } from "@/components/consent/ConsentProvider";
 import { MEDIAVINE_SCRIPT_SRC } from "@/config/mediavine";
 import { TraceAnalytics } from "@/components/TraceAnalytics";
+
+// Off unless NEXT_PUBLIC_ENABLE_LOCAL_CONSENT is true, so it stays out of the main bundle.
+const LocalConsent = dynamic(() => import("@/components/consent/LocalConsent").then((module) => module.LocalConsent));
 
 type PublicSiteProvidersProps = {
   children: ReactNode;
@@ -48,50 +48,35 @@ export function PublicSiteProviders({
   umamiHostUrl,
   umamiWebsiteId
 }: PublicSiteProvidersProps) {
-  const umamiAnalytics =
-    umamiHostUrl && umamiWebsiteId ? (
-      <>
-        <UmamiAnalytics hostUrl={umamiHostUrl} websiteId={umamiWebsiteId} />
-        <UmamiEngagementTracker />
-      </>
-    ) : null;
+  const ads = enableMediavine ? <MediavineScript /> : null;
+  const analytics = (
+    <>
+      {googleAnalyticsId ? <GoogleAnalytics measurementId={googleAnalyticsId} /> : null}
+      {umamiHostUrl && umamiWebsiteId ? (
+        <>
+          <UmamiAnalytics hostUrl={umamiHostUrl} websiteId={umamiWebsiteId} />
+          <UmamiEngagementTracker />
+        </>
+      ) : null}
+      {enableTrace ? <TraceAnalytics /> : null}
+    </>
+  );
+
+  if (enableLocalConsent) {
+    return (
+      <LocalConsent ads={ads} analytics={analytics}>
+        <AnalyticsTracker />
+        {children}
+      </LocalConsent>
+    );
+  }
 
   return (
-    <ConsentProvider>
-      {enableLocalConsent ? <ConsentMode /> : null}
-      {enableMediavine ? (
-        enableLocalConsent ? (
-          <ConsentGate category="marketing">
-            <MediavineScript />
-          </ConsentGate>
-        ) : (
-          <MediavineScript />
-        )
-      ) : null}
-      {googleAnalyticsId ? (
-        enableLocalConsent ? (
-          <ConsentGate category="analytics">
-            <GoogleAnalytics measurementId={googleAnalyticsId} />
-          </ConsentGate>
-        ) : (
-          <GoogleAnalytics measurementId={googleAnalyticsId} />
-        )
-      ) : null}
-      {umamiAnalytics ? (
-        enableLocalConsent ? <ConsentGate category="analytics">{umamiAnalytics}</ConsentGate> : umamiAnalytics
-      ) : null}
-      {enableTrace ? (
-        enableLocalConsent ? (
-          <ConsentGate category="analytics">
-            <TraceAnalytics />
-          </ConsentGate>
-        ) : (
-          <TraceAnalytics />
-        )
-      ) : null}
+    <>
+      {ads}
+      {analytics}
       <AnalyticsTracker />
       {children}
-      {enableLocalConsent ? <ConsentBanner /> : null}
-    </ConsentProvider>
+    </>
   );
 }

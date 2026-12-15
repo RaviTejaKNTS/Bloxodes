@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { ContentFaq } from "@/components/ContentFaq";
 import { renderPageContentNodes } from "@/lib/page-content";
-import { breadcrumbJsonLd, safeJsonLd, buildAlternates, SITE_URL } from "@/lib/seo";
+import { breadcrumbJsonLd, serializeJsonLd, buildAlternates, SITE_URL } from "@/lib/seo";
 import { renderMarkdown, markdownToPlainText } from "@/lib/markdown";
 import { type GameExtendedPage } from "@/lib/game-page-data";
 import "@/styles/article-content.css";
@@ -50,7 +50,7 @@ export function gameContentJsonLd(page: GameExtendedPage, landingPath: string) {
     breadcrumbJsonLd(breadcrumbs.map(item => ({ name: item.label, url: SITE_URL + (item.href || page.canonical_path) }))),
     ...(validFaqs.length ? [{ "@type": "FAQPage", mainEntity: validFaqs.map(faq => ({ "@type": "Question", name: faq.q, acceptedAnswer: { "@type": "Answer", text: faq.a } })) }] : [])
   ];
-  return safeJsonLd({ "@context": "https://schema.org", "@graph": graph });
+  return serializeJsonLd({ "@context": "https://schema.org", "@graph": graph });
 }
 export async function gameContentFaqs(page: GameExtendedPage) {
   return Promise.all(validGameFaqs(page).map(async (faq, index) => ({ id: `${page.id}-faq-${index}`, question: faq.q, answer: renderPageContentNodes(await renderMarkdown(faq.a), `${page.id}-answer-${index}`) })));

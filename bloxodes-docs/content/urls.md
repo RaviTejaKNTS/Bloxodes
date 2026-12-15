@@ -42,7 +42,7 @@ Franchise roots can't own collections. Minecraft's editions are the games `minec
 
 Each `game_*` row stores its URL in `canonical_path`. `expected_game_page_path(game_id, page_type, slug)` computes it and database guards refuse any other path. New content links to that stored path, never to an old namespace URL. Namespace, game and slug ownership never change.
 
-The page-type routes run the Roblox reader first; only when no Roblox page owns the URL do they look up `site_routes` and render the game page (`lib/page-type-game-route.ts`, `components/games/GameRoutePage.tsx`). GTA map engines, GTA and Red Dead collections, GTA checklists (progress keys `gta:<slug>`), Minecraft edition collections and Minecraft calculators keep their own renderers in `components/games/specialized/`. Index pages (`/wiki`, `/codes`, `/quizzes`, `/checklists`, `/tools`, `/catalog`, `/maps`) list published game pages in an "Other games" section.
+The page-type routes run the Roblox reader first; only when no Roblox page owns the URL do they look up `site_routes` and render that page type's game renderer (`lib/page-type-game-route-core.ts`, `components/games/routes/*`). GTA map engines, GTA and Red Dead collections, GTA checklists (progress keys `gta:<slug>`), Minecraft edition collections and Minecraft calculators keep their own renderers in `components/games/specialized/`. Index pages (`/wiki`, `/codes`, `/quizzes`, `/checklists`, `/tools`, `/catalog`, `/maps`) list published game pages in an "Other games" section.
 
 `games.url_style` records each namespace's style. New games get `page_type`; a child takes its root's style. Every namespace is `page_type`. `move_game_namespace_to_page_type_urls` and `rewrite_moved_game_links` exist for any root that isn't; a move must ship after the web code that serves its URLs is live, and the link rewrite in a later schema release (the runner applies a release's migrations in one transaction).
 
@@ -60,7 +60,7 @@ Every new page follows these:
 
 ## Redirects
 
-All route-table redirects come from the [route table](#route-table). `apps/web/src/proxy.ts`, called by `apps/web/middleware.ts`, matches each request against an in-memory copy of it (`apps/web/src/lib/site-route-snapshot.ts`, matching rules in `site-route-resolver.ts`). Route-table matching does no database read per request. For `/stats/games/<slug>`, `proxy.ts` also does one indexed slug lookup cached in memory per slug for 15 minutes (`apps/web/src/lib/stats-game-slug.ts`), and redirects `/codes/page/1` and `/articles/<slug>/page/1` with 308 so Next 16.2 ISR pages never emit cached redirects.
+All route-table redirects come from the [route table](#route-table). `apps/web/src/proxy.ts`, called by `apps/web/middleware.ts`, matches each request against an in-memory copy of it (`apps/web/src/lib/site-route-snapshot.ts`, matching rules in `site-route-resolver.ts`). Route-table matching does no database read per request. For `/stats/games/<slug>`, `proxy.ts` also does one indexed slug lookup cached in memory per slug for 15 minutes with stale-while-revalidate refresh (`apps/web/src/lib/stats-game-slug.ts`), and redirects `/codes/page/1`, `/games/roblox/page/1` and `/articles/<slug>/page/1` with 308 so Next 16.2 ISR pages never emit cached redirects.
 
 - Only `old` rows redirect. Each uses its row's status code (301 or 308) and an absolute `Location`; Next.js 16.2 throws on a relative one from middleware.
 - Root article and codes aliases decode, trim and lowercase the slug and keep the incoming query. The former `next.config.js` rules (pizza-place and `/ads.txt`) keep the incoming query in Next's serialization and run before the canonical-host redirect. Retired lists and free-items categories drop the incoming query and use their own.
@@ -70,7 +70,7 @@ All route-table redirects come from the [route table](#route-table). `apps/web/s
 - Old namespace URLs of every non-Roblox game (`/gta/...`, `/<namespace>/wiki/...`) are page-linked `old` rows. An old collection URL also matches `/page/<n>` and keeps the number. `/gta/checklists/page/<n>` drops its tail and goes to `/games/gta`. GTA map tiles and artwork keep their `/gta/maps/...` asset URLs.
 - `scripts/routes/fixtures/` holds a baseline of 1,138 responses captured from production before the switch. PR checks replay it against the new middleware, including the first request to a fresh server.
 
-Dynamic (non-ISR) routes that read `searchParams` still redirect inside their own route when needed (for example `/wiki/page/1` and legacy avatar catalog paths). ISR page-one redirects (`/codes/page/1`, `/articles/<slug>/page/1`) and renamed `/stats/games/<slug>` redirects run in `proxy.ts` instead. The retired `/sitemaps/gta.xml`, `red-dead.xml` and `minecraft.xml` routes send a 308 to `/sitemaps/games.xml` on `SITE_URL`, never on the internal request origin.
+Dynamic (non-ISR) routes that read `searchParams` still redirect inside their own route when needed (for example `/wiki/page/1` and legacy avatar catalog paths). ISR page-one redirects (`/codes/page/1`, `/games/roblox/page/1`, `/articles/<slug>/page/1`) and renamed `/stats/games/<slug>` redirects run in `proxy.ts` instead. The retired `/sitemaps/gta.xml`, `red-dead.xml` and `minecraft.xml` routes send a 308 to `/sitemaps/games.xml` on `SITE_URL`, never on the internal request origin.
 
 ## Route table
 

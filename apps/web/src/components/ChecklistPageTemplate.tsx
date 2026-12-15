@@ -14,7 +14,7 @@ import { engagementProgressKey } from "@/lib/engagement/types";
 import { renderMarkdown, markdownToPlainText } from "@/lib/markdown";
 import { processHtmlLinks } from "@/lib/link-utils";
 import { renderHtmlAsReactNodes } from "@/lib/html-to-react";
-import { safeJsonLd, SITE_NAME, SITE_URL, resolveSeoTitle, buildAlternates } from "@/lib/seo";
+import { serializeJsonLd, SITE_NAME, SITE_URL, resolveSeoTitle, buildAlternates } from "@/lib/seo";
 import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 
@@ -146,7 +146,7 @@ export async function ChecklistPageTemplate({
           {descriptionNodes}
           <ChecklistBoard slug={progressKey} items={items} />
         </section>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(webPageSchema) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(webPageSchema) }} />
       </article>
       <PageSidebar>
         <SocialShare

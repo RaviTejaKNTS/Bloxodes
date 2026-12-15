@@ -1,12 +1,12 @@
 import "server-only";
 import Link from "next/link";
 import {
-  listCodePagesWithActiveCounts,
+  listRecentCodePages,
   listPublishedArticles,
   listRelatedPublishedArticles
 } from "@/lib/db";
 import { listPublishedTopLevelCatalogPages } from "@/lib/catalog";
-import { listPublishedTools } from "@/lib/tools";
+import { listPublishedToolsPage } from "@/lib/tools";
 import { listPublishedQuizzes } from "@/lib/quizzes";
 import { listPublishedPuzzlePages } from "@/lib/puzzles";
 import { resolveCatalogCardMeta } from "@/lib/catalog-card-meta";
@@ -63,7 +63,7 @@ function MoreSection({
     <section className="mt-12 border-t border-border/60 pt-8">
       <div className="mb-4 flex items-baseline justify-between">
         <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-        <Link href={viewAllHref} className="text-sm font-semibold text-accent hover:underline">
+        <Link href={viewAllHref} prefetch={false} className="text-sm font-semibold text-accent hover:underline">
           View all
         </Link>
       </div>
@@ -72,6 +72,8 @@ function MoreSection({
   );
 }
 
+/** Eight cards, plus one in case the current page is among the newest. */
+const RECENT_LIMIT = 9;
 const CATALOG_CARD_TONES = ["indigo", "amber", "emerald"] as const;
 const GENERAL_CATALOG_ORDER = [
   AVATAR_CATALOG_MASTER_CODE,
@@ -97,7 +99,7 @@ function normalizeCatalogCode(code: string): string {
 }
 
 export async function MoreCodes({ excludeSlug }: { excludeSlug: string }) {
-  const games = await listCodePagesWithActiveCounts();
+  const games = await listRecentCodePages(RECENT_LIMIT);
   const items = games
     .filter((g) => g.slug !== excludeSlug)
     .sort((a, b) => time(b.content_updated_at ?? b.updated_at) - time(a.content_updated_at ?? a.updated_at))
@@ -141,7 +143,7 @@ export async function MoreArticles({
 }
 
 export async function MoreTools({ excludeCode }: { excludeCode: string }) {
-  const tools = await listPublishedTools();
+  const { tools } = await listPublishedToolsPage(1, RECENT_LIMIT);
   const items = tools
     .filter((t) => t.code !== excludeCode)
     .sort((a, b) => time(resolveModifiedAt(b)) - time(resolveModifiedAt(a)))
@@ -157,7 +159,7 @@ export async function MoreTools({ excludeCode }: { excludeCode: string }) {
 }
 
 export async function MoreQuizzes({ excludeCode }: { excludeCode: string }) {
-  const quizzes = await listPublishedQuizzes();
+  const quizzes = await listPublishedQuizzes(RECENT_LIMIT);
   const items = quizzes
     .filter((q) => q.code !== excludeCode)
     .sort((a, b) => time(b.content_updated_at ?? b.updated_at) - time(a.content_updated_at ?? a.updated_at))
@@ -202,38 +204,33 @@ export async function MoreCatalogs({ excludeCode }: { excludeCode: string }) {
   const catalogs = await listPublishedTopLevelCatalogPages();
   const normalizedCurrent = normalizeCatalogCode(excludeCode.trim().toLowerCase());
   const orderMap: Map<string, number> = new Map(GENERAL_CATALOG_ORDER.map((code, index) => [code, index]));
-  const cardsById = new Map<
-    string,
-    {
-      id: string;
-      href: string;
-      title: string;
-      count: number | null;
-      iconKey: Awaited<ReturnType<typeof resolveCatalogCardMeta>>["icon"];
-      tone: (typeof CATALOG_CARD_TONES)[number];
-    }
-  >();
+  const picked = new Map<string, { index: number; title: string }>();
 
   for (const [index, catalog] of catalogs.entries()) {
     const normalizedCode = normalizeCatalogCode(catalog.code);
     if (normalizedCode === normalizedCurrent) continue;
     if (catalog.universe_id || AVATAR_CATALOG_CHILD_CODES.has(normalizedCode)) continue;
-    if (cardsById.has(normalizedCode)) continue;
-
-    const meta = await resolveCatalogCardMeta(normalizedCode);
-    cardsById.set(normalizedCode, {
-      id: normalizedCode,
-      href: `/catalog/${normalizedCode}`,
-      title:
-        meta.shortLabel ??
-        (normalizedCode === AVATAR_CATALOG_MASTER_CODE ? AVATAR_CATALOG_MASTER_TITLE : catalog.title),
-      count: meta.count,
-      iconKey: meta.icon,
-      tone: CATALOG_CARD_TONES[index % CATALOG_CARD_TONES.length]
-    });
+    if (picked.has(normalizedCode)) continue;
+    picked.set(normalizedCode, { index, title: catalog.title });
   }
 
-  const items = Array.from(cardsById.values())
+  // Every card needs its own count, so all counts load at the same time.
+  const cards = await Promise.all(
+    Array.from(picked, async ([code, { index, title }]) => {
+      const meta = await resolveCatalogCardMeta(code);
+      return {
+        id: code,
+        href: `/catalog/${code}`,
+        title: meta.shortLabel ?? (code === AVATAR_CATALOG_MASTER_CODE ? AVATAR_CATALOG_MASTER_TITLE : title),
+        count: meta.count,
+        iconKey: meta.icon,
+        // The tone follows the catalog's place in the full list.
+        tone: CATALOG_CARD_TONES[index % CATALOG_CARD_TONES.length]
+      };
+    })
+  );
+
+  const items = cards
     .sort((a, b) => {
       const left = orderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
       const right = orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
@@ -266,6 +263,7 @@ export async function MorePuzzles({ excludeSlug }: { excludeSlug: string }) {
         <Link
           key={puzzle.id ?? puzzle.slug}
           href={`/puzzles/${puzzle.slug}`}
+          prefetch={false}
           className="group flex items-center gap-3 rounded-lg border border-border/70 bg-card p-3 transition-colors hover:border-border"
         >
           <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-muted">

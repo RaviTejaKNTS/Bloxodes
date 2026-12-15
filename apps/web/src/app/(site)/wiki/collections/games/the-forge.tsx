@@ -33,12 +33,6 @@ export function getTheForgeCollectionConfig(slug: string): GameCollectionViewCon
   return THE_FORGE_COLLECTIONS.find((entry) => entry.slug === normalized) ?? null;
 }
 
-export function buildTheForgeCollectionCodeCandidates(config: GameCollectionViewConfig): string[] {
-  const primary = `the-forge-${config.slug}`;
-  const legacy = `the-forge/${config.slug}`;
-  return [primary, legacy];
-}
-
 export function buildTheForgeCollectionFlatCode(slug: string): string {
   return `the-forge-${slug.trim().toLowerCase()}`;
 }
@@ -166,21 +160,6 @@ function buildGroupedSections(items: GameCollectionItem[], groupKey: string) {
     label,
     items: entries
   }));
-}
-
-export function buildTheForgeCollectionSidebarSections(
-  config: GameCollectionViewConfig,
-  dataset: TheForgeCollectionDataset
-): Array<{ id: string; label: string; count: number }> {
-  return buildTheForgePreparedCollection(config, dataset).groupedSections.map((section) => ({
-    id: section.id,
-    label: section.label,
-    count: section.items.length
-  }));
-}
-
-export function getTheForgeCollectionPageCount(config: GameCollectionViewConfig, dataset: TheForgeCollectionDataset) {
-  return buildTheForgePreparedCollection(config, dataset).totalPages;
 }
 
 function resolveDataUpdatedAt(meta: ForgeDatasetMeta | null): string | null {
@@ -353,7 +332,6 @@ export function renderTheForgeCollectionPage({
   const preparedCollection = prepared ?? buildTheForgePreparedCollection(config, dataset);
   const fieldLabels = getCollectionFieldLabels(preparedCollection.dataset.meta?.display);
   const viewConfig = Object.keys(fieldLabels).length ? { ...config, fieldLabels: { ...config.fieldLabels, ...fieldLabels } } : config;
-  const items = preparedCollection.dataset.items;
   const itemCount = preparedCollection.itemCount;
   const pageTitle = `All ${itemCount.toLocaleString("en-US")} ${config.label} in The Forge`;
   const pageDescription = config.description;

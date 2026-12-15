@@ -93,6 +93,21 @@ describe("stats redirect resolver", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("answers an expired slug from the old answer while one background lookup refreshes it", async () => {
+    let now = 0;
+    const rows = [row(7, "old"), row(7, "new")];
+    const load = vi.fn(async () => rows.shift() ?? null);
+    const background: Array<Promise<unknown>> = [];
+    const resolver = createStatsGameRedirectResolver(load, { now: () => now, ttl: 1_000 });
+    expect(await resolver.resolve("game")).toBe("old-7");
+    now = 1_001;
+    expect(await resolver.resolve("game", (work) => { background.push(work); })).toBe("old-7");
+    expect(background).toHaveLength(1);
+    await Promise.all(background);
+    expect(await resolver.resolve("game")).toBe("new-7");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("falls through on a slow lookup, then answers from the finished lookup", async () => {
     vi.useFakeTimers();
     let finish!: (value: StatsGameSlugRow) => void;
@@ -169,6 +184,8 @@ describe("proxy redirects for ISR pages", () => {
   it.each([
     ["/codes/page/1", "http://localhost:3000/codes"],
     ["/codes/page/1?sort=new", "http://localhost:3000/codes?sort=new"],
+    ["/games/roblox/page/1", "http://localhost:3000/games/roblox"],
+    ["/games/roblox/page/1?q=Fish+%26+friends&sort=name", "http://localhost:3000/games/roblox?q=Fish+%26+friends&sort=name"],
     ["/articles/slime-rng-beginner-guide/page/1", "http://localhost:3000/articles/slime-rng-beginner-guide"]
   ])("redirects page one %s permanently", async (path, location) => {
     const response = await proxy(request(path));
@@ -176,7 +193,16 @@ describe("proxy redirects for ISR pages", () => {
     expect(response.headers.get("location")).toBe(location);
   });
 
-  it.each(["/codes/page/2", "/articles/slime-rng-beginner-guide/page/2", "/stats/games"])("leaves %s alone", async (path) => {
+  it("keeps filtered Roblox hub views out of search and leaves the hub itself indexable", async () => {
+    for (const path of ["/games/roblox?q=fish", "/games/roblox/page/2?genre=RPG"]) {
+      expect((await proxy(request(path))).headers.get("x-robots-tag")).toBe("noindex, follow");
+    }
+    for (const path of ["/games/roblox", "/games/roblox/page/2", "/games/roblox?utm_source=x"]) {
+      expect((await proxy(request(path))).headers.get("x-robots-tag") ?? "").not.toBe("noindex, follow");
+    }
+  });
+
+  it.each(["/codes/page/2", "/games/roblox/page/2", "/articles/slime-rng-beginner-guide/page/2", "/stats/games"])("leaves %s alone", async (path) => {
     const response = await proxy(request(path));
     expect(response.headers.get("location")).toBeNull();
   });

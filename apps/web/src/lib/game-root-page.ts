@@ -3,7 +3,7 @@ import type { SharedGameGame, SharedGameWikiPage } from "./shared-game-reader";
 export type GameWikiPresentationPage = SharedGameWikiPage & { seo_canonical_path?: string };
 
 /** All game roots use page-type URLs. */
-export function gameLandingPath(game: SharedGameGame): string {
+export function gameLandingPath(game: Pick<SharedGameGame, "kind" | "namespace" | "slug">): string {
   return game.kind === "franchise" ? `/games/${game.namespace}` : `/wiki/${game.slug}`;
 }
 

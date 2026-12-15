@@ -25,7 +25,3 @@ export const REPO_ROOT = findRepoRoot(process.cwd());
 export function repoPath(...segments: string[]) {
   return path.join(REPO_ROOT, ...segments);
 }
-
-export function webPublicPath(...segments: string[]) {
-  return repoPath("apps", "web", "public", ...segments);
-}

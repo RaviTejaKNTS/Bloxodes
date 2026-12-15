@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type ChecklistSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
 
 type ProgressIndexState = {
   status: "idle" | "loading" | "ready";
@@ -13,55 +9,14 @@ type ProgressIndexState = {
   counts: Record<string, number>;
 };
 
-const SESSION_ENDPOINT = "/api/checklists/session";
 const PROGRESS_ENDPOINT = "/api/checklists/progress";
-
-let sessionState: ChecklistSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-const sessionListeners = new Set<(state: ChecklistSessionState) => void>();
-let sessionCheckedAt = 0;
 
 let progressState: ProgressIndexState = { status: "idle", userId: null, counts: {} };
 let progressPromise: Promise<void> | null = null;
 const progressListeners = new Set<(state: ProgressIndexState) => void>();
 
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
-
 function notifyProgress() {
   progressListeners.forEach((listener) => listener(progressState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  const now = Date.now();
-  if (!force && sessionState.status === "ready" && now - sessionCheckedAt < 15000) {
-    return Promise.resolve();
-  }
-  const keepReady = sessionState.status === "ready";
-  if (!keepReady) {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const res = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await res.json().catch(() => ({}));
-      const userId = typeof payload?.userId === "string" ? payload.userId : null;
-      sessionState = { status: "ready", userId };
-      sessionCheckedAt = Date.now();
-    } catch {
-      sessionState = { status: "ready", userId: null };
-      sessionCheckedAt = Date.now();
-    } finally {
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
 }
 
 async function fetchProgressIndex(userId: string) {
@@ -120,18 +75,8 @@ function normalizeCheckedIds(raw: unknown): string[] {
   return result;
 }
 
-export function useChecklistSession(): ChecklistSessionState {
-  const [state, setState] = useState(sessionState);
-
-  useEffect(() => {
-    sessionListeners.add(setState);
-    void fetchSession(true);
-    return () => {
-      sessionListeners.delete(setState);
-    };
-  }, []);
-
-  return state;
+export function useChecklistSession(): ClientSession {
+  return useClientSession();
 }
 
 export function useChecklistProgressIndex(userId: string | null): ProgressIndexState {

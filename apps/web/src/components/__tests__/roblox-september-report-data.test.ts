@@ -98,7 +98,7 @@ describe("September 2026 Roblox report", () => {
     const revalidation = read("src/app/api/revalidate/route.ts");
     expect(revalidation).toContain('"stats-reports"');
     expect(revalidation).toContain('`/stats/reports/${reportSlug}`');
-    expect(read("src/app/(site)/stats/components/StatsViews.tsx")).toContain('href="/stats/reports"');
+    expect(read("src/app/(site)/stats/components/StatsHomeView.tsx")).toContain('href="/stats/reports"');
   });
 
   it("uses one correctly sized PNG from the lead series for social metadata", () => {

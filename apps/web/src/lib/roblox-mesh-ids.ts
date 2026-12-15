@@ -9,6 +9,7 @@ import {
   normalizeMeshSort,
   type MeshSortKey
 } from "@/lib/roblox-mesh-ids-search";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 export { MESH_IDS_PAGE_SIZE };
 
@@ -37,12 +38,6 @@ const SELECT_FIELDS =
   "asset_id, mesh_id, texture_id, name, creator_name, creator_verified, source_rank, thumbnail_url, creator_store_url, roblox_created_at, roblox_updated_at, verified_at";
 
 type OrderableQuery<T> = { order: (...args: any[]) => T };
-
-function buildLoosePattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
-}
 
 function applySort<T extends OrderableQuery<T>>(query: T, sort: MeshSortKey): T {
   if (sort === "name") {

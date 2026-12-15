@@ -1,6 +1,5 @@
 import { CatalogRowGroups } from "@/components/catalog/CatalogRowGroups";
 import Link from "next/link";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
@@ -10,7 +9,7 @@ import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { listFreeItems, type FreeItem } from "@/lib/db";
 import { renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import { publicContentCache } from "@/lib/public-content-cache";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 import { supabaseAdmin } from "@/lib/supabase";
 import { PromoRewardSections, type PromoRewardClaimType, type PromoRewardItem } from "./PromoRewardsBrowser";
 
@@ -90,13 +89,6 @@ export async function loadFreeItemsPreview(): Promise<FreeItem[]> {
     console.error("Failed to load promo page free-item preview", error);
     return [];
   }
-}
-
-function serializeJsonLd(value: unknown) {
-  return JSON.stringify(value)
-    .replace(/</g, "\\u003c")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
 }
 
 function buildItemListSchema(title: string, description: string, items: PromoRewardItem[]) {
@@ -218,7 +210,6 @@ export function renderPromoRewardsPage({
       <section id="article-body" itemProp="articleBody" className="article-content md-copy-scope copy-with-sidebar-space catalog-stream journey-content-stream journey-content-stream--promo catalog-stream--sectioned">
         {introNodes}
         <PromoRewardSections items={items} />
-        <CatalogAdSlot />
 
         {descriptionNodes.length ? descriptionNodes : null}
         {howNodes}
@@ -259,7 +250,6 @@ export function renderPromoRewardsPage({
         </>
 
         {faqNodes.length ? <ContentFaq items={faqNodes} /> : null}
-        <CatalogAdSlot />
       </section>
 
       {contentHtml?.id ? <CommentsSection entityType="catalog" entityId={contentHtml.id} /> : null}

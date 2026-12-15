@@ -11,18 +11,8 @@ import { PageBreadcrumb, type PageBreadcrumbItem } from "@/components/PageBreadc
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import type { CatalogPageContent } from "@/lib/catalog";
 import { formatRelativeDate } from "@/lib/content-dates";
-import {
-  DEFAULT_SORT,
-  normalizeSearchQuery,
-  normalizeSortKey,
-  type DecalSortKey
-} from "@/lib/decal-ids-search";
-import {
-  DECAL_CATEGORY_DEFINITIONS,
-  getDecalCategoryDescription,
-  getDecalCategoryLabel,
-  normalizeCategorySlug
-} from "@/lib/decal-id-categories";
+import { DEFAULT_SORT, type DecalSortKey } from "@/lib/decal-ids-search";
+import { DECAL_CATEGORY_DEFINITIONS, normalizeCategorySlug } from "@/lib/decal-id-categories";
 import { buildPageContentHtml, renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import { breadcrumbJsonLd, CATALOG_DESCRIPTION, SITE_URL, webPageJsonLd } from "@/lib/seo";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -30,6 +20,7 @@ import { catalogRangeTotal } from "@/lib/catalog-pagination";
 import { DecalIdsBrowser } from "./DecalIdsBrowser";
 import { getDecalGameIdPage, type DecalGameDatasetPreset } from "@/lib/game-specific-id-pages";
 import { DECAL_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 const PAGE_SIZE = DECAL_IDS_PAGE_SIZE;
 // Builds must not depend on live data, so load failures fall back to empty only while building.
@@ -184,12 +175,6 @@ function formatLoadError(error: unknown) {
 function reportLoadError(context: string, error: unknown) {
   if (IS_BUILD) return;
   console.error(context, formatLoadError(error));
-}
-
-function buildLoosePattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
 }
 
 function normalizeBaseDecalRows(rows: unknown[] | null): DecalRow[] {

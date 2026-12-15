@@ -11,6 +11,7 @@ it.each(["game_wiki", "game_collection", "game_tool", "game_code", "game_map", "
   const section = await CommentsSection({ entityType, entityId: "page-id" });
   expect(state.read).toHaveBeenLastCalledWith(entityType, "page-id");
   const fetcher = vi.fn(async (url: RequestInfo | URL, options?: RequestInit) => {
+    if (url === "/api/account/avatar") return Response.json({ signedIn: true, userId: "player", displayName: "Player", avatarUrl: null });
     if (url === "/api/comments/session") return new Response(JSON.stringify({ user: { id: "player", display_name: "Player" } }));
     expect(JSON.parse(String(options?.body))).toMatchObject({ entityType, entityId: "page-id", body: "A useful comment" });
     return new Response(JSON.stringify({ error: "test response" }), { status: 400 });

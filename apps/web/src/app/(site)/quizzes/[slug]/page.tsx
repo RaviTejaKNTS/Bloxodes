@@ -1,4 +1,4 @@
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveQuizGameRoute } from "@/components/games/routes/quiz-route";
 import { notFound } from "next/navigation";
 import { QuizPageTemplate, quizMetadata } from "@/components/quizzes/QuizPageTemplate";
 import { ROBLOX_QUIZZES } from "@/lib/engagement/config";
@@ -9,7 +9,7 @@ export async function generateStaticParams() { return []; }
 export async function generateMetadata({ params }: PageProps) {
   const data = await loadQuizMetadataPage((await params).slug);
   if (!data) {
-    const gameRoute = await resolvePageTypeGameRoute(`/quizzes/${(await params).slug}`);
+    const gameRoute = await resolveQuizGameRoute(`/quizzes/${(await params).slug}`);
     if (gameRoute) return gameRoute.metadata();
     notFound();
   }
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps) {
 export default async function QuizPage({ params }: PageProps) {
   const result = await loadQuizDetailPage((await params).slug);
   if (!result) {
-    const gameRoute = await resolvePageTypeGameRoute(`/quizzes/${(await params).slug}`);
+    const gameRoute = await resolveQuizGameRoute(`/quizzes/${(await params).slug}`);
     if (gameRoute) return gameRoute.render();
     notFound();
   }

@@ -7,7 +7,7 @@ import type { GameDirectoryPage } from "@/lib/game-registry";
 function PageRow({ page, label, Icon }: { page: GameDirectoryPage; label: string; Icon: LucideIcon }) {
   return <Link href={page.href} className="flex items-center gap-3 rounded-lg border border-border/70 bg-card p-4 transition-colors hover:border-border">
     <span className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md ${page.image ? "bg-surface-muted" : "bg-accent/10 text-accent"}`}>
-      {page.image ? <CardImage src={page.image} alt="" /> : <Icon className="h-5 w-5" aria-hidden />}
+      {page.image ? <CardImage src={page.image} alt="" maxWidth={88} /> : <Icon className="h-5 w-5" aria-hidden />}
     </span>
     <span className="min-w-0">
       <span className="block line-clamp-2 text-sm font-semibold text-foreground">{page.title}</span>

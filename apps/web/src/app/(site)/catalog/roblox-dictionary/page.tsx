@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "@/styles/article-content.css";
 import { getCatalogPageContentByCodes } from "@/lib/catalog";
 import { renderMarkdown } from "@/lib/markdown";
-import { CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
+import { CATALOG_DESCRIPTION, SITE_NAME, buildAlternates } from "@/lib/seo";
 import {
   CANONICAL,
   loadRobloxDictionaryData,

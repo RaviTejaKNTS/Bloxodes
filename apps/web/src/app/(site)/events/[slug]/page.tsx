@@ -1,5 +1,4 @@
 import { renderEventsPage } from "./events-page";
-import { listPublishedEventsPageSlugs } from "@/lib/db";
 
 // Must be a literal for Next segment config extraction.
 export const revalidate = 3600;

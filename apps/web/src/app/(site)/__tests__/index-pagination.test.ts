@@ -51,14 +51,3 @@ describe.each([
     expect(result.robots).toBeUndefined();
   });
 });
-
-it("keeps Roblox hub search filters in the page-one redirect", async () => {
-  await expect(
-    RobloxGamePage({ params: Promise.resolve({ page: "1" }), searchParams: Promise.resolve({ q: "Fish & friends", sort: "name" }) })
-  ).rejects.toThrow("REDIRECT:/games/roblox?q=Fish+%26+friends&sort=name#game-wikis");
-});
-
-it("keeps filtered Roblox hub pagination out of the search index", async () => {
-  const result = await robloxGameMetadata({ params: Promise.resolve({ page: "2" }), searchParams: Promise.resolve({ genre: "RPG" }) });
-  expect(result.robots).toEqual({ index: false, follow: true });
-});

@@ -1,58 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
 
-type CodeSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
-
-const SESSION_ENDPOINT = "/api/codes/session";
 const PROGRESS_ENDPOINT = "/api/codes/progress";
 const PROGRESS_OWNER_KEY = "code-progress-account-owner";
 
-let sessionState: CodeSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-const sessionListeners = new Set<(state: CodeSessionState) => void>();
-let sessionCheckedAt = 0;
-
 const MAX_USED_CODES = 1000;
-
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  const now = Date.now();
-  if (!force && sessionState.status === "ready" && now - sessionCheckedAt < 15000) {
-    return Promise.resolve();
-  }
-
-  const keepReady = sessionState.status === "ready";
-  if (!keepReady) {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const res = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await res.json().catch(() => ({}));
-      const userId = typeof payload?.userId === "string" ? payload.userId : null;
-      sessionState = { status: "ready", userId };
-      sessionCheckedAt = Date.now();
-    } catch {
-      sessionState = { status: "ready", userId: null };
-      sessionCheckedAt = Date.now();
-    } finally {
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
-}
 
 function normalizeUsedCodes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -71,19 +24,8 @@ function normalizeUsedCodes(raw: unknown): string[] {
   return result;
 }
 
-export function useCodeProgressSession(): CodeSessionState {
-  const [state, setState] = useState(sessionState);
-
-  useEffect(() => {
-    sessionListeners.add(setState);
-    void fetchSession(true);
-
-    return () => {
-      sessionListeners.delete(setState);
-    };
-  }, []);
-
-  return state;
+export function useCodeProgressSession(): ClientSession {
+  return useClientSession();
 }
 
 export function getCodeProgressStorageKey(gameSlug: string) {

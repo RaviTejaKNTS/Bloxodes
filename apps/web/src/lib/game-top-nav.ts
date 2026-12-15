@@ -39,7 +39,8 @@ async function resolveRouteTarget(target: NonNullable<ReturnType<typeof parseGam
     const { data, error } = parsedUniverseId
       ? await supabase.from("roblox_universes").select("universe_id").eq("universe_id", parsedUniverseId).limit(1).maybeSingle()
       : await supabase.from("roblox_universes").select("universe_id").eq("slug", target.statsSlug).limit(1).maybeSingle();
-    if (error || !data?.universe_id) return null;
+    if (error) throw error;
+    if (!data?.universe_id) return null;
     return { universeId: data.universe_id, activeType: "stats", activeHref: `/stats/games/${target.statsSlug}` };
   }
 
@@ -51,7 +52,8 @@ async function resolveRouteTarget(target: NonNullable<ReturnType<typeof parseGam
       .eq("is_published", true)
       .limit(1)
       .maybeSingle();
-    if (error || !data?.universe_id) return null;
+    if (error) throw error;
+    if (!data?.universe_id) return null;
     return { universeId: data.universe_id, activeType: "wiki", activeHref: `/wiki/${data.slug}` };
   }
 
@@ -63,7 +65,8 @@ async function resolveRouteTarget(target: NonNullable<ReturnType<typeof parseGam
       .eq("is_published", true)
       .limit(1)
       .maybeSingle();
-    if (error || !data?.universe_id) return null;
+    if (error) throw error;
+    if (!data?.universe_id) return null;
     const universe = (Array.isArray(data.universe) ? data.universe[0] ?? null : data.universe ?? null) as Parameters<
       typeof articleGameSlugFromUniverse
     >[0] | null;
@@ -92,7 +95,8 @@ async function resolveRouteTarget(target: NonNullable<ReturnType<typeof parseGam
     .limit(1)
     .maybeSingle();
 
-  if (error || !data?.universe_id) return null;
+  if (error) throw error;
+  if (!data?.universe_id) return null;
   return {
     universeId: data.universe_id,
     activeType: target.type,
@@ -109,6 +113,10 @@ function uniqueByHref<T extends { href: string }>(items: T[]): T[] {
   });
 }
 
+/**
+ * The game bar for a path, or null when the page has none. Any failed read throws: the API caches
+ * this answer at the edge for hours, so it must never be missing a link because of an error.
+ */
 export async function getGameTopNavContext(path: string | null | undefined): Promise<GameTopNavContext | null> {
   const target = parseGameTopNavPath(path);
   if (!target) return getSharedGameTopNavContext(path);
@@ -171,7 +179,10 @@ export async function getGameTopNavContext(path: string | null | undefined): Pro
       .limit(1)
   ]);
 
-  if (universeResult.error || !universeResult.data) return null;
+  for (const { error } of [universeResult, codes, wiki, events, checklists, quizzes, tools, articles]) {
+    if (error) throw error;
+  }
+  if (!universeResult.data) return null;
   const universe = universeResult.data as UniverseRow;
   const gameName = universe.display_name ?? universe.name ?? `Universe ${universe.universe_id}`;
   const statsSlug = statsUniverseSlug(universe.slug || gameName, universe.universe_id);

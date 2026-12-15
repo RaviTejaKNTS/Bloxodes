@@ -42,6 +42,7 @@ export function ChecklistSidebarCard({ slug, title, itemsCount }: ChecklistSideb
   return (
     <Link
       href={`/checklists/${slug}`}
+      prefetch={false}
       className="block rounded-lg border border-border/70 bg-card p-4 transition-colors hover:border-border"
     >
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-foreground/55">Checklist</p>

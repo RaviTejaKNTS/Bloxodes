@@ -23,6 +23,13 @@
 
 /* Roblox wiki index: one stream for the directory cards and every overview section. The spacing
    below restores the old space-y-10 / space-y-9 rhythm on top of the 1.5rem stream gap. */
+#article-body.hubs-wiki-stream > [hidden] {
+  display: none;
+}
+/* An existing slot loses its content boundary when a filter hides the card before it. */
+#article-body.hubs-wiki-stream > [data-journey-item][hidden] + :is(.mv-ad-box, .adunitwrapper) {
+  display: none !important;
+}
 #article-body.hubs-wiki-stream > .hubs-wiki-tight {
   margin-top: -0.25rem;
 }
@@ -101,9 +108,6 @@
 .home-reveal-delay-2 {
   animation-delay: 140ms;
 }
-.home-reveal-delay-3 {
-  animation-delay: 210ms;
-}
 
 .home-tab-fade {
   animation: homeTabFade 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -124,7 +128,6 @@
   .home-reveal,
   .home-reveal-delay-1,
   .home-reveal-delay-2,
-  .home-reveal-delay-3,
   .home-tab-fade {
     animation: none !important;
   }

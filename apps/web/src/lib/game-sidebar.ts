@@ -17,9 +17,6 @@ import { buildWikiCollectionPath, listPublishedWikiCollectionPagesByUniverseId }
 import { listPublishedTopLevelCatalogPages } from "@/lib/catalog";
 import { resolveCatalogCardMeta, type CatalogIconKey } from "@/lib/catalog-card-meta";
 
-/** The card types the sidebar can render. The current page's own type is excluded by the renderer. */
-export type SidebarType = "wiki" | "codes" | "checklist" | "quiz" | "events" | "articles";
-
 export type SidebarArticle = { href?: string; slug: string; title: string; coverImage: string | null };
 
 export type SidebarCatalogLink = { href: string; title: string; count: number | null };
@@ -70,8 +67,12 @@ function mapArticle(row: { slug?: string | null; title?: string | null; cover_im
   return { slug: row.slug, title: row.title, coverImage: row.cover_image ?? null };
 }
 
-/** Request-cached: a collection page reads this twice, for the wiki card and the rest of the rail. */
-export const getGameSidebarData = cache(async (universeId: number): Promise<GameSidebarData> => {
+/**
+ * Request-cached: a collection page reads this twice, for the wiki card and the rest of the rail.
+ * The sidebar shows one play card, and a checklist wins over a quiz. The quiz questions therefore
+ * load only when there is no checklist, or when the caller can't show it (`quizWithChecklist`).
+ */
+export const getGameSidebarData = cache(async (universeId: number, quizWithChecklist = false): Promise<GameSidebarData> => {
   const [wiki, catalogRows, stats, eventSummary, eventsPage, codesRows, checklistRows, quizEntry, tools, articleRows] =
     await Promise.all([
       getWikiByUniverseId(universeId).catch(() => null),
@@ -131,7 +132,7 @@ export const getGameSidebarData = cache(async (universeId: number): Promise<Game
 
   // Quiz first question (deterministic, matches the quiz page's server attempt).
   let quiz: GameSidebarData["quiz"] = null;
-  if (quizEntry?.code) {
+  if (quizEntry?.code && (!checklist || quizWithChecklist)) {
     const quizData = await loadQuizData(quizEntry.code).catch(() => null);
     if (quizData) {
       const first = buildServerQuizAttempt(quizData, quizEntry.code)[0];
@@ -161,7 +162,7 @@ export const getGameSidebarData = cache(async (universeId: number): Promise<Game
     Boolean(event),
     Boolean(codes),
     Boolean(checklist),
-    Boolean(quiz),
+    Boolean(quiz) || Boolean(checklist && quizEntry?.code),
     tools.length > 0,
     articles.length > 0
   ].filter(Boolean).length;

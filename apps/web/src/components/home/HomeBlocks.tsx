@@ -139,7 +139,7 @@ function HomeThumb({
         className ?? "h-9 w-9"
       )}
     >
-      <CardImage src={src} alt="" fallback="/android-chrome-192x192.png" />
+      <CardImage src={src} alt="" fallback="/android-chrome-192x192.png" maxWidth={80} />
     </span>
   );
 }

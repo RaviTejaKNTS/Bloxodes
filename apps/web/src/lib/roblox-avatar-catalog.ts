@@ -2,6 +2,7 @@ import { requestCache } from "@/lib/request-cache";
 import { quotePostgrestPattern } from "@/lib/postgrest-search";
 import { publicContentCache } from "@/lib/public-content-cache";
 import { supabaseAdmin } from "@/lib/supabase";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 export const AVATAR_CATALOG_PAGE_SIZE = 24;
 
@@ -80,7 +81,7 @@ type AvatarCatalogFeaturedBucket = {
 };
 
 type AvatarCatalogRow = Omit<AvatarCatalogItem, "roblox_url" | "thumbnail_url"> & {
-  raw_catalog_json: Record<string, unknown> | null;
+  roblox_url: string | null;
 };
 
 type AvatarCatalogThumbnailRow = {
@@ -120,7 +121,7 @@ export const AVATAR_CATALOG_CREATOR_OPTIONS: Array<{ value: AvatarCatalogCreator
 const THUMBNAIL_SIZE = "420x420";
 const THUMBNAIL_FORMAT = "Png";
 const AVATAR_CATALOG_SELECT_FIELDS =
-  "asset_id, item_type, asset_type_id, name, description, category, subcategory, creator_name, creator_id, creator_target_id, creator_type, creator_has_verified_badge, favorite_count, price_robux, price_status, lowest_price_robux, lowest_resale_price_robux, is_for_sale, is_limited, is_limited_unique, has_resellers, total_quantity, remaining, last_seen_at, created_at, raw_catalog_json";
+  "asset_id, item_type, asset_type_id, name, description, category, subcategory, creator_name, creator_id, creator_target_id, creator_type, creator_has_verified_badge, favorite_count, price_robux, price_status, lowest_price_robux, lowest_resale_price_robux, is_for_sale, is_limited, is_limited_unique, has_resellers, total_quantity, remaining, last_seen_at, created_at, roblox_url:raw_catalog_json->>roblox_url";
 const AVATAR_CATALOG_CATEGORIES = ["Accessories", "Body", "Clothing", "AvatarAnimations", "Makeup"];
 const MAKEUP_ASSET_TYPES = [76, 77, 88, 89, 90];
 export const AVATAR_CATALOG_MASTER_CODE = "roblox-items-and-bundles";
@@ -663,12 +664,6 @@ export function buildAvatarCatalogQueryString(filters: AvatarCatalogResolvedSear
   return params.toString();
 }
 
-function buildSearchPattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
-}
-
 function applyScope(query: any, scope: AvatarCatalogScope) {
   switch (scope.kind) {
     case "avatar":
@@ -689,11 +684,11 @@ function applyScope(query: any, scope: AvatarCatalogScope) {
   }
 }
 
-function applyAvatarCatalogFilters(query: any, filters: AvatarCatalogResolvedSearch) {
+function applyAvatarCatalogFilters(query: any, filters: Omit<AvatarCatalogResolvedSearch, "sort">) {
   let nextQuery = query;
 
   if (filters.search) {
-    const pattern = quotePostgrestPattern(buildSearchPattern(filters.search));
+    const pattern = quotePostgrestPattern(buildLoosePattern(filters.search));
     const orParts = [
       `name.ilike.${pattern}`,
       `description.ilike.${pattern}`,
@@ -780,6 +775,12 @@ function applyFeaturedBucket(query: any, bucket: AvatarCatalogFeaturedBucket, fi
   }
 
   return nextQuery;
+}
+
+/** Buckets with the same key send the same filters. A chosen sale filter switches off the bucket's own one. */
+function featuredBucketFilterKey(bucket: AvatarCatalogFeaturedBucket, filters: AvatarCatalogResolvedSearch): string {
+  const ownFilters = filters.sale === "all" ? [bucket.price ?? null, bucket.sale ?? null] : [];
+  return JSON.stringify([bucket.scope ?? null, ...ownFilters]);
 }
 
 function featuredBucket(id: string, bucket: Omit<AvatarCatalogFeaturedBucket, "id">): AvatarCatalogFeaturedBucket {
@@ -1094,17 +1095,16 @@ async function loadThumbnailUrls(assetIds: number[]): Promise<Map<number, string
 
 async function decorateAvatarCatalogRows(rows: AvatarCatalogRow[]): Promise<AvatarCatalogItem[]> {
   const thumbnailMap = await loadThumbnailUrls(rows.map((row) => row.asset_id));
-  return rows.map(({ raw_catalog_json, ...item }) => ({
-    ...item,
-    roblox_url: extractRobloxUrl({ ...item, raw_catalog_json }),
-    thumbnail_url: thumbnailMap.get(item.asset_id) ?? null
+  return rows.map((row) => ({
+    ...row,
+    roblox_url: extractRobloxUrl(row),
+    thumbnail_url: thumbnailMap.get(row.asset_id) ?? null
   }));
 }
 
-function extractRobloxUrl(row: { asset_id: number; item_type?: string | null; raw_catalog_json?: Record<string, unknown> | null }) {
-  const explicitUrl = row.raw_catalog_json?.roblox_url;
-  if (typeof explicitUrl === "string" && explicitUrl.length > 0) {
-    return explicitUrl;
+function extractRobloxUrl(row: { asset_id: number; item_type?: string | null; roblox_url?: string | null }) {
+  if (row.roblox_url) {
+    return row.roblox_url;
   }
 
   if (row.item_type === "Bundle" && Number.isFinite(row.asset_id)) {
@@ -1112,19 +1112,6 @@ function extractRobloxUrl(row: { asset_id: number; item_type?: string | null; ra
   }
 
   return `https://www.roblox.com/catalog/${row.asset_id}`;
-}
-
-async function fetchAvatarCatalogCount(
-  config: AvatarCatalogConfig,
-  filters: AvatarCatalogResolvedSearch
-): Promise<number> {
-  const sb = supabaseAdmin();
-  let query = createAvatarCatalogBaseQuery(sb, true);
-  query = applyScope(query, config.scope);
-  query = applyAvatarCatalogFilters(query, filters);
-  const { count, error } = await query.range(0, 0);
-  if (error) throw error;
-  return count ?? 0;
 }
 
 async function fetchFeaturedBucketRows({
@@ -1158,7 +1145,7 @@ async function fetchFeaturedBucketRows({
     console.error(`Failed to load avatar featured bucket ${bucket.id}`, error);
     throw error;
   }
-  return (data ?? []) as AvatarCatalogRow[];
+  return (data ?? []) as unknown as AvatarCatalogRow[];
 }
 
 function getPatternCounts(pattern: string[]): Map<string, number> {
@@ -1200,22 +1187,31 @@ async function fetchFeaturedAvatarCatalogItems(
 ): Promise<{ items: AvatarCatalogItem[]; total: number }> {
   const safePage = Math.max(1, page);
   const safeLimit = Math.max(1, Math.min(100, limit));
-  const total = await fetchAvatarCatalogCount(config, filters);
   const buckets = getFeaturedBuckets(config);
   const bucketsById = new Map(buckets.map((bucket) => [bucket.id, bucket]));
   const pattern = getFeaturedPattern(config).filter((bucketId) => bucketsById.has(bucketId));
   const patternCounts = getPatternCounts(pattern);
   const rowsByBucket = new Map<string, AvatarCatalogRow[]>();
+  const slots = buckets.map((bucket) => {
+    const slotsPerPage = patternCounts.get(bucket.id) ?? 1;
+    const offset = (safePage - 1) * slotsPerPage;
+    return { bucket, offset, limit: slotsPerPage + 10, key: `${featuredBucketFilterKey(bucket, filters)}:${offset}` };
+  });
+  // Two buckets can ask for the same rows from the same place. Read those once, at the larger size.
+  const reads = new Map<string, { bucket: AvatarCatalogFeaturedBucket; offset: number; limit: number }>();
+  for (const { bucket, offset, limit: slotLimit, key } of slots) {
+    reads.set(key, { bucket, offset, limit: Math.max(slotLimit, reads.get(key)?.limit ?? 0) });
+  }
 
-  await Promise.all(
-    buckets.map(async (bucket) => {
-      const slotsPerPage = patternCounts.get(bucket.id) ?? 1;
-      const offset = (safePage - 1) * slotsPerPage;
-      const bucketLimit = slotsPerPage + 10;
-      const rows = await fetchFeaturedBucketRows({ config, bucket, filters, offset, limit: bucketLimit });
-      rowsByBucket.set(bucket.id, rows);
-    })
-  );
+  const [total, rowsByRead] = await Promise.all([
+    getAvatarCatalogCount(config, filters),
+    Promise.all(
+      Array.from(reads, async ([key, read]) => [key, await fetchFeaturedBucketRows({ config, filters, ...read })] as const)
+    ).then((entries) => new Map(entries))
+  ]);
+  for (const { bucket, limit: slotLimit, key } of slots) {
+    rowsByBucket.set(bucket.id, (rowsByRead.get(key) ?? []).slice(0, slotLimit));
+  }
 
   const selectedRows: AvatarCatalogRow[] = [];
   const seen = new Set<number>();
@@ -1293,7 +1289,7 @@ async function fetchAvatarCatalogItems(
   const { data, count, error } = await query;
   if (error) throw error;
 
-  const rows = (data ?? []) as AvatarCatalogRow[];
+  const rows = (data ?? []) as unknown as AvatarCatalogRow[];
   return {
     items: await decorateAvatarCatalogRows(rows),
     total: count ?? 0
@@ -1319,43 +1315,28 @@ export async function listAvatarCatalogItems(
   return cached();
 }
 
-export const getAvatarCatalogCount = requestCache(async function getAvatarCatalogCount(
+/** Counts by filter values, so metadata, navigation and the item list share one count in a render. */
+const loadAvatarCatalogCount = requestCache(async (key: string): Promise<number> => {
+  const { scope, ...filters } = JSON.parse(key) as Omit<AvatarCatalogResolvedSearch, "sort"> & { scope: AvatarCatalogScope };
+  let query = supabaseAdmin()
+    .from("roblox_catalog_items")
+    .select("asset_id", { count: "exact", head: true })
+    .eq("is_deleted", false)
+    .not("name", "is", null)
+    .not("category", "is", null)
+    .not("subcategory", "is", null)
+    .not("favorite_count", "is", null);
+  query = applyScope(query, scope);
+  query = applyAvatarCatalogFilters(query, filters);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+});
+
+export async function getAvatarCatalogCount(
   config: Pick<AvatarCatalogConfig, "code" | "scope">,
   filters: AvatarCatalogResolvedSearch = { search: "", sort: "featured", sale: "all", creator: "all" }
 ): Promise<number> {
-  const cached = publicContentCache(
-    async () => {
-      const sb = supabaseAdmin();
-      let query = sb
-        .from("roblox_catalog_items")
-        .select("asset_id", { count: "exact", head: true })
-        .eq("is_deleted", false)
-        .not("name", "is", null)
-        .not("category", "is", null)
-        .not("subcategory", "is", null)
-        .not("favorite_count", "is", null);
-      query = applyScope(query, config.scope);
-      query = applyAvatarCatalogFilters(query, filters);
-      const { count, error } = await query;
-      if (error) throw error;
-      return count ?? 0;
-    },
-    [`getAvatarCatalogCount:v1:${config.code}:${JSON.stringify(filters)}`],
-    {
-      revalidate: 3600,
-      tags: ["avatar-catalog", `avatar-catalog:${config.code}`, `catalog:${config.code}`]
-    }
-  );
-  return cached();
-});
-
-export function prettyAvatarCatalogLabel(value: string | null | undefined): string {
-  if (!value) return "Other";
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/\bT Shirt\b/g, "T-Shirt")
-    .replace(/\bDress Skirt\b/g, "Dresses & Skirts")
-    .replace(/\bBody Parts Bundles\b/g, "Full Bodies")
-    .replace(/\bAvatar Animations\b/g, "Avatar Animations")
-    .trim();
+  const { search, sale, creator } = filters;
+  return loadAvatarCatalogCount(JSON.stringify({ scope: config.scope, search, sale, creator }));
 }

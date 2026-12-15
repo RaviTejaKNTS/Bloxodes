@@ -102,9 +102,10 @@ export const listStatsReports = unstable_cache(fetchStatsReports, ['stats-report
 });
 
 /**
- * The report list for pages that must still render when the database read fails (archive, stats
- * rail, home). The sitemap and feed use listStatsReports and return a 503 instead. It falls back to the static published reports and logs the error. The
- * failure is never stored in the report-list cache, so the next request reads the database again.
+ * The report list for pages that must still render when the database read fails (the stats rail).
+ * It falls back to the static published reports and logs the error. The failure is never stored in
+ * the report-list cache, so the next request reads the database again. The archive, sitemap and
+ * feed need the full list, so they use listStatsReports and fail instead.
  */
 export async function listStatsReportsOrStatic(context: string): Promise<ReportListing[]> {
   try {

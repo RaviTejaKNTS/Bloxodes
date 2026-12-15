@@ -5,7 +5,6 @@ import { applyMusicSort } from "@/lib/catalog-id-sorts";
 import { hasCatalogGameMappings } from "@/lib/catalog-game-source";
 import Link from "next/link";
 import { MusicIdCard, type MusicIdCardSong } from "@/components/catalog/MusicIdCard";
-import { PagePagination } from "@/components/PagePagination";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
 import type { CatalogPageContent } from "@/lib/catalog";
@@ -14,13 +13,11 @@ import { breadcrumbJsonLd, CATALOG_DESCRIPTION, SITE_URL, webPageJsonLd } from "
 import {
   DEFAULT_SORT,
   normalizeSearchQuery,
-  normalizeSortKey,
   type MusicSortKey
 } from "@/lib/music-ids-search";
 import { PageBreadcrumb, type PageBreadcrumbItem } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
-import { formatRelativeDate } from "@/lib/content-dates";
 import { buildPageContentHtml, renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import { MusicIdsBrowser } from "./MusicIdsBrowser";
 import type { MusicGameDatasetPreset } from "@/lib/game-specific-id-pages";
@@ -28,6 +25,7 @@ import { MUSIC_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
 import { catalogRangeTotal } from "@/lib/catalog-pagination";
 import { musicGenrePath, musicOptionSlug, musicSongArtistPath } from "@/lib/music-option-slug";
 import { markMusicArtistPages } from "@/lib/music-artist-pages";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 const PAGE_SIZE = MUSIC_IDS_PAGE_SIZE;
 const OPTION_PAGE_SIZE = 24;
@@ -67,11 +65,6 @@ export type SearchParamsInput =
   | Promise<Record<string, string | string[] | undefined>>
   | Record<string, string | string[] | undefined>
   | undefined;
-
-export type MusicResolvedSearch = {
-  search: string;
-  sort: MusicSortKey;
-};
 
 export type MusicNavKey = "all" | "trending" | "charts" | "genres" | "artists" | "games";
 export type MusicChartKey = "trending" | "weekly" | "monthly" | "yearly";
@@ -214,12 +207,6 @@ function buildRobloxUrl(assetId: number): string {
 
 function formatCount(value: number): string {
   return value.toLocaleString("en-US");
-}
-
-function buildLoosePattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
 }
 
 async function loadOptionPage(
@@ -736,10 +723,6 @@ export function renderRobloxMusicIdsPage({
   const baseTitle = contentHtml?.title?.trim() ? contentHtml.title.trim() : "Roblox music IDs";
   const publishedDate = contentHtml?.publishedAt ? new Date(contentHtml.publishedAt) : null;
   const updatedDate = contentHtml?.updatedAt ? new Date(contentHtml.updatedAt) : null;
-  const formattedUpdated = updatedDate
-    ? updatedDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-    : null;
-  const updatedRelativeLabel = formatRelativeDate(updatedDate);
   const canonicalPath = currentPage > 1 ? `${BASE_PATH}/page/${currentPage}` : BASE_PATH;
   const canonicalUrl = `${SITE_URL.replace(/\/$/, "")}${canonicalPath}`;
   const pageTitle = catalogIdTitle(currentPage > 1 ? `${baseTitle} - Page ${currentPage}` : baseTitle);

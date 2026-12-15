@@ -4,7 +4,6 @@ import { CatalogStableItems } from "@/components/catalog/CatalogStableItems";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
@@ -697,8 +696,6 @@ export async function renderAvatarCatalogPage({
         ) : null}
         {introNodes && showHero ? introNodes : null}
 
-        <CatalogAdSlot />
-
         <AvatarCatalogNav parent={primaryNavParent} activeCode={primaryActiveCode} navCounts={navCounts} />
 
         <AvatarCatalogSubnav parent={secondaryNavParent} activeCode={route.config.code} />
@@ -711,8 +708,6 @@ export async function renderAvatarCatalogPage({
           totalPages={totalPages}
           query={queryString || undefined}
         /></div>
-
-        <CatalogAdSlot />
 
         {showHero && hasDetails ? (
           <>

@@ -869,6 +869,19 @@ function parsePayloadEvents(payload: Payload): SinglePayload[] | { error: string
   return [{ type: type as PublicCacheEventType, slug: normalizeSlug(slug) }];
 }
 
+/**
+ * Whether this event can add, remove or rename a link in a game's top bar.
+ * Stats, authors, puzzles and the Roblox ID and item catalogs never appear
+ * there, and they refresh many times a day, so they keep the bar cached.
+ */
+function changesGameTopNav({ type, slug }: SinglePayload): boolean {
+  if (type === "stats" || type === "music" || type === "author" || type === "puzzle") return false;
+  if (type !== "catalog") return true;
+  const code = normalizeSlug(slug).split("/")[0];
+  return !(MUSIC_CATALOG_CODES.has(code) || code === DECAL_CATALOG_CODE || code === MESH_CATALOG_CODE
+    || isFreeItemsCatalogSlug(code) || isAvatarCatalogSlug(code));
+}
+
 async function collectRevalidationTargets(payload: SinglePayload) {
   const slug = normalizeSlug(payload.slug);
   let purgePaths: string[] = [];
@@ -979,7 +992,7 @@ async function collectRevalidationTargets(payload: SinglePayload) {
     purgeTags = [...purgeTags, ...cacheTagsForPaths(sidebarHostPaths)];
   }
 
-  purgePaths = [...purgePaths, ...topNavApiPathsForPages(purgePaths)];
+  if (changesGameTopNav(payload)) purgePaths = [...purgePaths, ...topNavApiPathsForPages(purgePaths)];
 
   return {
     paths: purgePaths,
@@ -1024,8 +1037,9 @@ export async function POST(request: Request) {
   }
 
   purgePaths = Array.from(new Set(purgePaths));
-  // Any published page can change the type links on every page for its game.
-  purgeTags = Array.from(new Set([...purgeTags, "top-nav"]));
+  // A published page can change the type links on every page for its game.
+  if (parsedEvents.some(changesGameTopNav)) purgeTags.push("top-nav");
+  purgeTags = Array.from(new Set(purgeTags));
   impactedWikiSlugs = Array.from(new Set(impactedWikiSlugs));
   impactedListSlugs = Array.from(new Set(impactedListSlugs));
 

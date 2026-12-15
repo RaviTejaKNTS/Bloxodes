@@ -7,7 +7,7 @@ import { ContentCard } from "@/components/ContentCard";
 import type { GameDirectoryPage } from "@/lib/game-registry";
 import { resolveGameCoverImage } from "@/lib/game-images";
 import { PageSidebar } from "@/components/PageSidebar";
-import { safeJsonLd } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/seo";
 import { gameBreadcrumbs, gameWikiCanonicalPath, type GameWikiPresentationPage } from "@/lib/game-root-page";
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import "@/styles/article-content.css";
+import "@/styles/ads-content.css";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
@@ -136,7 +137,7 @@ export async function renderGameWikiPage({ page, namespace, namespaceTitle, dire
 
   return (
     <div className="space-y-9">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd({ "@context": "https://schema.org", "@graph": structuredData }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({ "@context": "https://schema.org", "@graph": structuredData }) }} />
       <header className="space-y-6">
         <PageBreadcrumb items={breadcrumbs} />
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">

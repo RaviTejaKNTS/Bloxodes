@@ -1,4 +1,4 @@
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveChecklistGameRoute } from "@/components/games/routes/checklist-route";
 import { ROBLOX_CHECKLISTS } from "@/lib/engagement/config";
 import { notFound } from "next/navigation";
 import { getChecklistPageBySlug } from "@/lib/db";
@@ -15,7 +15,7 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: PageProps) {
   const data = await load((await params).slug);
   if (!data) {
-    const gameRoute = await resolvePageTypeGameRoute(`/checklists/${(await params).slug}`);
+    const gameRoute = await resolveChecklistGameRoute(`/checklists/${(await params).slug}`);
     if (gameRoute) return gameRoute.metadata();
     notFound();
   }
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps) {
 export default async function ChecklistPage({ params }: PageProps) {
   const data = await load((await params).slug);
   if (!data) {
-    const gameRoute = await resolvePageTypeGameRoute(`/checklists/${(await params).slug}`);
+    const gameRoute = await resolveChecklistGameRoute(`/checklists/${(await params).slug}`);
     if (gameRoute) return gameRoute.render();
     notFound();
   }

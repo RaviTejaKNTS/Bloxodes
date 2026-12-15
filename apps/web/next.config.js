@@ -79,6 +79,22 @@ const nextConfig = {
   experimental: {
     serverActions: { allowedOrigins: ["*"] },
   },
+  async headers() {
+    const staticAssetHeaders = [
+      { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }
+    ];
+    return [
+      {
+        // Match files by extension. Some of these folders share their path with pages, such as /articles/<slug>.
+        source: "/:folder(images|fonts|gta|articles|article-covers|browser-extension)/:file(.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?))",
+        headers: staticAssetHeaders
+      },
+      {
+        source: "/:logo(Bloxodes-dark\\.webp|Bloxodes-light\\.webp|bloxodes-mark\\.webp)",
+        headers: staticAssetHeaders
+      }
+    ];
+  },
 };
 
 module.exports = withBundleAnalyzer(nextConfig);

@@ -1,6 +1,7 @@
 import "server-only";
 import { normalizeCollectionPageType } from "./wiki-collection-page-type";
 import { publicContentCache } from "@/lib/public-content-cache";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export type WikiCollectionFaqEntry = { q: string; a: string };
@@ -66,15 +67,14 @@ const WIKI_COLLECTION_SELECT_FIELDS_COMPAT =
   "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, seo_title, meta_description, intro_md, how_it_works_md, description_md, description_json, faq_json, schema_ld_json, thumb_url, wiki_md, wiki_sort_order, is_published, published_at, created_at, updated_at, content_updated_at, published_dataset_id";
 const WIKI_COLLECTION_SELECT_FIELDS_LEGACY =
   "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, seo_title, meta_description, intro_md, how_it_works_md, description_md, description_json, faq_json, schema_ld_json, thumb_url, wiki_md, wiki_sort_order, is_published, published_at, created_at, updated_at, content_updated_at";
+// wiki_md is the longest list column and only wiki hubs print it, so they ask for it (includeWikiMd).
 const WIKI_COLLECTION_LIST_FIELDS =
-  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, page_type, title, display_name, item_count, meta_description, thumb_url, wiki_md, wiki_sort_order, published_at, created_at, updated_at, content_updated_at, published_dataset_id";
+  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, page_type, title, display_name, item_count, meta_description, thumb_url, wiki_sort_order, published_at, created_at, updated_at, content_updated_at, published_dataset_id";
 const WIKI_COLLECTION_LIST_FIELDS_COMPAT =
-  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, meta_description, thumb_url, wiki_md, wiki_sort_order, published_at, created_at, updated_at, content_updated_at, published_dataset_id";
+  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, meta_description, thumb_url, wiki_sort_order, published_at, created_at, updated_at, content_updated_at, published_dataset_id";
 const WIKI_COLLECTION_LIST_FIELDS_LEGACY =
-  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, meta_description, thumb_url, wiki_md, wiki_sort_order, published_at, created_at, updated_at, content_updated_at";
-const WIKI_COLLECTION_PAGE_TABLE = "wiki_collection_pages";
+  "id, wiki_page_id, universe_id, wiki_slug, collection_slug, code, title, display_name, item_count, meta_description, thumb_url, wiki_sort_order, published_at, created_at, updated_at, content_updated_at";
 const WIKI_COLLECTION_PAGE_VIEW = "wiki_collection_pages_view";
-const LEGACY_WIKI_COLLECTION_PAGE_TABLE = "wiki_catalog_pages";
 const LEGACY_WIKI_COLLECTION_PAGE_VIEW = "wiki_catalog_pages_view";
 const BYPASS_WIKI_COLLECTION_CACHE = process.env.NODE_ENV === "development";
 
@@ -168,14 +168,10 @@ async function fetchWikiCollectionPageByCode(
     .maybeSingle();
 }
 
-async function fetchPublishedWikiCollectionPaths(supabase: SupabaseClient, tableName: string) {
-  return supabase
-    .from(tableName)
-    .select("wiki_slug, collection_slug")
-    .eq("is_published", true)
-    .not("published_dataset_id", "is", null)
-    .not("wiki_slug", "is", null)
-    .not("collection_slug", "is", null);
+type WikiCollectionListOptions = { includeWikiMd?: boolean };
+
+function listFields(fields: string, options: WikiCollectionListOptions): string {
+  return options.includeWikiMd ? `${fields}, wiki_md` : fields;
 }
 
 function buildWikiCollectionListQuery(
@@ -190,10 +186,14 @@ function buildWikiCollectionListQuery(
     .not("published_dataset_id", "is", null);
 }
 
-function buildLegacyWikiCollectionListQuery(supabase: SupabaseClient, viewName: string) {
+function buildLegacyWikiCollectionListQuery(
+  supabase: SupabaseClient,
+  viewName: string,
+  fields = WIKI_COLLECTION_LIST_FIELDS_LEGACY
+) {
   return supabase
     .from(viewName)
-    .select(WIKI_COLLECTION_LIST_FIELDS_LEGACY)
+    .select(fields)
     .eq("is_published", true);
 }
 
@@ -208,7 +208,14 @@ export async function getWikiCollectionPageByPath(
   const normalizedWikiSlug = normalizeSlug(wikiSlug);
   const normalizedCollectionSlug = normalizeSlug(collectionSlug);
   if (!normalizedWikiSlug || !normalizedCollectionSlug) return null;
+  return loadWikiCollectionPageByPath(normalizedWikiSlug, normalizedCollectionSlug);
+}
 
+/** The layout, the metadata and the page all read the collection, so one render loads it once. */
+const loadWikiCollectionPageByPath = requestCache(async (
+  normalizedWikiSlug: string,
+  normalizedCollectionSlug: string
+): Promise<WikiCollectionPageContent | null> => {
   const fetchPage = async () => {
     const supabase = supabaseAdmin();
     let { data, error } = await fetchWikiCollectionPageByPath(
@@ -262,12 +269,15 @@ export async function getWikiCollectionPageByPath(
   );
 
   return cached();
-}
+});
 
 export async function getWikiCollectionPageByCode(code: string): Promise<WikiCollectionPageContent | null> {
   const normalizedCode = normalizeCode(code);
   if (!normalizedCode) return null;
+  return loadWikiCollectionPageByCode(normalizedCode);
+}
 
+const loadWikiCollectionPageByCode = requestCache(async (normalizedCode: string): Promise<WikiCollectionPageContent | null> => {
   const fetchPage = async () => {
     const supabase = supabaseAdmin();
     let { data, error } = await fetchWikiCollectionPageByCode(supabase, WIKI_COLLECTION_PAGE_VIEW, normalizedCode);
@@ -314,38 +324,16 @@ export async function getWikiCollectionPageByCode(code: string): Promise<WikiCol
   );
 
   return cached();
-}
-
-export async function listPublishedWikiCollectionPaths(): Promise<Array<{ wiki_slug: string; collection_slug: string }>> {
-  const fetchPaths = async () => {
-    const supabase = supabaseAdmin();
-    const { data, error } = await fetchPublishedWikiCollectionPaths(supabase, WIKI_COLLECTION_PAGE_TABLE);
-
-    if (error) throw error;
-    return (data ?? []) as Array<{ wiki_slug: string; collection_slug: string }>;
-  };
-
-  if (BYPASS_WIKI_COLLECTION_CACHE) return fetchPaths();
-
-  const cached = publicContentCache(
-    fetchPaths,
-    ["wiki-collection-paths-v1"],
-    {
-      revalidate: WIKI_COLLECTION_REVALIDATE_SECONDS,
-      tags: ["wiki-collection-index"]
-    }
-  );
-
-  return cached();
-}
+});
 
 export async function listPublishedWikiCollectionPagesByUniverseId(
   universeId: number,
-  limit?: number | null
+  limit?: number | null,
+  options: WikiCollectionListOptions = {}
 ): Promise<WikiCollectionListEntry[]> {
   const safeLimit = typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : null;
   const supabase = supabaseAdmin();
-  let query = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW)
+  let query = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS, options))
     .eq("universe_id", universeId)
     .order("wiki_sort_order", { ascending: true, nullsFirst: false })
     .order("title", { ascending: true });
@@ -354,7 +342,7 @@ export async function listPublishedWikiCollectionPagesByUniverseId(
 
   let { data, error } = await query;
   if (isMissingPublishedDatasetColumnError(error) || isMissingPageTypeColumnError(error)) {
-    let compatibleQuery = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, WIKI_COLLECTION_LIST_FIELDS_COMPAT)
+    let compatibleQuery = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS_COMPAT, options))
       .eq("universe_id", universeId)
       .order("wiki_sort_order", { ascending: true, nullsFirst: false })
       .order("title", { ascending: true });
@@ -364,7 +352,7 @@ export async function listPublishedWikiCollectionPagesByUniverseId(
     error = compatible.error;
   }
   if (isMissingRelationError(error)) {
-    let fallbackQuery = buildLegacyWikiCollectionListQuery(supabase, LEGACY_WIKI_COLLECTION_PAGE_VIEW)
+    let fallbackQuery = buildLegacyWikiCollectionListQuery(supabase, LEGACY_WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS_LEGACY, options))
       .eq("universe_id", universeId)
       .order("wiki_sort_order", { ascending: true, nullsFirst: false })
       .order("title", { ascending: true });
@@ -419,14 +407,15 @@ export async function listPublishedWikiCollectionPages(): Promise<WikiCollection
 
 export async function listPublishedWikiCollectionPagesByWikiSlug(
   wikiSlug: string,
-  limit?: number | null
+  limit?: number | null,
+  options: WikiCollectionListOptions = {}
 ): Promise<WikiCollectionListEntry[]> {
   const normalizedWikiSlug = normalizeSlug(wikiSlug);
   if (!normalizedWikiSlug) return [];
 
   const safeLimit = typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : null;
   const supabase = supabaseAdmin();
-  let query = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW)
+  let query = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS, options))
     .eq("wiki_slug", normalizedWikiSlug)
     .order("wiki_sort_order", { ascending: true, nullsFirst: false })
     .order("title", { ascending: true });
@@ -435,7 +424,7 @@ export async function listPublishedWikiCollectionPagesByWikiSlug(
 
   let { data, error } = await query;
   if (isMissingPublishedDatasetColumnError(error) || isMissingPageTypeColumnError(error)) {
-    let compatibleQuery = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, WIKI_COLLECTION_LIST_FIELDS_COMPAT)
+    let compatibleQuery = buildWikiCollectionListQuery(supabase, WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS_COMPAT, options))
       .eq("wiki_slug", normalizedWikiSlug)
       .order("wiki_sort_order", { ascending: true, nullsFirst: false })
       .order("title", { ascending: true });
@@ -445,7 +434,7 @@ export async function listPublishedWikiCollectionPagesByWikiSlug(
     error = compatible.error;
   }
   if (isMissingRelationError(error)) {
-    let fallbackQuery = buildLegacyWikiCollectionListQuery(supabase, LEGACY_WIKI_COLLECTION_PAGE_VIEW)
+    let fallbackQuery = buildLegacyWikiCollectionListQuery(supabase, LEGACY_WIKI_COLLECTION_PAGE_VIEW, listFields(WIKI_COLLECTION_LIST_FIELDS_LEGACY, options))
       .eq("wiki_slug", normalizedWikiSlug)
       .order("wiki_sort_order", { ascending: true, nullsFirst: false })
       .order("title", { ascending: true });

@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
 import { ToolCard } from "@/components/ToolCard";
 import { listAllPublishedToolsPage, type ToolDirectoryEntry } from "@/lib/tools";
-import { SITE_NAME, SITE_URL, TOOLS_DESCRIPTION } from "@/lib/seo";
+import { SITE_NAME, SITE_URL, TOOLS_DESCRIPTION, serializeJsonLd } from "@/lib/seo";
 import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
 import { PageSidebar } from "@/components/PageSidebar";
@@ -121,7 +121,7 @@ function ToolsPageView({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: serializeJsonLd({
               "@context": "https://schema.org",
               "@type": "CollectionPage",
               name: currentPage === 1 ? TOOLS_DIRECTORY_TITLE : `${TOOLS_DIRECTORY_TITLE} - Page ${currentPage}`,
@@ -139,7 +139,7 @@ function ToolsPageView({
                   url: `${SITE_URL}${tool.href ?? `/tools/${tool.code}`}`
                 }))
               }
-            }).replace(/</g, "\\u003c")
+            })
           }}
         />
       </div>

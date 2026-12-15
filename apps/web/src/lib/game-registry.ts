@@ -1,5 +1,5 @@
 import "server-only";
-import { cache } from "react";
+import { requestCache as cache } from "./request-cache";
 import { supabaseAdmin } from "./supabase";
 import type { SharedGameGame, SharedGameWikiPage, SharedGameWikiCollectionPage } from "./shared-game-reader";
 import { resolveGameCoverImage, resolveGameCollectionImage } from "./game-images";
@@ -59,22 +59,60 @@ export const getGameArtwork = cache(readGameArtwork);
 
 export type GameDirectoryPage = { kind: string; href: string; title: string; image: string | null };
 
+const DIRECTORY_TABLES = ["game_wiki_pages_view", "game_collection_pages_view", "game_code_pages_view", "game_tool_pages_view", "game_map_pages_view", "game_article_pages_view", "game_quiz_pages_view", "game_catalog_pages_view", "game_checklist_pages_view"] as const;
+export type DirectoryTable = (typeof DIRECTORY_TABLES)[number];
+type DirectoryRow = { id: string; game_id: string; title: string; canonical_path: string; cover_image?: string | null; thumb_url?: string | null };
+
+const DIRECTORY_EXTRA_FIELDS: Partial<Record<DirectoryTable, string>> = {
+  game_wiki_pages_view: ",cover_image",
+  game_article_pages_view: ",cover_image",
+  game_tool_pages_view: ",thumb_url",
+  game_collection_pages_view: ",namespace,code,wiki_slug,collection_slug,published_dataset_id"
+};
+
+/** The directory, the related links and the game menu of one page share these reads. */
+export const readDirectoryRows = cache(async (table: DirectoryTable, namespace: string, gameId: string | null): Promise<DirectoryRow[]> => {
+  let query = supabaseAdmin().from(table).select(`id,game_id,title,canonical_path${DIRECTORY_EXTRA_FIELDS[table] ?? ""}`).eq("namespace", namespace);
+  if (gameId) query = query.eq("game_id", gameId);
+  if (table !== "game_checklist_pages_view") query = query.eq("is_published", true);
+  if (table === "game_collection_pages_view") query = query.not("published_dataset_id", "is", null);
+  const { data, error } = await query.order("title");
+  if (error) throw new Error(`Game directory read failed: ${error.message}`);
+  return (data ?? []) as unknown as DirectoryRow[];
+});
+
+/** Reads the image of one page. Game artwork is only loaded when the page has no image of its own. */
+async function withDirectoryImage(namespace: string, table: DirectoryTable, row: DirectoryRow): Promise<GameDirectoryPage> {
+  const isCollection = table === "game_collection_pages_view";
+  const itemImage = isCollection ? (await createGameReader(namespace).listPublishedSharedGameWikiCollectionImageUrls(row as unknown as SharedGameWikiCollectionPage, 1).catch(() => [] as string[]))[0] : null;
+  const ownImage = isCollection ? resolveGameCollectionImage({}, itemImage) : resolveGameCoverImage(row);
+  const artwork = ownImage ? null : await getGameArtwork(namespace, row.game_id);
+  const image = ownImage ?? (isCollection
+    ? resolveGameCollectionImage({ game_cover_image: artwork?.cover_image, game_hero_image: artwork?.hero_image })
+    : resolveGameCoverImage({ game_cover_image: artwork?.cover_image }));
+  return { kind: table, href: String(row.canonical_path), title: String(row.title), image };
+}
+
 export const getGameDirectoryPages = cache(async (namespace: string, gameId?: string, includeCollections = true): Promise<GameDirectoryPage[]> => {
-  const tables = ["game_wiki_pages_view", "game_collection_pages_view", "game_code_pages_view", "game_tool_pages_view", "game_map_pages_view", "game_article_pages_view", "game_quiz_pages_view", "game_catalog_pages_view", "game_checklist_pages_view"];
-  const results = await Promise.all(tables.filter(table => includeCollections || table !== "game_collection_pages_view").map(async table => {
-    const fields = "id,game_id,title,canonical_path" + (["game_wiki_pages_view","game_article_pages_view"].includes(table) ? ",cover_image" : table === "game_tool_pages_view" ? ",thumb_url" : table === "game_collection_pages_view" ? ",namespace,code,wiki_slug,collection_slug,published_dataset_id" : "");
-    let query = supabaseAdmin().from(table).select(fields).eq("namespace", namespace);
-    if (gameId) query = query.eq("game_id", gameId);
-    if (table !== "game_checklist_pages_view") query = query.eq("is_published", true);
-    if (table === "game_collection_pages_view") query = query.not("published_dataset_id", "is", null);
-    const { data, error } = await query.order("title");
-    if (error) throw new Error(`Game directory read failed: ${error.message}`);
-    const rows = (data ?? []) as unknown as Array<{ id: string; game_id: string; title: string; canonical_path: string; cover_image?: string | null; thumb_url?: string | null }>;
-    return Promise.all(rows.map(async page => {
-      const artwork = await getGameArtwork(namespace, page.game_id);
-      const itemImage = table === "game_collection_pages_view" ? (await createGameReader(namespace).listPublishedSharedGameWikiCollectionImageUrls(page as unknown as SharedGameWikiCollectionPage, 1).catch(() => [] as string[]))[0] : null;
-      return { kind: table, href: String(page.canonical_path), title: String(page.title), image: table === "game_collection_pages_view" ? resolveGameCollectionImage({ game_cover_image: artwork?.cover_image, game_hero_image: artwork?.hero_image }, itemImage) : resolveGameCoverImage({ ...page, image: null, game_cover_image: artwork?.cover_image }) };
-    }));
+  const tables = DIRECTORY_TABLES.filter(table => includeCollections || table !== "game_collection_pages_view");
+  const results = await Promise.all(tables.map(async table => {
+    const rows = await readDirectoryRows(table, namespace, gameId ?? null);
+    return Promise.all(rows.map(row => withDirectoryImage(namespace, table, row)));
   }));
   return results.flat();
 });
+
+const RELATED_LINK_LIMIT = 6;
+/** One page of each kind comes first, in this order. */
+const RELATED_KIND_ORDER: DirectoryTable[] = ["game_wiki_pages_view", "game_code_pages_view", "game_article_pages_view", "game_quiz_pages_view", "game_checklist_pages_view", "game_collection_pages_view", "game_tool_pages_view", "game_map_pages_view", "game_catalog_pages_view"];
+
+/** Picks the sidebar's six links first, then loads images for those six only. */
+export async function listGameRelatedLinks(namespace: string, gameId: string | undefined, canonicalPath: string): Promise<GameDirectoryPage[]> {
+  const results = await Promise.all(DIRECTORY_TABLES.map(async table =>
+    (await readDirectoryRows(table, namespace, gameId ?? null)).map(row => ({ table, row }))
+  ));
+  const candidates = results.flat().filter(({ row }) => row.canonical_path !== canonicalPath);
+  const firstOfEach = RELATED_KIND_ORDER.flatMap(kind => candidates.find(({ table }) => table === kind) ?? []);
+  const picked = [...firstOfEach, ...candidates.filter(candidate => !firstOfEach.includes(candidate))].slice(0, RELATED_LINK_LIMIT);
+  return Promise.all(picked.map(({ table, row }) => withDirectoryImage(namespace, table, row)));
+}

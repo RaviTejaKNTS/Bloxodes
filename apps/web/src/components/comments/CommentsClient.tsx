@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { MessageCircle, Pencil, Reply, Send, Trash2 } from "lucide-react";
-import { FiCompass, FiCoffee, FiFeather, FiStar, FiUser, FiZap } from "react-icons/fi";
+import { Coffee, Compass, Feather, MessageCircle, Pencil, Reply, Send, Star, Trash2, User, Zap } from "lucide-react";
+import { useClientSession } from "@/lib/auth/client-session";
 import type { CommentEntry } from "@/lib/comments";
 import { renderCommentText } from "@/lib/comment-text";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +53,7 @@ type CommentNode = CommentEntry & { replies: CommentNode[] };
 const MAX_BODY_LENGTH = 1000;
 const MAX_GUEST_NAME_LENGTH = 60;
 const MAX_GUEST_EMAIL_LENGTH = 120;
-const FALLBACK_ICONS = [FiUser, FiZap, FiStar, FiCompass, FiCoffee, FiFeather];
+const FALLBACK_ICONS = [User, Zap, Star, Compass, Coffee, Feather];
 const FALLBACK_COLORS = [
   "border-border/70 bg-muted/20 text-muted-foreground",
   "border-border/70 bg-muted/20 text-muted-foreground",
@@ -155,7 +155,7 @@ function CommentAvatar({ author }: { author: CommentEntry["author"] }) {
 
   const seed = author.id || "fallback";
   const hash = hashString(seed);
-  const Icon = FALLBACK_ICONS[hash % FALLBACK_ICONS.length] ?? FiUser;
+  const Icon = FALLBACK_ICONS[hash % FALLBACK_ICONS.length] ?? User;
   const colorClass = FALLBACK_COLORS[hash % FALLBACK_COLORS.length] ?? FALLBACK_COLORS[0];
 
   return (
@@ -168,6 +168,7 @@ function CommentAvatar({ author }: { author: CommentEntry["author"] }) {
 export function CommentsClient({ entityType, entityId, initialComments }: CommentsClientProps) {
   const [loginHref, setLoginHref] = useState("/login");
   const [comments, setComments] = useState<CommentEntry[]>(initialComments);
+  const { status: sessionStatus, signedIn } = useClientSession();
   const [session, setSession] = useState<SessionState>({ status: "loading", user: null });
   const [newBody, setNewBody] = useState("");
   const [guestName, setGuestName] = useState("");
@@ -190,6 +191,12 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
   }, []);
 
   useEffect(() => {
+    if (sessionStatus !== "ready") return;
+    if (!signedIn) {
+      setSession({ status: "ready", user: null });
+      return;
+    }
+
     let isActive = true;
 
     const loadSession = async () => {
@@ -208,7 +215,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
     return () => {
       isActive = false;
     };
-  }, []);
+  }, [sessionStatus, signedIn]);
 
   const commentTree = useMemo(() => buildTree(comments), [comments]);
   const commentCount = comments.length;

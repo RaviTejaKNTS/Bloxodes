@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
 
-export type CollectionChecklistSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
+export type CollectionChecklistSessionState = Pick<ClientSession, "status" | "userId">;
 
 export type CollectionChecklistProgressOptions = {
   code: string;
@@ -25,46 +23,7 @@ export type CollectionChecklistProgressState = {
   reset: () => void;
 };
 
-const SESSION_ENDPOINT = "/api/checklists/session";
 const MAX_CHECKED_IDS = 2000;
-
-let sessionState: CollectionChecklistSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-let sessionCheckedAt = 0;
-const sessionListeners = new Set<(state: CollectionChecklistSessionState) => void>();
-
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  if (!force && sessionState.status === "ready" && Date.now() - sessionCheckedAt < 15_000) return;
-
-  if (sessionState.status !== "ready") {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const response = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await response.json().catch(() => ({}));
-      sessionState = {
-        status: "ready",
-        userId: typeof payload?.userId === "string" ? payload.userId : null
-      };
-    } catch {
-      sessionState = { status: "ready", userId: null };
-    } finally {
-      sessionCheckedAt = Date.now();
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
-}
 
 function normalizeIds(value: unknown, normalizeId: (value: string) => string): string[] {
   if (!Array.isArray(value)) return [];
@@ -150,20 +109,12 @@ function mergeIds(primary: string[], secondary: string[], normalizeId: (value: s
 export function useCollectionChecklistProgress(
   options: CollectionChecklistProgressOptions
 ): CollectionChecklistProgressState {
-  const [session, setSession] = useState(sessionState);
+  const session = useClientSession();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const changeVersionRef = useRef(0);
   const pendingPersistRef = useRef(false);
   const checkedRef = useRef(checked);
   const normalizeId = options.normalizeId ?? defaultNormalizeId;
-
-  useEffect(() => {
-    sessionListeners.add(setSession);
-    void fetchSession(true);
-    return () => {
-      sessionListeners.delete(setSession);
-    };
-  }, []);
 
   useEffect(() => {
     checkedRef.current = checked;

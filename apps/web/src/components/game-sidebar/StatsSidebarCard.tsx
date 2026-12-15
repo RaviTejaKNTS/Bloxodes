@@ -19,7 +19,9 @@ type StatsSidebarCardProps = {
   initialPlaying: number | null;
 };
 
-/** Minimal outlined stats block. SSR shows the cached values; the island refreshes live (60s). */
+const REFRESH_INTERVAL_MS = 5 * 60_000;
+
+/** Minimal outlined stats block. SSR shows the cached values; a visible tab refreshes them every 5 minutes. */
 export function StatsSidebarCard({ universeId, gameName, slug, initialRank, initialPlaying }: StatsSidebarCardProps) {
   const [rank, setRank] = useState(initialRank);
   const [playing, setPlaying] = useState(initialPlaying);
@@ -27,6 +29,7 @@ export function StatsSidebarCard({ universeId, gameName, slug, initialRank, init
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch(`/api/stats/games/${universeId}`);
         if (!res.ok) return;
@@ -39,8 +42,7 @@ export function StatsSidebarCard({ universeId, gameName, slug, initialRank, init
         // keep cached values
       }
     };
-    void load();
-    const id = window.setInterval(load, 60000);
+    const id = window.setInterval(load, REFRESH_INTERVAL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -62,7 +64,7 @@ export function StatsSidebarCard({ universeId, gameName, slug, initialRank, init
 
   const className = "block px-2 py-2 text-center transition-opacity hover:opacity-80";
   return slug ? (
-    <Link href={`/stats/games/${slug}`} className={className}>
+    <Link href={`/stats/games/${slug}`} prefetch={false} className={className}>
       {body}
     </Link>
   ) : (

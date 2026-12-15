@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Clock, HelpCircle } from "lucide-react";
+import { useClientSession } from "@/lib/auth/client-session";
 import { DEFAULT_QUIZ_PROGRESS, ROBLOX_QUIZZES } from "@/lib/engagement/config";
 import { loadQuizProgressIndex, type QuizProgressState } from "@/lib/quiz-progress-client";
 import { ContentCard } from "@/components/ContentCard";
@@ -32,9 +33,16 @@ export function QuizCard({
   titleAs
 }: QuizCardProps) {
   const [progressState, setProgressState] = useState<QuizProgressState>({ status: "loading" });
+  const session = useClientSession();
   const normalizedCode = code.trim().toLowerCase();
 
   useEffect(() => {
+    if (session.status !== "ready") return;
+    if (!session.signedIn) {
+      setProgressState({ status: "signed-out" });
+      return;
+    }
+
     let cancelled = false;
     void loadQuizProgressIndex(progressEndpoint).then((state) => {
       if (!cancelled) setProgressState(state);
@@ -43,7 +51,7 @@ export function QuizCard({
     return () => {
       cancelled = true;
     };
-  }, [progressEndpoint]);
+  }, [progressEndpoint, session.status, session.signedIn]);
 
   const progress = progressState.status === "ready" ? progressState.progress.get(normalizedCode) ?? null : null;
   const hasCompleted = Boolean(

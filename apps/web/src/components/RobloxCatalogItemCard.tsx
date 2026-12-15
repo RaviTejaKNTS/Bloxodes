@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { CopyCodeButton } from "@/components/CopyCodeButton";
+import { RobloxCatalogItemImage } from "@/components/RobloxCatalogItemImage";
 
 export type RobloxCatalogItemCardItem = {
   asset_id: number;
@@ -92,7 +92,6 @@ export function RobloxCatalogItemCard({
   categoryLabelMode = "avatar",
   nameHeadingLevel = "h2"
 }: Props) {
-  const hasThumbnail = Boolean(item.thumbnail_url);
   const creatorName = item.creator_name?.trim() || "Unknown creator";
   const favoriteCount = typeof item.favorite_count === "number" ? item.favorite_count : 0;
   const isLimited = item.is_limited || item.is_limited_unique;
@@ -105,24 +104,7 @@ export function RobloxCatalogItemCard({
     <article className="group flex h-full flex-col overflow-hidden rounded-lg border border-border/70 bg-surface transition duration-200 hover:border-accent/55">
       <div className="flex flex-1 flex-col">
         <div className="relative aspect-square w-full overflow-hidden border-b border-border/60 bg-background/70">
-          {hasThumbnail ? (
-            <Image
-              src={item.thumbnail_url!}
-              alt={item.name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              className="object-contain p-3"
-              unoptimized
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-muted/50" aria-hidden>
-              <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
-                <path d="m8 15 2.6-2.6a1.4 1.4 0 0 1 2 0L16 15" />
-                <path d="M9 9.5h.01" />
-              </svg>
-            </div>
-          )}
+          <RobloxCatalogItemImage src={item.thumbnail_url} alt={item.name} />
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background/85 via-background/25 to-transparent" />
           <div className="absolute left-2 top-2">
             <div className="inline-flex rounded-md bg-black/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm">

@@ -15,7 +15,7 @@ import { GtaInteractiveMap } from "@/components/gta/GtaInteractiveMap";
 import { GtaMapGuide } from "@/components/gta/GtaMapGuide";
 import { getGtaInteractiveMapDefinition } from "@/lib/gta-interactive-map-registry";
 import { getGtaInteractiveMapPageData } from "@/lib/gta-interactive-maps";
-import { breadcrumbJsonLd, buildAlternates, SITE_NAME, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, buildAlternates, SITE_NAME, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 
 
 type PageProps = { params: Promise<{ slug: string }> };
@@ -39,7 +39,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 function structuredData(data: NonNullable<Awaited<ReturnType<typeof getGtaInteractiveMapPageData>>>, image: string | null | undefined, landingPath: string) {
   const { config, layers, guides, hubTitle } = data;
-  const canonical = SITE_URL + config.route;
   const listItems = [
     ...layers.filter((layer) => layer.collectionCode && layer.guideUrl).map((layer) => ({
       name: layer.label,
@@ -99,7 +98,7 @@ export default async function GtaInteractiveMapPage({ params }: PageProps) {
 
   return (
     <div className="gta-map-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <GtaMapGuide map={<MapViewport><GtaInteractiveMap map={data} /></MapViewport>} canonicalPath={data.config.route} title={data.config.mapTitle} heading={"About " + data.config.title}>
         <p>{data.config.description}</p>
         <p>{data.config.mappedPointCount.toLocaleString()} locations span {data.layers.length} map layers.</p>

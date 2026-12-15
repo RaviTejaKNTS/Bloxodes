@@ -1399,48 +1399,6 @@ function PipsVisual({ payload }: { payload: AnyRecord }) {
   );
 }
 
-function zipEdgeKey(from: number, to: number) {
-  return [from, to].sort((a, b) => a - b).join("-");
-}
-
-function zipWallEdges(value: unknown, gridSize: number) {
-  const edges = new Set<string>();
-  if (!Array.isArray(value) || gridSize <= 0) return edges;
-
-  function addDirectionalWall(cell: number, direction: string) {
-    const normalized = direction.toLowerCase();
-    const { row, col } = coordFromCell(cell, gridSize);
-    let neighbor: number | null = null;
-    if ((normalized === "right" || normalized === "r" || normalized === "east") && col < gridSize - 1) neighbor = cell + 1;
-    if ((normalized === "left" || normalized === "l" || normalized === "west") && col > 0) neighbor = cell - 1;
-    if ((normalized === "down" || normalized === "bottom" || normalized === "d" || normalized === "south") && row < gridSize - 1) neighbor = cell + gridSize;
-    if ((normalized === "up" || normalized === "top" || normalized === "u" || normalized === "north") && row > 0) neighbor = cell - gridSize;
-    if (neighbor !== null) edges.add(zipEdgeKey(cell, neighbor));
-  }
-
-  value.forEach((wall) => {
-    if (Array.isArray(wall)) {
-      const first = asNumber(wall[0]);
-      const second = asNumber(wall[1]);
-      if (first !== null && second !== null) edges.add(zipEdgeKey(first, second));
-      return;
-    }
-
-    const row = asRecord(wall);
-    const from = asNumber(row.from ?? row.source ?? row.cell ?? row.cellIndex ?? row.start);
-    const to = asNumber(row.to ?? row.target ?? row.neighbor ?? row.end);
-    if (from !== null && to !== null) {
-      edges.add(zipEdgeKey(from, to));
-      return;
-    }
-
-    const direction = asString(row.direction ?? row.side ?? row.wall);
-    if (from !== null && direction) addDirectionalWall(from, direction);
-  });
-
-  return edges;
-}
-
 function ZipVisual({ payload }: { payload: AnyRecord }) {
   const gridSize = asNumber(payload.gridSize) ?? 0;
   const solution = asNumberArray(payload.solution);

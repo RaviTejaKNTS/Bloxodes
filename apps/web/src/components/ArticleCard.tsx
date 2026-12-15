@@ -6,9 +6,11 @@ import { ContentCard } from "@/components/ContentCard";
 
 type ArticleCardProps = {
   article: ArticleWithRelations & { slug: string };
+  /** Load the cover first when the card is above the fold. */
+  priority?: boolean;
 };
 
-export function ArticleCard({ article }: ArticleCardProps) {
+export function ArticleCard({ article, priority }: ArticleCardProps) {
   const universeLabel = article.game_title ?? article.universe?.display_name ?? article.universe?.name ?? "Roblox";
   const updatedLabel = new Date(article.updated_at).toLocaleDateString("en-US", {
     month: "short",
@@ -27,7 +29,7 @@ export function ArticleCard({ article }: ArticleCardProps) {
       eyebrow={universeLabel}
       title={article.title}
       titleClassName="line-clamp-none text-[1rem] leading-snug tracking-[-0.01em]"
-      image={{ src: article.cover_image, alt: article.title, ratio: "16:9" }}
+      image={{ src: article.cover_image, alt: article.title, ratio: "16:9", priority }}
       imageFallback={
         <div className="absolute inset-0 grid place-items-center bg-surface-muted px-4 text-center text-muted">
           <span className="line-clamp-2 text-base font-semibold text-foreground/80">

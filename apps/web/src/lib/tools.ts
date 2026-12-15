@@ -3,6 +3,7 @@ import { resolveModifiedAt } from "@/lib/content-dates";
 import { gameImageUrl, resolveGameCoverImage, resolveGameThumbnailImage } from "@/lib/game-images";
 import { getMinecraftToolCover } from "@/lib/minecraft-tools/covers";
 import { publicContentCache } from "@/lib/public-content-cache";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export type ToolFaqEntry = { q: string; a: string };
@@ -42,7 +43,8 @@ const TOOL_INDEX_FIELDS_VIEW =
 const TOOL_INDEX_FIELDS_BASE =
   "id, code, title, seo_title, meta_description, intro_md, thumb_url, universe_id, published_at, created_at, updated_at, universe:roblox_universes(icon_url, thumbnail_urls, display_name, name)";
 
-export async function getToolContent(code: string): Promise<ToolContent | null> {
+/** Metadata and the page read the same tool, so one render loads it once. */
+export const getToolContent = requestCache(async (code: string): Promise<ToolContent | null> => {
   const supabase = supabaseAdmin();
   const { data, error } = await supabase
     .from("tools_view")
@@ -73,7 +75,7 @@ export async function getToolContent(code: string): Promise<ToolContent | null> 
   }
 
   return (fallback as ToolContent) ?? null;
-}
+});
 
 export async function getToolContentWithDevFallback(code: string): Promise<ToolContent | null> {
   const publishedTool = await getToolContent(code);
@@ -141,23 +143,44 @@ function toolTimestampOf(value?: string | null): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+const TOOL_READ_PAGE_SIZE = 500;
+
+async function readAllPages<T>(
+  readPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0;; offset += TOOL_READ_PAGE_SIZE) {
+    const { data, error } = await readPage(offset, offset + TOOL_READ_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < TOOL_READ_PAGE_SIZE) return rows;
+  }
+}
+
 async function fetchPublishedNonRobloxTools(): Promise<ToolDirectoryEntry[]> {
   const db = supabaseAdmin();
   const now = new Date().toISOString();
-  const games: GameRootRow[] = [];
-
-  for (let offset = 0;; offset += 500) {
-    const { data, error } = await db
+  // Both reads start together. Tools of hidden games are dropped below, where
+  // the list of visible games is known.
+  const [games, toolRows] = await Promise.all([
+    readAllPages<GameRootRow>((from, to) => db
       .from("games")
       .select("id,namespace,parent_id,title,cover_image,hero_image")
       .eq("is_published", true)
       .or(`published_at.is.null,published_at.lte.${now}`)
       .order("id")
-      .range(offset, offset + 499);
-    if (error) throw error;
-    games.push(...((data ?? []) as GameRootRow[]));
-    if (!data || data.length < 500) break;
-  }
+      .range(from, to)),
+    readAllPages<GameToolRow>((from, to) => db
+      .from("game_tool_pages_view")
+      .select(
+        "id,game_id,namespace,slug,code,title,seo_title,meta_description,intro_md,thumb_url,canonical_path,published_at,created_at,updated_at,content_updated_at"
+      )
+      .eq("is_published", true)
+      .or(`published_at.is.null,published_at.lte.${now}`)
+      .order("id")
+      .range(from, to))
+  ]);
 
   const rootByNamespace = new Map<string, GameRootRow>();
   for (const game of games) {
@@ -166,30 +189,12 @@ async function fetchPublishedNonRobloxTools(): Promise<ToolDirectoryEntry[]> {
     }
   }
 
-  const visibleGames = games.filter((game) => game.namespace !== "roblox" && rootByNamespace.has(game.namespace));
-  if (!visibleGames.length) return [];
-
-  const gameById = new Map(visibleGames.map((game) => [game.id, game]));
-  const ids = visibleGames.map((game) => game.id);
-  const rows: GameToolRow[] = [];
-
-  for (let start = 0; start < ids.length; start += 100) {
-    for (let offset = 0;; offset += 500) {
-      const { data, error } = await db
-        .from("game_tool_pages_view")
-        .select(
-          "id,game_id,namespace,slug,code,title,seo_title,meta_description,intro_md,thumb_url,canonical_path,published_at,created_at,updated_at,content_updated_at"
-        )
-        .in("game_id", ids.slice(start, start + 100))
-        .eq("is_published", true)
-        .or(`published_at.is.null,published_at.lte.${now}`)
-        .order("id")
-        .range(offset, offset + 499);
-      if (error) throw error;
-      rows.push(...((data ?? []) as GameToolRow[]));
-      if (!data || data.length < 500) break;
-    }
-  }
+  const gameById = new Map(
+    games
+      .filter((game) => game.namespace !== "roblox" && rootByNamespace.has(game.namespace))
+      .map((game) => [game.id, game])
+  );
+  const rows = toolRows.filter((row) => gameById.has(row.game_id));
 
   return rows
     .filter((row) => Boolean(row.canonical_path?.trim()) && Boolean(row.title?.trim()))

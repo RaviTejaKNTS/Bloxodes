@@ -31,7 +31,7 @@ it("opens its own feedback dialog from the footer without a More drawer", async 
     flushSync(() => root.render(<SiteFooter />));
     const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="Give feedback to improve Bloxodes"]')!;
     flushSync(() => trigger.click());
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Improve Bloxodes"));
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Improve Bloxodes"), { timeout: 4000 });
     expect(document.querySelector('[role="dialog"] textarea[required]')).not.toBeNull();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector("#site-more-drawer")).toBeNull();

@@ -45,6 +45,8 @@ export async function getSharedGameTopNavContext(
   const basePath = gameTopNavBasePath(path);
   if (!basePath) return null;
   const route = articleGame?.namespace && articleGame.gameId ? null : await getLiveSiteRoute(basePath);
+  // Undefined means the registry could not be read, which is not the same as a page without a bar.
+  if (route === undefined) throw new Error("Site route read failed");
   const gameId = articleGame?.namespace ? articleGame.gameId : route?.source === "game" ? route.game_id : null;
   if (!gameId) return null;
   const data = await readGameNav(gameId);

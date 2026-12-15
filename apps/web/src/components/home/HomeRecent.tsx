@@ -88,7 +88,7 @@ export function HomeRecent({ checklistTotals }: { checklistTotals: Record<string
               )}
             >
               <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border/50 bg-surface-muted">
-                <CardImage src={page.image} alt="" fallback="/android-chrome-192x192.png" />
+                <CardImage src={page.image} alt="" fallback="/android-chrome-192x192.png" maxWidth={80} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">

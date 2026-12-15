@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveWikiGameRoute } from "@/components/games/routes/wiki-route";
 export const revalidate = 3600;
 
 // An empty list makes Next cache each page for `revalidate` seconds the first
@@ -10,12 +10,12 @@ export async function generateStaticParams() {
 }
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
- const route = await resolvePageTypeGameRoute(`/games/${(await params).slug}`);
+ const route = await resolveWikiGameRoute(`/games/${(await params).slug}`);
  if (!route) notFound();
  return route.metadata();
 }
 export default async function Page({ params }: Props) {
- const route = await resolvePageTypeGameRoute(`/games/${(await params).slug}`);
+ const route = await resolveWikiGameRoute(`/games/${(await params).slug}`);
  if (!route) notFound();
  return route.render();
 }

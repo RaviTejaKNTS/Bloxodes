@@ -1,5 +1,5 @@
 import { getWikiCollectionFallbackImage } from "@/lib/game-collection-images";
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveCollectionGameRoute } from "@/components/games/routes/collection-route";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "@/styles/article-content.css";
@@ -21,13 +21,11 @@ import type { GameDatasetPreparedCollection } from "@/app/(site)/wiki/collection
 import { renderRobloxCollectionChecklistPage } from "@/components/wiki/RobloxCollectionChecklistPage";
 import {
   getGrowGardenCollectionConfig,
-  getPreparedGrowGardenCollectionPageCount,
   loadPreparedGrowGardenCollection,
   renderGrowGardenCollectionPage
 } from "@/app/(site)/wiki/collections/games/grow-a-garden";
 import {
   getTheForgeCollectionConfig,
-  getPreparedTheForgeCollectionPageCount,
   loadPreparedTheForgeCollection,
   renderTheForgeCollectionPage
 } from "@/app/(site)/wiki/collections/games/the-forge";
@@ -177,7 +175,7 @@ export async function generateWikiCollectionMetadata({
     : null;
 
   if (!page) {
-    const gameRoute = await resolvePageTypeGameRoute(`/wiki/${slug}/${collection}${currentPage > 1 ? `/page/${currentPage}` : ""}`);
+    const gameRoute = await resolveCollectionGameRoute(`/wiki/${slug}/${collection}${currentPage > 1 ? `/page/${currentPage}` : ""}`);
     if (gameRoute) return gameRoute.metadata();
 
     notFound();
@@ -240,7 +238,7 @@ export async function renderWikiCollectionPage({
 }) {
   const context = await resolveContext(slug, collection);
   if (!context) {
-    const gameRoute = await resolvePageTypeGameRoute(`/wiki/${slug}/${collection}${currentPage > 1 ? `/page/${currentPage}` : ""}`);
+    const gameRoute = await resolveCollectionGameRoute(`/wiki/${slug}/${collection}${currentPage > 1 ? `/page/${currentPage}` : ""}`);
     if (gameRoute) return gameRoute.render();
 
     notFound();
@@ -310,20 +308,4 @@ export async function renderWikiCollectionPage({
     currentPage,
     prepared
   });
-}
-
-export async function getWikiCollectionPageCount(wikiSlug: string, collectionSlug: string): Promise<number> {
-  const context = await resolveContext(wikiSlug, collectionSlug);
-  if (!context) return 1;
-
-  if (context.kind === "generic") {
-    if (context.page.page_type === "collectible") return 1;
-    return context.prepared.totalPages;
-  }
-
-  if (context.kind === "grow-a-garden") {
-    return getPreparedGrowGardenCollectionPageCount(context.config);
-  }
-
-  return getPreparedTheForgeCollectionPageCount(context.config);
 }

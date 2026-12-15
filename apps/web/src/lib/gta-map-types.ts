@@ -1,5 +1,3 @@
-export const GTA5_MAP_PATH = "/gta/maps/gta5";
-
 export const GTA5_MAP_LAYERS = [
   { slug: "spaceship-parts", label: "Spaceship parts", shortLabel: "Parts", color: "#a38be4", group: "Collectibles", count: 50 },
   { slug: "letter-scraps", label: "Letter scraps", shortLabel: "Letters", color: "#df9a6c", group: "Collectibles", count: 50 },
