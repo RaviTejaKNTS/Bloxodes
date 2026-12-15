@@ -44,14 +44,16 @@ export function QuizCard({
     }
 
     let cancelled = false;
-    void loadQuizProgressIndex(progressEndpoint).then((state) => {
+    // Never leave another account's score up while this one loads.
+    setProgressState((current) => (current.status === "loading" ? current : { status: "loading" }));
+    void loadQuizProgressIndex(progressEndpoint, session.userId).then((state) => {
       if (!cancelled) setProgressState(state);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [progressEndpoint, session.status, session.signedIn]);
+  }, [progressEndpoint, session.status, session.signedIn, session.userId]);
 
   const progress = progressState.status === "ready" ? progressState.progress.get(normalizedCode) ?? null : null;
   const hasCompleted = Boolean(

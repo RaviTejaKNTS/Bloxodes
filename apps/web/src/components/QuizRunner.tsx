@@ -14,9 +14,11 @@ import {
   type QuizAttemptQuestion,
   type QuizDifficulty
 } from "@/lib/quiz-attempts";
+import { fetchAccountProgress } from "@/lib/progress-account-client";
 import { trackUmamiEvent } from "@/lib/umami";
 
-const STORAGE_VERSION = 1;
+// Version 1 did not say whose attempt it held, so it is never restored.
+const STORAGE_VERSION = 2;
 
 type Difficulty = QuizDifficulty;
 type AttemptQuestion = QuizAttemptQuestion;
@@ -79,17 +81,87 @@ function sanitizeAnswers(
   return result;
 }
 
-function getStorageKey(quizCode: string) {
-  return `quiz:${quizCode}:state:v${STORAGE_VERSION}`;
+/** Each account has its own attempt in the browser, and so does the signed-out visitor. */
+function getStorageKey(quizCode: string, userId: string | null) {
+  return `quiz:${quizCode}:state:v${STORAGE_VERSION}:${userId ? `user:${userId}` : "guest"}`;
 }
 
+type SavedAttempt = Omit<PersistedState, "version" | "attempt"> & { attempt: AttemptQuestion[] };
+
+function readSavedAttempt(storageKey: string, questions: QuizData): SavedAttempt | null {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    const parsed = raw ? (JSON.parse(raw) as PersistedState) : null;
+    if (!parsed || parsed.version !== STORAGE_VERSION || !Array.isArray(parsed.attempt)) return null;
+    const attempt = restoreAttempt(parsed.attempt, questions);
+    if (!attempt) return null;
+    const rawAnswers: Record<string, string> =
+      parsed.answers && typeof parsed.answers === "object" && !Array.isArray(parsed.answers) ? parsed.answers : {};
+    const answers = sanitizeAnswers(rawAnswers, attempt);
+    const answeredCount = Object.keys(answers).length;
+    if (!answeredCount) return null;
+    return {
+      attempt,
+      answers,
+      currentIndex: Math.min(
+        Math.max(Number.isFinite(parsed.currentIndex) ? parsed.currentIndex : 0, 0),
+        Math.max(0, attempt.length - 1)
+      ),
+      showSummary: Boolean(parsed.showSummary && answeredCount === attempt.length),
+      savedAttemptKey: parsed.savedAttemptKey ?? null
+    };
+  } catch {
+    // Storage is blocked or holds something invalid.
+    return null;
+  }
+}
+
+function removeSavedAttempt(storageKey: string) {
+  try {
+    window.localStorage.removeItem(storageKey);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+/**
+ * Gives every account its own run. When another account takes over, the run on screen is thrown away
+ * with its answers and score, and the new account starts from its own saved attempt.
+ */
 export function QuizRunner(props: QuizRunnerProps) {
-  const { quizCode, questions } = props;
+  const session = useClientSession();
+  // `owner` is undefined before the first answer. It stays the same while the session is checked again.
+  const [run, setRun] = useState<{ id: number; owner: string | null | undefined }>({ id: 0, owner: undefined });
+
+  if (session.status === "ready" && run.owner !== session.userId) {
+    // The first answer keeps the quiz from the server on screen.
+    setRun({ id: run.owner === undefined ? run.id : run.id + 1, owner: session.userId });
+  }
+
+  return (
+    <QuizRun
+      key={run.id}
+      {...props}
+      owner={run.owner}
+      sessionReady={session.status === "ready"}
+      allowDeepLink={run.id === 0}
+    />
+  );
+}
+
+type QuizRunProps = QuizRunnerProps & {
+  owner: string | null | undefined;
+  sessionReady: boolean;
+  /** The answer in the link was given before an account switch, so a later run must not count it. */
+  allowDeepLink: boolean;
+};
+
+function QuizRun(props: QuizRunProps) {
+  const { quizCode, questions, owner, sessionReady, allowDeepLink } = props;
   const { progressEndpoint } = props.progress ?? DEFAULT_QUIZ_PROGRESS;
   const initialAttempt = props.initialAttempt ?? [];
   const heroImage = props.heroImage ?? null;
   const heroAlt = props.heroAlt ?? null;
-  const session = useClientSession();
   const [progressStatus, setProgressStatus] = useState<"idle" | "loading" | "ready">("idle");
   const [seenQuestionIds, setSeenQuestionIds] = useState<string[]>([]);
   const [attempt, setAttempt] = useState<AttemptQuestion[]>(() => initialAttempt);
@@ -98,19 +170,17 @@ export function QuizRunner(props: QuizRunnerProps) {
   const [showSummary, setShowSummary] = useState(false);
   const [savedAttemptKey, setSavedAttemptKey] = useState<string | null>(null);
   const lastSavedAttempt = useRef<string | null>(null);
-  const storageKey = useMemo(() => getStorageKey(quizCode), [quizCode]);
+  const storageKey = useMemo(() => getStorageKey(quizCode, owner ?? null), [quizCode, owner]);
   const initializedStorageKey = useRef<string | null>(null);
   const [restoredStorageKey, setRestoredStorageKey] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadProgress() {
+    async function loadProgress(userId: string) {
       setProgressStatus("loading");
       try {
-        const res = await fetch(`${progressEndpoint}?code=${encodeURIComponent(quizCode)}`, {
-          credentials: "include"
-        });
+        const res = await fetchAccountProgress(`${progressEndpoint}?code=${encodeURIComponent(quizCode)}`, userId);
         if (!res.ok) {
           if (!cancelled) {
             setSeenQuestionIds([]);
@@ -131,14 +201,9 @@ export function QuizRunner(props: QuizRunnerProps) {
       }
     }
 
-    if (session.status === "ready" && session.userId) {
-      void loadProgress();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    if (session.status === "ready" && !session.userId) {
+    if (owner) {
+      void loadProgress(owner);
+    } else if (owner === null) {
       setSeenQuestionIds([]);
       setProgressStatus("ready");
     }
@@ -146,9 +211,9 @@ export function QuizRunner(props: QuizRunnerProps) {
     return () => {
       cancelled = true;
     };
-  }, [session.status, session.userId, quizCode, progressEndpoint]);
+  }, [owner, quizCode, progressEndpoint]);
 
-  const readyToStart = session.status === "ready" && progressStatus === "ready";
+  const readyToStart = sessionReady && progressStatus === "ready";
   const canInteract = readyToStart;
 
   const startNewAttempt = useCallback(() => {
@@ -167,9 +232,9 @@ export function QuizRunner(props: QuizRunnerProps) {
     initializedStorageKey.current = storageKey;
     setRestoredStorageKey(storageKey);
 
-    const queryStartAnswerOptionId =
-      props.startAnswerOptionId ??
-      (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("qa") || undefined : undefined);
+    const queryStartAnswerOptionId = allowDeepLink
+      ? props.startAnswerOptionId ?? (new URLSearchParams(window.location.search).get("qa") || undefined)
+      : undefined;
 
     if (queryStartAnswerOptionId && initialAttempt.length) {
       const first = initialAttempt[0];
@@ -184,47 +249,22 @@ export function QuizRunner(props: QuizRunnerProps) {
       }
     }
 
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(storageKey);
-        const parsed = raw ? (JSON.parse(raw) as PersistedState) : null;
-        if (parsed && parsed.version === STORAGE_VERSION && Array.isArray(parsed.attempt)) {
-          const restoredAttempt = restoreAttempt(parsed.attempt, questions);
-          if (restoredAttempt) {
-            const rawAnswers =
-              parsed.answers && typeof parsed.answers === "object" && !Array.isArray(parsed.answers)
-                ? (parsed.answers as Record<string, string>)
-                : {};
-            const restoredAnswers = sanitizeAnswers(rawAnswers, restoredAttempt);
-            const answeredCount = Object.keys(restoredAnswers).length;
-            const total = restoredAttempt.length;
-            const restoredShowSummary = Boolean(parsed.showSummary && answeredCount === total);
-            if (answeredCount > 0 || restoredShowSummary) {
-              const safeIndex = Math.min(
-                Math.max(Number.isFinite(parsed.currentIndex) ? parsed.currentIndex : 0, 0),
-                Math.max(0, total - 1)
-              );
-              setAttempt(restoredAttempt);
-              setAnswers(restoredAnswers);
-              setCurrentIndex(safeIndex);
-              setShowSummary(restoredShowSummary);
-              setSavedAttemptKey(parsed.savedAttemptKey ?? null);
-              if (parsed.savedAttemptKey) {
-                lastSavedAttempt.current = parsed.savedAttemptKey;
-              }
-              return;
-            }
-
-            try {
-              window.localStorage.removeItem(storageKey);
-            } catch {
-              // ignore storage failures
-            }
-          }
-        }
-      } catch {
-        // Ignore invalid stored state
-      }
+    const accountAttempt = readSavedAttempt(storageKey, questions);
+    // The first account that signs in takes over what the signed-out visitor was answering.
+    const guestAttempt = owner ? readSavedAttempt(getStorageKey(quizCode, null), questions) : null;
+    const saved = guestAttempt && (!accountAttempt || (accountAttempt.showSummary && !guestAttempt.showSummary))
+      ? guestAttempt
+      : accountAttempt;
+    if (saved) {
+      // Moved, not copied, so the next account can't take it too.
+      if (saved === guestAttempt) removeSavedAttempt(getStorageKey(quizCode, null));
+      setAttempt(saved.attempt);
+      setAnswers(saved.answers);
+      setCurrentIndex(saved.currentIndex);
+      setShowSummary(saved.showSummary);
+      setSavedAttemptKey(saved.savedAttemptKey ?? null);
+      lastSavedAttempt.current = saved.savedAttemptKey ?? null;
+      return;
     }
 
     if (initialAttempt.length && seenQuestionIds.length === 0) {
@@ -238,7 +278,7 @@ export function QuizRunner(props: QuizRunnerProps) {
     }
 
     startNewAttempt();
-  }, [readyToStart, startNewAttempt, questions, storageKey, initialAttempt, seenQuestionIds.length, props.startAnswerOptionId]);
+  }, [readyToStart, startNewAttempt, questions, quizCode, owner, storageKey, initialAttempt, seenQuestionIds.length, props.startAnswerOptionId, allowDeepLink]);
 
   const currentQuestion = attempt[currentIndex] ?? null;
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : null;
@@ -281,12 +321,10 @@ export function QuizRunner(props: QuizRunnerProps) {
       total: totalQuestions
     });
 
-    if (!session.userId) return;
+    if (!owner) return;
 
-    void fetch(progressEndpoint, {
+    void fetchAccountProgress(progressEndpoint, owner, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({
         code: quizCode,
         questionIds: merged,
@@ -294,8 +332,8 @@ export function QuizRunner(props: QuizRunnerProps) {
         total: totalQuestions,
         breakdown
       })
-    });
-  }, [showSummary, session.userId, attempt, quizCode, totalCorrect, totalQuestions, breakdown, seenQuestionIds, progressEndpoint]);
+    }).catch(() => undefined);
+  }, [showSummary, owner, attempt, quizCode, totalCorrect, totalQuestions, breakdown, seenQuestionIds, progressEndpoint]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -303,11 +341,7 @@ export function QuizRunner(props: QuizRunnerProps) {
     if (!attempt.length || restoredStorageKey !== storageKey) return;
 
     if (answeredCount === 0) {
-      try {
-        window.localStorage.removeItem(storageKey);
-      } catch {
-        // ignore storage failures
-      }
+      removeSavedAttempt(storageKey);
       return;
     }
 
@@ -345,23 +379,12 @@ export function QuizRunner(props: QuizRunnerProps) {
   };
 
   const handleRestart = () => {
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.removeItem(storageKey);
-      } catch {
-        // ignore storage failures
-      }
-    }
+    removeSavedAttempt(storageKey);
     startNewAttempt();
   };
 
   const handleReloadQuiz = () => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {
-      // ignore storage failures
-    }
+    removeSavedAttempt(storageKey);
     window.location.reload();
   };
 

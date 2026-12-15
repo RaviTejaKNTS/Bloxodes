@@ -165,10 +165,19 @@ function CommentAvatar({ author }: { author: CommentEntry["author"] }) {
   );
 }
 
-export function CommentsClient({ entityType, entityId, initialComments }: CommentsClientProps) {
+export function CommentsClient(props: CommentsClientProps) {
+  const { status, signedIn, userId } = useClientSession();
+  // Discard drafts and pending responses when another account takes over.
+  return <AccountComments key={userId ?? status} {...props} sessionStatus={status} signedIn={signedIn} userId={userId} />;
+}
+
+function AccountComments({ entityType, entityId, initialComments, sessionStatus, signedIn, userId }: CommentsClientProps & {
+  sessionStatus: "loading" | "ready";
+  signedIn: boolean;
+  userId: string | null;
+}) {
   const [loginHref, setLoginHref] = useState("/login");
   const [comments, setComments] = useState<CommentEntry[]>(initialComments);
-  const { status: sessionStatus, signedIn } = useClientSession();
   const [session, setSession] = useState<SessionState>({ status: "loading", user: null });
   const [newBody, setNewBody] = useState("");
   const [guestName, setGuestName] = useState("");
@@ -204,7 +213,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
         const res = await fetch("/api/comments/session");
         const payload = await res.json();
         if (!isActive) return;
-        setSession({ status: "ready", user: payload?.user ?? null });
+        setSession({ status: "ready", user: payload?.user?.id === userId ? payload.user : null });
       } catch {
         if (!isActive) return;
         setSession({ status: "ready", user: null });
@@ -215,7 +224,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
     return () => {
       isActive = false;
     };
-  }, [sessionStatus, signedIn]);
+  }, [sessionStatus, signedIn, userId]);
 
   const commentTree = useMemo(() => buildTree(comments), [comments]);
   const commentCount = comments.length;
@@ -230,7 +239,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
     guestEmailTrimmed.split("@")[1]?.includes(".");
   const isAuthenticated = Boolean(session.user);
   const guestInfoValid = guestNameValid && guestEmailValid;
-  const canSubmit = !isSubmitting && (isAuthenticated || guestInfoValid);
+  const canSubmit = session.status === "ready" && !isSubmitting && (isAuthenticated || guestInfoValid);
 
   function resetReplyForm() {
     setActiveReplyId(null);
@@ -319,6 +328,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
         entityType,
         entityId,
         parentId,
+        expectedUserId: session.user?.id ?? null,
         body: trimmed
       };
       if (!session.user) {

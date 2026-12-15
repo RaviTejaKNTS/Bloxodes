@@ -39,9 +39,9 @@ describe("GTA checklist contracts", () => {
   it("uses the same authenticated progress protocol with a namespaced GTA key", async () => {
     const fetcher = vi.fn(async (..._args: Parameters<typeof fetch>) => new Response(JSON.stringify({ checkedIds: ["leaf"] })));
     vi.stubGlobal("fetch", fetcher);
-    expect(await loadAccountChecklistProgress("gta:gta-5")).toEqual(["leaf"]);
+    expect(await loadAccountChecklistProgress("gta:gta-5", "player")).toEqual(["leaf"]);
     expect(fetcher.mock.calls[0]?.[0]).toBe("/api/checklists/progress?slug=gta%3Agta-5");
-    expect(await saveAccountChecklistProgress("gta:gta-5", ["leaf"])).toBe(true);
+    expect(await saveAccountChecklistProgress("gta:gta-5", ["leaf"], "player")).toBe(true);
   });
   it("has discoverable navigation and matching publish/purge tags", () => {
     expect(resolveSearchScope("/checklists/gta-5", {}, [{ namespace: "gta", title: "GTA", href: "/games/gta", image: "/cover.webp", pages: [{ kind: "checklist", gameId: "gta5", title: "Checklist", href: "/checklists/gta-5" }] }]).scope).toBe("games");

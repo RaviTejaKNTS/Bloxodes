@@ -39,6 +39,13 @@ beforeEach(() => {
   mocks.admin.mockReturnValue({ from: vi.fn().mockReturnValue(query) });
 });
 
+it.each([null, "previous-account"])("rejects a stale comment identity (%s) before writing", async expectedUserId => {
+  mocks.user.mockResolvedValue({ id });
+  const response = await POST(request("POST", { entityType: "code", entityId: id, body: "Thanks!", expectedUserId }));
+  expect(response.status).toBe(409);
+  expect(mocks.admin).not.toHaveBeenCalled();
+});
+
 describe("comment mutation link rejection", () => {
   it.each([
     { body: "site.com", guestName: "Player" },

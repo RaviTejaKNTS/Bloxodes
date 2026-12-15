@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "./auth/session-user";
 import { supabaseAdmin } from "./supabase";
+import { rejectOtherAccount } from "./progress-account";
 import { isTrustedMutationOrigin } from "./security/request";
 import { checkRateLimit } from "./security/rate-limit";
 import { parseGameQuizData } from "./game-page-data";
@@ -13,6 +14,8 @@ export async function handleGameQuizProgress(request: Request, namespace: string
   try {
     const user = await getSessionUser();
     if (!user) return json({error:"Unauthorized"},401);
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
     const payload = request.method === "GET" ? null : await request.json().catch(()=>null);
     const code = request.method === "GET" ? new URL(request.url).searchParams.get("code") : payload?.code;
     const sb = supabaseAdmin();

@@ -8,6 +8,7 @@ import {
   saveUserCodeProgress,
   updateUserCodeProgress
 } from "@/lib/code-progress";
+import { rejectOtherAccount } from "@/lib/progress-account";
 import { isTrustedMutationOrigin } from "@/lib/security/request";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const slug = normalizeCodeProgressSlug(new URL(request.url).searchParams.get("slug"));
     if (!slug) {
@@ -47,6 +50,8 @@ export async function PUT(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const payload = await request.json().catch(() => ({}));
     const slug = normalizeCodeProgressSlug(payload?.slug);
@@ -75,6 +80,8 @@ export async function PATCH(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const payload = await request.json().catch(() => ({}));
     const slug = normalizeCodeProgressSlug(payload?.slug);
