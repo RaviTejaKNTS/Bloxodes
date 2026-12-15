@@ -137,9 +137,9 @@ const MUSIC_CHARTS: Record<MusicChartKey, {
   trending: {
     activeNav: "trending",
     path: `${BASE_PATH}/trending`,
-    title: "Top 500 Trending Roblox Songs Today",
-    heading: "Top 500 Trending Roblox Songs Today",
-    description: "Up to 500 songs Roblox players are using most today, ranked, each with its ID ready to copy. Updated daily.",
+    title: "Top 500 Trending Roblox Music IDs & Songs Today",
+    heading: "Top 500 Trending Roblox Music IDs & Songs Today",
+    description: "Up to 500 trending Roblox music IDs players are using most today, ranked with copy-ready song codes. Updated daily.",
     breadcrumbLabel: "Trending",
     statLabel: "ranked songs",
     source: null
@@ -666,6 +666,7 @@ function toMusicIdCardSong(song: MusicRow): MusicIdCardSong {
     assetId: song.asset_id,
     title: song.title,
     artist: song.artist,
+    album: song.album,
     genre: song.genre,
     durationLabel: formatDuration(song.duration_seconds),
     thumbnailUrl: buildThumbnailUrl(song),
