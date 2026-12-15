@@ -1,6 +1,6 @@
 # Codes
 
-Last verified: 2026-11-06
+Last verified: 2026-12-15
 
 Roblox codes pages at `/codes/<game-slug>`. Two separate jobs: the Content Factory creates new pages, and the VPS keeps codes on existing pages fresh.
 
@@ -29,19 +29,15 @@ The factory calls these from the MacBook Pro's Bloxodes main checkout through it
 
 `final.json` holds the slug, `name` (the page title: `codes:context`'s clean `game.display_name`; emoji and square brackets are rejected), `universe_id`, `roblox_link`, `source_url` (RobloxDen), `source_url_2` (Beebom, at least one source), the five copy sections (`intro_md`, `redeem_md`, `troubleshoot_md`, `rewards_md`, `find_codes_md`), a 150 to 160 character `meta_description`, `game_display_name`, `interlinking_copy_md` and `social_links`. `social_links` has `discord` (a `discord.gg` or `discord.com/invite` link), `twitter` (`x.com` or `twitter.com`) and `youtube` (`youtube.com` or `youtu.be`), each an HTTPS URL or null. They're the page's only Discord, X and YouTube links: publishing never takes them from the code sources and never keeps an old value, and null clears that link. The Roblox group link still comes from the game's Roblox page. `codes:context` suggests up to 4 related pages; publishing accepts a link to any published codes page with the same developer or genre. Each linked page's `internal_links` count goes up once per page that links it (the credited IDs are stored in `interlinking_ai.credited_page_ids`), so `codes:context` spreads links across pages. The shared steps live in `scripts/shared/code-page-pipeline.ts`.
 
-### Old GitHub workflows
-
-`discover-beebom-codes.yml` and `generate-queue.yml` (Draft Code Page Generation) have no schedule. They're manual only, and the factory run replaces them. `npm run generate` still uses the shared pipeline with its own Claude Code CLI call.
-
 ## Code updates (VPS)
 
 VPS cron runs `refresh:codes` (`scripts/codes/update-codes.ts`) at 00:00, 06:00, 12:00 and 18:00 UTC, with concurrency 6 and a 750 ms batch delay. It scrapes each published page's sources and upserts `codes` through the `upsert_code` RPC (case-insensitive, provider precedence, reactivation).
 
 Each source votes on each code: active, or not working (RobloxDen's `check` badge or any expired list). The vote from the higher provider priority wins (Beebom 3, RobloxDen 2), and a tie counts as not working. A code whose winning vote is not working is set expired even if its stored row has a higher provider priority. A code one source lists as active, with no not-working vote, stays active. If a source fails, codes no source listed are kept, but explicit expired and `check` votes still apply. The decision is `planCodeRefresh` in `apps/web/src/lib/code-refresh-plan.ts`.
 
-## Manual page setup
+## Manual page setup and retirement
 
-Use `bloxodes-code-workflow-runner` and `bloxodes-code-writing`, then publish with `bloxodes-release-e2e` (the `roblox-codes-page` publisher). It sets page copy and source fields only. The refresh worker owns the code rows. To retire a page, publish a payload with `"publish": false` and the page's current copy unchanged (the publisher overwrites every field); the page then returns 404 and leaves the sitemap. Example: `content/releases/retire-dead-codes-pages-20261024`.
+Manual page changes publish through `bloxodes-release-e2e` using the `roblox-codes-page` publisher (`upsert:code-page`). It sets page copy and source fields only. The refresh worker owns the code rows. To retire a page, publish a payload with `"publish": false` and the page's current copy unchanged (the publisher overwrites every field); the page then returns 404 and leaves the sitemap.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # Release
 
-Last verified: 2026-11-16
+Last verified: 2026-12-15
 
 How code and content reach production. GitHub does the checking, building and deploying for code. Content Factory content (Roblox and franchise wikis, articles, codes pages, stats reports) publishes straight to production with its own guarded commands, `content:publish` and `codes:publish`, with no managed-development step: when the production dry run passes, it publishes ([roblox wiki](../content/roblox-wiki.md#publishing), [articles](../content/articles.md#direct-publishing), [codes](../content/codes.md), [stats](../content/stats.md#monthly-reports)). The GitHub content jobs below remain for other selected content. Agents don't run checks or builds locally.
 
@@ -89,7 +89,7 @@ Edge Function code isn't shipped with the web image. `scripts/ops/release-produc
 
 These don't change when code merges:
 
-- **Homelab article runtime:** package with `automation-runtime.yml`, then prepare and install. See [articles](../content/articles.md#runtime-releases).
+- **Homelab automation runtime:** package with `automation-runtime.yml`, then prepare and install (`automation:runtime:prepare` and `automation:runtime:activate`). See [articles](../content/articles.md#runtime-releases).
 - **Stats worker:** build an approved SHA on the VPS, and Northflank rebuilds on worker paths. See [stats](../content/stats.md#the-stats-worker).
 
 ## CI credentials
@@ -97,5 +97,5 @@ These don't change when code merges:
 - All CI runs with `BLOXODES_ENV_PROFILE=process-only`.
 - PR jobs use `MANAGED_DEV_SUPABASE_URL`, `_ANON_KEY`, `_SERVICE_ROLE` and `_ACCESS_TOKEN`.
 - The `production` GitHub environment (only the `production` branch can use it) holds Studio credentials and the four `WIKI_R2_*` keys. Database, media, revalidation, Dokploy and GHCR secrets are repository secrets.
-- `codex-review.yml` gets `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` only in its review job, with no database or deploy credentials. The manual `generate-queue.yml` and `discover-beebom-codes.yml` use the same secret for page copy.
+- `codex-review.yml` gets `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` only in its review job, with no database or deploy credentials.
 - `env/examples/ci.env.example` lists CI-only names.

@@ -1,23 +1,14 @@
 # Roblox wiki and collections
 
-Last verified: 2026-10-21
+Last verified: 2026-12-15
 
 Each Roblox game gets a wiki hub at `/wiki/<game-slug>` and item collections at `/wiki/<game-slug>/<collection-slug>` (pets, weapons, mutations, zones and so on). New games are added every night by a T3 schedule.
 
-Roblox wiki content is built in the [Bloxodes Content Factory](#content-factory), a separate content-only repo. The skills below still work here for manual runs.
+Roblox wiki content is authored in the [Bloxodes Content Factory](#content-factory), a separate content-only repo, and published directly to production through this repo's `content:publish` command.
 
 ## Scheduled run (MacBook Pro, every second day)
 
 The T3 schedule "Bloxodes wiki daily (Content Factory)" runs at 21:00 IST in the factory's root checkout. The factory's `bin/wiki-turn` says whose day it is: on Roblox days (every second day from 2026-11-30, by IST date) it uses the `roblox-wiki-main` skill; on the days between it builds a [franchise wiki](franchise.md#scheduled-run-macbook-pro-every-second-day). It goes down the live top 100 and picks the highest-ranked game with no hub and no [Roblox Wiki Queue](../automation/notion-queues.md) row that passes two game tests: players look things up for it (a wiki, guides, Reddit or YouTube coverage of its items), and it has at least 3 real collections with full rosters in its sources. Competition from other sites is fine. It builds the hub and collections and publishes them as one `roblox-wiki@1` bundle with `content:publish` (see [publishing](#publishing)). New games and collections register themselves in the database, so no code PR is needed. A game that fails the tests gets a `Blocked` row with "Not picked: <reason>" so later runs skip it. After 8 failures, or if a picked game ends up with fewer than 3 collections, the run publishes nothing. The exact rules are in the factory's `roblox-wiki-main` skill.
-
-## Workflow
-
-1. **Suggest and research:** confirm game identity, sources, scope, route and no overlap with production.
-2. **Workspace:** export an existing collection with `npm run export:game-collection-workspace`, or create a new one. The workspace exporters read media directly from R2 using `WIKI_R2_ENDPOINT`, `WIKI_R2_ACCESS_KEY_ID`, `WIKI_R2_SECRET_ACCESS_KEY` and `WIKI_R2_BUCKET`. Each collection lives in ignored `tmp/content-workspace/<game-slug>/collections/<collection-slug>/` with `dataset.json`, `media/`, `final.json` and `runtime-manifest.json`.
-3. **Data:** build the full, source-backed dataset with useful player fields. Approve rows and sections before images.
-4. **Images:** collect and wire images, then review them.
-5. **Write:** write the hub or collection `final.json` with the writing skill and `bloxodes-voice`.
-6. **Publish:** put the approved hub and collections in a `roblox-wiki@1` bundle and publish it with `content:publish`: a production dry run, then the production apply. See [publishing](#publishing).
 
 ## Publishing
 

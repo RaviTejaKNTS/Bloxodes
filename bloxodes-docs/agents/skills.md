@@ -1,6 +1,6 @@
 # Skills
 
-Last verified: 2026-10-19
+Last verified: 2026-12-15
 
 Skills are step-by-step playbooks agents load for a job. They live in `.agents/skills/`, grouped by kind of work. The flat `bloxodes-*` entries at the top of that folder are relative symlinks to the grouped folders, so skill names stay stable. Claude loads the same skills through `.claude/skills/`.
 
@@ -8,23 +8,10 @@ Skills are step-by-step playbooks agents load for a job. They live in `.agents/s
 
 | Folder | Skills |
 | --- | --- |
-| `shared/voice` | `bloxodes-voice`: the house voice for every public word. Every writing skill builds on it. |
-| `shared/routing` | `bloxodes-model-routing`: which stage goes to the `researcher` and which to the `writer` in T3. |
-| `shared/release-and-review` | `bloxodes-release-e2e` (publishing), `bloxodes-article-release-review`, `bloxodes-wiki-release-review`, `bloxodes-simplify-journey-dom` (ad-friendly page layout). |
-| `roblox/articles` | Article suggestions, research, images, writing, runner; tech article writing; tier list writing; best-games research and writing. Monthly Roblox stats reports are built in the Content Factory (`stats-report-main`). |
-| `roblox/wiki-and-collections` | Wiki hub and collection suggestions, research, data, images, writing, refresh and runners. |
-| `roblox/codes` | Codes page writing and runner. |
-| `roblox/catalog` | Catalog research, writing and runner. |
-| `roblox/engagement` | Quizzes and checklists (research, writing, runners) and engagement suggestions. |
-| `roblox/tools` | Tool suggestions, research, writing and runner. |
-| `franchise/planning` | `bloxodes-franchise-plan`: start every new non-Roblox title here. |
-| `franchise/wiki-and-collections` | Franchise wiki and collection skills, the same stages as Roblox. |
-| `franchise/reference-pages` | Maps, quizzes, catalogs and checklists for non-Roblox games. |
-| `franchise/codes`, `franchise/tools` | Non-Roblox codes and tools pages. |
+| `shared/voice` | `bloxodes-voice`: the house voice for every public word. |
+| `shared/release-and-review` | `bloxodes-release-e2e` (production PR and content releases), `bloxodes-simplify-journey-dom` (ad-friendly page layout). |
 
-## How runners work
-
-A `*-workflow-runner` skill runs a whole page through its stages, usually suggestions, research, data, images, writing and review. In T3 the main agent runs each stage and hands it to the model that [model routing](../../.agents/skills/shared/routing/bloxodes-model-routing/SKILL.md) assigns. Research and drafts stay in ignored `tmp/` workspaces. Public content goes out only through `bloxodes-release-e2e`.
+Content-authoring skills for articles, Roblox wikis and collections, franchise wikis and collections, codes pages and monthly stats reports live in the separate `bloxodes-content-factory` repository (`~/projects/bloxodes-content-factory` on the Macs, `/srv/data/projects/bloxodes-content-factory` on the homelab).
 
 ## Writing skills and docs
 

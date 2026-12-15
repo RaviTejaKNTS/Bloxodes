@@ -1,6 +1,6 @@
 # Overview
 
-Last verified: 2026-10-19
+Last verified: 2026-12-15
 
 Bloxodes is a gaming guide site at https://bloxodes.com. It started with Roblox (codes, wikis, catalog, stats, tools) and now also covers non-Roblox games like GTA, Red Dead, Minecraft, ARC Raiders and Mario Kart.
 
@@ -29,10 +29,10 @@ Bloxodes is a gaming guide site at https://bloxodes.com. It started with Roblox 
 | Machine | Role |
 | --- | --- |
 | Hostinger VPS | Production: website, self-hosted Supabase, stats worker and most data refresh cron jobs. |
-| Homelab (Linux) | Article topic discovery and site-health monitor (systemd timers). Sole source of env files. Main checkout. |
-| MacBook Pro | T3 Code. Runs the Roblox wiki and other-games schedules. |
-| MacBook Air | Owner's laptop. Has the only Cockpit checkout (device administration). |
-| GitHub Actions | PR checks, web deploys, schema releases, content publication, new codes pages. |
+| Homelab (Linux) | Site-health monitor and codes discovery (systemd timers). Sole source of env files. Main checkout. |
+| MacBook Pro | T3 Code. Runs the Content Factory schedules (wikis and articles). |
+| MacBook Air | Owner's laptop. |
+| GitHub Actions | PR checks, web deploys, schema releases, selected content publication, managed-dev cleanup. |
 | Northflank | One job: hourly HOT universe stats. |
 
 See [machines](infrastructure/machines.md) for access and [schedules](automation/schedules.md) for every recurring job.

@@ -8,8 +8,6 @@ import test from "node:test";
 import { collectableArticleImages } from "../collect-article-images";
 import { findArticleImages, usedVerifiedArticleImages, type ArticleImageManifest, type ArticleImageEntry } from "../article-image-readiness";
 import { removeUnusedArticleImageProvenance, syncArticleImageProvenance } from "../sync-article-image-provenance";
-import { syncImageProvenance } from "../verify-article-finals";
-import { verifyArticleBrowser } from "../verify-article-browser";
 import { assertProductionSnapshot } from "../../articles/release-completed-articles";
 
 const slug = "publication-selection";
@@ -132,7 +130,7 @@ function mockProvenanceClient(content_md: string, canonicalizeStoredUrls = false
       };
       return query;
     },
-  } as unknown as NonNullable<Parameters<typeof syncImageProvenance>[2]>;
+  } as unknown as NonNullable<Parameters<typeof syncArticleImageProvenance>[2]>;
   return { client, payloads, lookups, rows, deletions,
     setContent(value: string) { content_md = value; },
     failCleanup(message: string | null) { cleanupError = message; },
@@ -140,69 +138,65 @@ function mockProvenanceClient(content_md: string, canonicalizeStoredUrls = false
   };
 }
 
-for (const sync of ["standalone", "final verification"] as const) {
-  for (const host of ["development.supabase.co", "bmwksaykcsndsvgspapz.supabase.co", "database.bloxodes.com"]) {
-    test(`${sync} provenance trims payload URLs and retains the inserted row after cleanup for ${host}`, async () => {
-      const input = manifest();
-      const publicUrl = input.entries[0]!.public_url!.replace("development.supabase.co", host);
-      input.entries[0]!.public_url = ` ${publicUrl} `;
-      const storedUrl = host === "development.supabase.co" ? publicUrl : publicUrl.replace(host, "media.bloxodes.com");
-      const content = `## Recipe\n\n${block(storedUrl)}`;
-      const mock = mockProvenanceClient(content, true);
-      const run = () => sync === "standalone"
-        ? syncArticleImageProvenance(input, { apply: true }, mock.client)
-        : syncImageProvenance([{ file: "media.json", manifest: input }], new Map([[slug, { id: "article-id", content_md: content }]]) as unknown as Parameters<typeof syncImageProvenance>[1], mock.client);
-      await run();
-      assert.equal(mock.payloads.length, 1);
-      assert.equal(mock.payloads[0]!.public_url, publicUrl, "Payload URLs are trimmed without rewriting their host");
-      assert.equal(mock.rows.length, 1, "The newly inserted provenance row must survive cleanup");
-      assert.equal(mock.rows[0]!.public_url, storedUrl);
-      const insertedId = mock.rows[0]!.id;
-      mock.rows[0]!.public_url = ` ${storedUrl} `;
-      await run();
-      assert.equal(mock.rows.length, 1);
-      assert.equal(mock.rows[0]!.id, insertedId);
-      assert.equal(mock.rows[0]!.public_url, storedUrl, "Update payload URLs are trimmed too");
-      assert.deepEqual(mock.deletions, []);
-      assert.equal(input.entries[0]!.public_url, ` ${publicUrl} `);
-    });
-  }
-  for (const refresh of ["drops all images", "swaps image A for image B"] as const) {
-    test(`${sync} provenance sync and strict readback pass when a refresh ${refresh}`, async () => {
-      const input = manifest();
-      for (const entry of input.entries) entry.public_url = `https://media.bloxodes.com/${entry.uploaded_path}`;
-      let content = `## Recipe\n\n${block(input.entries[0]!.public_url!)}`;
-      const mock = mockProvenanceClient(content);
-      const otherArticle = { id: "other-row", article_id: "other-article", public_url: input.entries[0]!.public_url };
-      mock.rows.push(otherArticle);
-      const run = async () => {
-        mock.setContent(content);
-        if (sync === "standalone") await syncArticleImageProvenance(input, { apply: true }, mock.client);
-        else await syncImageProvenance([{ file: "media.json", manifest: input }], new Map([[slug, { id: "article-id", content_md: content }]]) as unknown as Parameters<typeof syncImageProvenance>[1], mock.client);
-      };
-      const readback = async () => {
-        const { data: provenance } = await mock.client.from("article_source_images").select("public_url,uploaded_path,original_url").eq("article_id", "article-id");
-        assertProductionSnapshot({
-          manifest: input, finalJson: { title: "Weapon recipe", slug, content_md: content },
-          article: { id: "article-id", title: "Weapon recipe", slug, content_md: content, cover_image: `https://media.bloxodes.com/articles/${slug}/cover.webp`, is_published: true },
-          provenance: provenance as Parameters<typeof assertProductionSnapshot>[0]["provenance"],
-        });
-      };
-      await run();
-      await run();
-      await readback();
-      assert.equal(mock.rows.filter(row => row.article_id === "article-id").length, 1);
-      const previousId = String(mock.rows.find(row => row.article_id === "article-id")!.id);
-      content = refresh === "drops all images" ? "## Recipe\n\nWritten instructions." : `## Recipe\n\n${block(input.entries[1]!.public_url!)}`;
-      await run();
-      await readback();
-      await run();
-      await readback();
-      assert.equal(input.entries[0]!.status, "verified");
-      assert.deepEqual(mock.deletions, [[previousId]]);
-      assert.ok(mock.rows.includes(otherArticle), "Another article's provenance must survive cleanup");
-    });
-  }
+for (const host of ["development.supabase.co", "bmwksaykcsndsvgspapz.supabase.co", "database.bloxodes.com"]) {
+  test(`provenance sync trims payload URLs and retains the inserted row after cleanup for ${host}`, async () => {
+    const input = manifest();
+    const publicUrl = input.entries[0]!.public_url!.replace("development.supabase.co", host);
+    input.entries[0]!.public_url = ` ${publicUrl} `;
+    const storedUrl = host === "development.supabase.co" ? publicUrl : publicUrl.replace(host, "media.bloxodes.com");
+    const content = `## Recipe\n\n${block(storedUrl)}`;
+    const mock = mockProvenanceClient(content, true);
+    const run = () => syncArticleImageProvenance(input, { apply: true }, mock.client);
+    await run();
+    assert.equal(mock.payloads.length, 1);
+    assert.equal(mock.payloads[0]!.public_url, publicUrl, "Payload URLs are trimmed without rewriting their host");
+    assert.equal(mock.rows.length, 1, "The newly inserted provenance row must survive cleanup");
+    assert.equal(mock.rows[0]!.public_url, storedUrl);
+    const insertedId = mock.rows[0]!.id;
+    mock.rows[0]!.public_url = ` ${storedUrl} `;
+    await run();
+    assert.equal(mock.rows.length, 1);
+    assert.equal(mock.rows[0]!.id, insertedId);
+    assert.equal(mock.rows[0]!.public_url, storedUrl, "Update payload URLs are trimmed too");
+    assert.deepEqual(mock.deletions, []);
+    assert.equal(input.entries[0]!.public_url, ` ${publicUrl} `);
+  });
+}
+
+for (const refresh of ["drops all images", "swaps image A for image B"] as const) {
+  test(`provenance sync and strict readback pass when a refresh ${refresh}`, async () => {
+    const input = manifest();
+    for (const entry of input.entries) entry.public_url = `https://media.bloxodes.com/${entry.uploaded_path}`;
+    let content = `## Recipe\n\n${block(input.entries[0]!.public_url!)}`;
+    const mock = mockProvenanceClient(content);
+    const otherArticle = { id: "other-row", article_id: "other-article", public_url: input.entries[0]!.public_url };
+    mock.rows.push(otherArticle);
+    const run = async () => {
+      mock.setContent(content);
+      await syncArticleImageProvenance(input, { apply: true }, mock.client);
+    };
+    const readback = async () => {
+      const { data: provenance } = await mock.client.from("article_source_images").select("public_url,uploaded_path,original_url").eq("article_id", "article-id");
+      assertProductionSnapshot({
+        manifest: input, finalJson: { title: "Weapon recipe", slug, content_md: content },
+        article: { id: "article-id", title: "Weapon recipe", slug, content_md: content, cover_image: `https://media.bloxodes.com/articles/${slug}/cover.webp`, is_published: true },
+        provenance: provenance as Parameters<typeof assertProductionSnapshot>[0]["provenance"],
+      });
+    };
+    await run();
+    await run();
+    await readback();
+    assert.equal(mock.rows.filter(row => row.article_id === "article-id").length, 1);
+    const previousId = String(mock.rows.find(row => row.article_id === "article-id")!.id);
+    content = refresh === "drops all images" ? "## Recipe\n\nWritten instructions." : `## Recipe\n\n${block(input.entries[1]!.public_url!)}`;
+    await run();
+    await readback();
+    await run();
+    await readback();
+    assert.equal(input.entries[0]!.status, "verified");
+    assert.deepEqual(mock.deletions, [[previousId]]);
+    assert.ok(mock.rows.includes(otherArticle), "Another article's provenance must survive cleanup");
+  });
 }
 
 test("provenance cleanup normalizes stored URLs and body URLs while removing unrelated rows", async () => {
@@ -251,35 +245,11 @@ test("provenance cleanup errors fail sync so publication can retry", async () =>
 });
 
 for (const content of ["selected", "empty"] as const) {
-  test(`standalone provenance sync writes only used hosted entries for a ${content} body`, async () => {
+  test(`provenance sync writes only used hosted entries for a ${content} body`, async () => {
     const input = manifest();
     const mock = mockProvenanceClient(content === "selected" ? body(input) : "Written instructions.");
     await syncArticleImageProvenance(input, { apply: true }, mock.client);
     assert.deepEqual(mock.lookups, content === "selected" ? [input.entries[0]!.uploaded_path] : []);
     assert.deepEqual(mock.payloads.map(payload => payload.public_url), content === "selected" ? [input.entries[0]!.public_url] : []);
   });
-
-  test(`final verification provenance sync writes only used hosted entries for a ${content} body`, async () => {
-    const input = manifest();
-    const mock = mockProvenanceClient("");
-    const rows = new Map([[slug, { id: "article-id", content_md: content === "selected" ? body(input) : "Written instructions." }]]) as unknown as Parameters<typeof syncImageProvenance>[1];
-    await syncImageProvenance([{ file: "media.json", manifest: input }], rows, mock.client);
-    assert.deepEqual(mock.lookups, content === "selected" ? [input.entries[0]!.uploaded_path] : []);
-    assert.deepEqual(mock.payloads.map(payload => payload.public_url), content === "selected" ? [input.entries[0]!.public_url] : []);
-  });
 }
-
-test("browser publication verification expects Markdown and structured images without unused audit URLs", async () => {
-  const input = manifest();
-  let closed = false;
-  const launch = async () => ({ browser: { newPage: async () => ({}), close: async () => { closed = true; } }, executable: "mock-browser" });
-  const expected = [input.entries[0]!.public_url!, input.entries[2]!.public_url!].sort();
-  let checked = false;
-  await verifyArticleBrowser([{ title: "Weapon recipe", slug, content: body(input) }], "http://preview.example", launch as unknown as Parameters<typeof verifyArticleBrowser>[2], async (_page, options) => {
-    checked = true;
-    assert.equal(options.url, `http://preview.example/articles/${slug}`);
-    assert.deepEqual(options.expectedImageSources?.slice().sort(), expected);
-  });
-  assert.equal(checked, true);
-  assert.equal(closed, true);
-});

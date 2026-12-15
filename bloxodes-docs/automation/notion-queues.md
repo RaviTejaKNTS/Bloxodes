@@ -1,6 +1,6 @@
 # Notion queues
 
-Last verified: 2026-11-16
+Last verified: 2026-12-15
 
 Five Notion databases coordinate the scheduled content runs. Agents read and update them through the Notion connector or the Notion API, neither of which deletes rows. So agents never delete rows; they set a status instead.
 
@@ -72,23 +72,23 @@ One row per Roblox universe (`Universe ID`). Columns: Game, Universe ID, Place I
 
 - Database: https://app.notion.com/p/4197bc97c44381f9acb8e00d51ed7a12
 - Data source: `collection://4197bc97-c443-8125-977a-000b7ede5751`
-- Filled by: the article run's own topics (`articles:queue:add`), through the Notion API with `NOTION_ARTICLE_QUEUE_TOKEN`. The homelab topic finder that also added rows was switched off on 2026-11-30 ([articles](../content/articles.md#topic-discovery-retired)).
+- Filled by: the article run's own topics (`articles:queue:add`), through the Notion API with `NOTION_ARTICLE_QUEUE_TOKEN`.
 - Used by: the Content Factory's article run, only through `articles:queue:list`, `articles:queue:add`, `articles:queue:update` and `content:publish` (the factory's `bin/article`). Don't edit rows by hand while a run holds them. Add rows only with `articles:queue:add`: it sets Curated, and `articles:queue:list` leaves out rows without it, so a row made by hand in Notion is never picked up.
 
 One row per topic. The CLI shows statuses in lowercase (`pending`) and row IDs as Notion page IDs. Columns: Title, Status, Type, Topic key, Idempotency key, Universe ID, Event ID, Source name, Source URL, Source URLs, Source published, Discovered, Curation model, Curation reason, Curation confidence, Curated, Attempts, Worker, Claimed, Retry after, Run report, Result slug, Result path, Live page, Completed, Published, Dev queue ID. The page body holds the full source evidence as JSON. Dev queue ID is set on rows copied from the old managed-development `article_generation_queue` table.
 
-Duplicates are refused by topic key, idempotency key or a title similarity of 0.8 or more, against the queue and production articles. Notion can't enforce a unique key, so after each add, and at every curation run, duplicate groups are resolved: a `Completed` or `Published` row and an active `Processing` claim are always kept, and only unfinished duplicates become `Skipped` with Run report `duplicate`. If two finished rows in a group disagree, nothing changes and their IDs are logged for a person to check.
+Duplicates are refused by topic key, idempotency key or a title similarity of 0.8 or more, against the queue and production articles. Notion can't enforce a unique key, so after each add duplicate groups are resolved: a `Completed` or `Published` row and an active `Processing` claim are always kept, and only unfinished duplicates become `Skipped` with Run report `duplicate`. If two finished rows in a group disagree, nothing changes and their IDs are logged for a person to check.
 
-Curation never edits a `Completed` or `Published` row. Publishing checks that the row's Result path, Result slug and file hashes match the bundle before writing and again after marking it `Published`; a mismatch fails loudly and leaves the live page up. The `Snapshot` property names the committed evidence snapshot in the page body; older snapshots go to the trash (`in_trash`, Notion API `2026-03-11`). Queue pages themselves are never trashed.
+Publishing checks that the row's Result path, Result slug and file hashes match the bundle before writing and again after marking it `Published`; a mismatch fails loudly and leaves the live page up. The `Snapshot` property names the committed evidence snapshot in the page body; older snapshots go to the trash (`in_trash`, Notion API `2026-03-11`). Queue pages themselves are never trashed.
 
 | Status | Set by | Meaning |
 | --- | --- | --- |
-| `Pending` | Curation or run | Waiting to be written. |
-| `Processing` | Article run | Being written. A claim older than 6 hours goes back to `Pending` at the next curation. |
+| `Pending` | Run | Waiting to be written. |
+| `Processing` | Article run | Being written. A claim older than 6 hours can be reclaimed by the next run. |
 | `Blocked` | Article run | Stopped for now; Retry after says when it goes back to `Pending`. |
 | `Completed` | Article run | Written and checked; Result path holds the exact `final.json`. Publishing needs this. |
 | `Published` | Publisher | Live, set only after the live check. Live page holds the URL. |
-| `Skipped` | Run or curation | Dropped for good (overlap, no real angle, duplicate). Run report says why. |
+| `Skipped` | Run | Dropped for good (overlap, no real angle, duplicate). Run report says why. |
 | `Rejected`, `Failed` | Legacy | Kept for copied rows. |
 
 ### Claims
@@ -97,7 +97,7 @@ Notion can't update a row only if it hasn't changed, so claims (`--status proces
 
 ### Duplicate topics
 
-Adding a topic to either article queue (`articles:queue:add`, `game-articles:queue:add`) and curation also compare its meaning with the same game's live articles, wiki hub and collections and its queue rows (`scripts/articles/article-topic-similarity.ts`). The game's name and stopwords are dropped, words are stemmed, and task synonyms are grouped (get, obtain, unlock and farm; make money and earn cash; best, top and tier list; beat, defeat and kill; upgrade and level up; install mods). Two topics match only when they ask the same kind of task about the same subject, so "how to get X" and "how to use X" stay separate. A clear match is refused with exit code 3 and the closest pages are printed with scores and URLs. `articles:similar -- --title "<title>" (--universe-id N | --namespace X --game-slug Y --kind game|franchise)` shows the same scores without adding anything; the runs check every topic of their own with it first. Skipped and failed rows don't block a topic.
+Adding a topic to either article queue (`articles:queue:add`, `game-articles:queue:add`) also compares its meaning with the same game's live articles, wiki hub and collections and its queue rows (`scripts/articles/article-topic-similarity.ts`). The game's name and stopwords are dropped, words are stemmed, and task synonyms are grouped (get, obtain, unlock and farm; make money and earn cash; best, top and tier list; beat, defeat and kill; upgrade and level up; install mods). Two topics match only when they ask the same kind of task about the same subject, so "how to get X" and "how to use X" stay separate. A clear match is refused with exit code 3 and the closest pages are printed with scores and URLs. `articles:similar -- --title "<title>" (--universe-id N | --namespace X --game-slug Y --kind game|franchise)` shows the same scores without adding anything; the runs check every topic of their own with it first. Skipped and failed rows don't block a topic.
 
 ## Game Article Queue
 
