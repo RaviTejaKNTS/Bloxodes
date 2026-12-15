@@ -2733,6 +2733,165 @@
       },
       "foreignKeys": []
     },
+    "game_platform_ratings": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false
+        },
+        "namespace": {
+          "type": "text",
+          "nullable": false
+        },
+        "game_id": {
+          "type": "uuid",
+          "nullable": false
+        },
+        "platform": {
+          "type": "text",
+          "nullable": false
+        },
+        "external_id": {
+          "type": "text",
+          "nullable": true
+        },
+        "score_numeric": {
+          "type": "numeric(5,2)",
+          "nullable": true
+        },
+        "score_display": {
+          "type": "text",
+          "nullable": true
+        },
+        "review_count": {
+          "type": "integer",
+          "nullable": true
+        },
+        "recent_score_numeric": {
+          "type": "numeric(5,2)",
+          "nullable": true
+        },
+        "recent_score_display": {
+          "type": "text",
+          "nullable": true
+        },
+        "recent_review_count": {
+          "type": "integer",
+          "nullable": true
+        },
+        "source_url": {
+          "type": "text",
+          "nullable": true
+        },
+        "raw_summary_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "fetched_at": {
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        "updated_at": {
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      },
+      "foreignKeys": [
+        {
+          "name": "game_platform_ratings_game_id_namespace_fkey",
+          "target": "games",
+          "columns": [
+            "game_id",
+            "namespace"
+          ],
+          "targetColumns": [
+            "id",
+            "namespace"
+          ]
+        }
+      ]
+    },
+    "game_platform_ratings_view": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": true
+        },
+        "namespace": {
+          "type": "text",
+          "nullable": true
+        },
+        "game_id": {
+          "type": "uuid",
+          "nullable": true
+        },
+        "platform": {
+          "type": "text",
+          "nullable": true
+        },
+        "external_id": {
+          "type": "text",
+          "nullable": true
+        },
+        "score_numeric": {
+          "type": "numeric(5,2)",
+          "nullable": true
+        },
+        "score_display": {
+          "type": "text",
+          "nullable": true
+        },
+        "review_count": {
+          "type": "integer",
+          "nullable": true
+        },
+        "recent_score_numeric": {
+          "type": "numeric(5,2)",
+          "nullable": true
+        },
+        "recent_score_display": {
+          "type": "text",
+          "nullable": true
+        },
+        "recent_review_count": {
+          "type": "integer",
+          "nullable": true
+        },
+        "source_url": {
+          "type": "text",
+          "nullable": true
+        },
+        "raw_summary_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "fetched_at": {
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        "created_at": {
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        "updated_at": {
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        "game_slug": {
+          "type": "text",
+          "nullable": true
+        },
+        "game_title": {
+          "type": "text",
+          "nullable": true
+        }
+      },
+      "foreignKeys": []
+    },
     "game_quiz_pages": {
       "columns": {
         "id": {
@@ -3238,6 +3397,18 @@
         "canonical_path": {
           "type": "text",
           "nullable": true
+        },
+        "play_order_md": {
+          "type": "text",
+          "nullable": true
+        },
+        "faq_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "timeline_entries_json": {
+          "type": "jsonb",
+          "nullable": false
         }
       },
       "foreignKeys": [
@@ -3388,6 +3559,70 @@
         "game_status": {
           "type": "text",
           "nullable": true
+        },
+        "play_order_md": {
+          "type": "text",
+          "nullable": true
+        },
+        "faq_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "timeline_entries_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_initial_release_date": {
+          "type": "date",
+          "nullable": true
+        },
+        "game_release_year": {
+          "type": "integer",
+          "nullable": true
+        },
+        "game_story_order": {
+          "type": "integer",
+          "nullable": true
+        },
+        "game_timeline_summary": {
+          "type": "text",
+          "nullable": true
+        },
+        "game_genres_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_age_ratings_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_store_links_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_social_links_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_external_ids_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_pricing_model": {
+          "type": "text",
+          "nullable": true
+        },
+        "game_multiplayer_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_playtime_json": {
+          "type": "jsonb",
+          "nullable": true
+        },
+        "game_system_requirements_json": {
+          "type": "jsonb",
+          "nullable": true
         }
       },
       "foreignKeys": []
@@ -3488,6 +3723,58 @@
         },
         "url_style": {
           "type": "text",
+          "nullable": false
+        },
+        "initial_release_date": {
+          "type": "date",
+          "nullable": true
+        },
+        "release_year": {
+          "type": "integer",
+          "nullable": true
+        },
+        "story_order": {
+          "type": "integer",
+          "nullable": true
+        },
+        "timeline_summary": {
+          "type": "text",
+          "nullable": true
+        },
+        "genres_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "age_ratings_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "store_links_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "social_links_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "external_ids_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "pricing_model": {
+          "type": "text",
+          "nullable": true
+        },
+        "multiplayer_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "playtime_json": {
+          "type": "jsonb",
+          "nullable": false
+        },
+        "system_requirements_json": {
+          "type": "jsonb",
           "nullable": false
         }
       },

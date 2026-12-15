@@ -78,10 +78,12 @@ it("shared game readers throw on database failures and preserve missing rows", a
   await expect(readers.getSharedGameWikiPageBySlug("vice-city")).rejects.toEqual(error);
   await expect(readers.getSharedGameWikiCollectionPageByPath("vice-city", "rampages")).rejects.toEqual(error);
   await expect(readers.listPublishedSharedGameWikiPages()).rejects.toEqual(error);
+  await expect(readers.listPublishedSharedGamePlatformRatings()).rejects.toEqual(error);
   query({ data: null, error: null });
   await expect(readers.getSharedGameGameBySlug("missing")).resolves.toBeNull();
   await expect(readers.getSharedGameWikiPageBySlug("missing")).resolves.toBeNull();
   await expect(readers.getSharedGameWikiCollectionPageByPath("missing", "items")).resolves.toBeNull();
+  await expect(readers.listPublishedSharedGamePlatformRatings("missing")).resolves.toEqual([]);
 });
 
 it("keeps a tools page past the end an empty page so the route can 404", async () => {

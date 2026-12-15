@@ -86,6 +86,8 @@ Managed development and production have `game_map_pages`, `game_quiz_pages`, `ga
 
 `game_article_pages` is the non-Roblox partner of `articles`. `game_article_pages_view`, the merged `published_articles_view` and `game_article_game_summary` are service-only and filter publication. New article families must stay in the `site_routes`, search, comments and namespace move functions with their siblings. See `bloxodes-docs/content/articles.md`.
 
+`game_platform_ratings` stores official API platform ratings per game (`steam`, `igdb_critic`, `igdb_user`, `apple_app_store`, `metacritic_steam`), keyed by `(game_id, platform)` with a cascading `(game_id, namespace)` foreign key to `games`. Both `game_platform_ratings` and `game_platform_ratings_view` are service-only. The view uses `security_invoker = true` and filters by game and parent publication.
+
 ## SQL regression fixtures
 
 PR checks run every fixture in `supabase/tests/` through `npm run test:universe-stats-pipeline` (harnesses in `scripts/universes/__tests__/*-sql.test.ts`). They need `CI=true` and `CI_TRANSACTION_DATABASE_URL`, accept only a localhost URL with no query string, load the relevant migration SQL into GitHub's PostgreSQL 17 service and roll everything back. When a migration redefines a function a fixture tests, point the harness at the new migration. Never run these fixtures against managed development or production.

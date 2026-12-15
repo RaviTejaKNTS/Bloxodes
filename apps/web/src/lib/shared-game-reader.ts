@@ -24,6 +24,119 @@ function humanizeSlug(value: string): string {
     .join(" ");
 }
 
+export type GamePricingModel = "paid" | "free_to_play" | "freemium" | "subscription";
+
+/** Ratings by board, for example { esrb: { rating: "M", label: "Mature 17+", descriptors: ["Blood"] } }. */
+export type GameAgeRatings = Record<string, { rating: string; label?: string | null; descriptors?: string[]; url?: string | null }>;
+
+export type GameStoreLink = {
+  store: string;
+  url: string;
+  label?: string | null;
+  platform?: string | null;
+  external_id?: string | null;
+};
+
+export type GameSocialLink = { platform: string; url: string; label?: string | null };
+
+/** IDs are strings, even when the store uses numbers. */
+export type GameExternalIds = {
+  steam_app_id?: string | null;
+  igdb_id?: string | null;
+  apple_app_id?: string | null;
+  [source: string]: string | null | undefined;
+};
+
+export type GameMultiplayerInfo = {
+  modes?: string[];
+  single_player?: boolean | null;
+  online_coop?: boolean | null;
+  local_coop?: boolean | null;
+  online_pvp?: boolean | null;
+  split_screen?: boolean | null;
+  min_players?: number | null;
+  max_players?: number | null;
+  max_players_online?: number | null;
+  max_players_offline?: number | null;
+  online?: boolean | null;
+  local?: boolean | null;
+  cross_play?: boolean | null;
+  cross_play_platforms?: string[];
+  cross_save?: boolean | null;
+};
+
+export type GamePlaytimeInfo = {
+  main_story_hours?: number | null;
+  main_extra_hours?: number | null;
+  completionist_hours?: number | null;
+  sample_count?: number | null;
+  source?: string | null;
+  updated_at?: string | null;
+};
+
+export type GameSystemRequirementSpecs = {
+  os?: string | null;
+  processor?: string | null;
+  memory?: string | null;
+  graphics?: string | null;
+  directx?: string | null;
+  storage?: string | null;
+  notes?: string | null;
+};
+
+export type GameSteamDeckStatus = "verified" | "playable" | "unsupported" | "unknown";
+
+export type GameSystemRequirements = {
+  minimum?: GameSystemRequirementSpecs | null;
+  recommended?: GameSystemRequirementSpecs | null;
+  mac?: {
+    minimum?: GameSystemRequirementSpecs | null;
+    recommended?: GameSystemRequirementSpecs | null;
+  } | null;
+  linux?: {
+    minimum?: GameSystemRequirementSpecs | null;
+    recommended?: GameSystemRequirementSpecs | null;
+  } | null;
+  steam_deck?: GameSteamDeckStatus | null;
+  updated_at?: string | null;
+};
+
+export type FranchiseTimelineEntry = {
+  title: string;
+  game_slug?: string | null;
+  release_date?: string | null;
+  release_year?: number | null;
+  story_order?: number | null;
+  content_kind?: "game" | "expansion" | "online" | "spinoff" | null;
+  status?: "announced" | "upcoming" | "released" | null;
+  platforms?: string[];
+  developer?: string | null;
+  cover_image?: string | null;
+  setting?: string | null;
+  summary?: string | null;
+};
+
+export type GamePlatformRating = {
+  id: string;
+  namespace: string;
+  game_id: string;
+  platform: "steam" | "igdb_critic" | "igdb_user" | "apple_app_store" | "metacritic_steam";
+  external_id: string | null;
+  score_numeric: number | null;
+  score_display: string | null;
+  review_count: number | null;
+  recent_score_numeric: number | null;
+  recent_score_display: string | null;
+  recent_review_count: number | null;
+  source_url: string | null;
+  raw_summary_json: Record<string, unknown>;
+  fetched_at: string;
+  created_at: string;
+  updated_at: string;
+  game_slug: string;
+  game_title: string;
+};
+
 export type SharedGameGame = {
   url_style?: "namespace" | "page_type";
   id: string;
@@ -49,6 +162,19 @@ export type SharedGameGame = {
   published_at: string | null;
   created_at: string | null;
   updated_at: string | null;
+  initial_release_date?: string | null;
+  release_year?: number | null;
+  story_order?: number | null;
+  timeline_summary?: string | null;
+  genres_json?: string[] | null;
+  age_ratings_json?: GameAgeRatings | null;
+  store_links_json?: GameStoreLink[] | null;
+  social_links_json?: GameSocialLink[] | null;
+  external_ids_json?: GameExternalIds | null;
+  pricing_model?: GamePricingModel | null;
+  multiplayer_json?: GameMultiplayerInfo | null;
+  playtime_json?: GamePlaytimeInfo | null;
+  system_requirements_json?: GameSystemRequirements | null;
 };
 
 export type SharedGameWikiPage = {
@@ -85,6 +211,22 @@ export type SharedGameWikiPage = {
   game_release_dates_json: Record<string, unknown> | null;
   game_platforms_json: unknown[] | null;
   game_status: SharedGameGame["status"];
+  play_order_md?: string | null;
+  faq_json?: Array<{ q: string; a: string }> | null;
+  timeline_entries_json?: FranchiseTimelineEntry[] | null;
+  game_initial_release_date?: string | null;
+  game_release_year?: number | null;
+  game_story_order?: number | null;
+  game_timeline_summary?: string | null;
+  game_genres_json?: string[] | null;
+  game_age_ratings_json?: GameAgeRatings | null;
+  game_store_links_json?: GameStoreLink[] | null;
+  game_social_links_json?: GameSocialLink[] | null;
+  game_external_ids_json?: GameExternalIds | null;
+  game_pricing_model?: GamePricingModel | null;
+  game_multiplayer_json?: GameMultiplayerInfo | null;
+  game_playtime_json?: GamePlaytimeInfo | null;
+  game_system_requirements_json?: GameSystemRequirements | null;
 };
 
 export type SharedGameWikiListEntry = Pick<
@@ -211,6 +353,23 @@ async function getSharedGameGameBySlug(slug: string): Promise<SharedGameGame | n
       throw error;
     }
     return (data as SharedGameGame | null) ?? null;
+  });
+}
+
+async function listPublishedSharedGamePlatformRatings(gameId?: string): Promise<GamePlatformRating[]> {
+  return withCache([namespace, "game-platform-ratings-v1", gameId ?? ""], [namespace, "game-games-index"], async () => {
+    let query = gameDatabase(supabaseAdmin(), namespace)
+      .from("platform_ratings_view")
+      .select("*");
+    if (gameId) query = query.eq("game_id", gameId);
+    const { data, error } = await query
+      .order("game_id", { ascending: true })
+      .order("platform", { ascending: true });
+    if (error) {
+      console.error("Error fetching Game platform ratings", error);
+      throw error;
+    }
+    return (data ?? []) as GamePlatformRating[];
   });
 }
 
@@ -435,5 +594,5 @@ async function loadPublishedSharedGameWikiCollectionRuntime(
 
 const getPublishedSharedGameWikiCollectionRuntime = cache(loadPublishedSharedGameWikiCollectionRuntime);
 
-return { resolveSharedGameWikiCoverImage, resolveSharedGameWikiThumbnailImage, listPublishedSharedGameGames, getSharedGameGameBySlug, listPublishedSharedGameWikiPages, getSharedGameWikiPageBySlug, getSharedGameWikiCollectionPageByPath, listPublishedSharedGameWikiCollectionsByWikiSlug, listPublishedSharedGameWikiCollections, listPublishedSharedGameWikiCollectionImageUrls, getPublishedSharedGameWikiCollectionRuntime };
+return { resolveSharedGameWikiCoverImage, resolveSharedGameWikiThumbnailImage, listPublishedSharedGameGames, getSharedGameGameBySlug, listPublishedSharedGamePlatformRatings, listPublishedSharedGameWikiPages, getSharedGameWikiPageBySlug, getSharedGameWikiCollectionPageByPath, listPublishedSharedGameWikiCollectionsByWikiSlug, listPublishedSharedGameWikiCollections, listPublishedSharedGameWikiCollectionImageUrls, getPublishedSharedGameWikiCollectionRuntime };
 }

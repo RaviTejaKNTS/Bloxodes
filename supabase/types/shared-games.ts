@@ -1,5 +1,5 @@
 // Generated from managed development bbtcaurrtyoukvjbxbbj on 2026-10-06.
-// Includes additive reference FAQ fields from migration 20261019082427; regenerate after application.
+// Includes additive reference FAQ fields from migration 20261019082427 and wiki metadata from 20261215120000; regenerate after application.
 export type Json =
   | string
   | number
@@ -36,6 +36,19 @@ export type SharedGameDatabase = {
           status: string
           title: string
           updated_at: string
+          age_ratings_json: Json
+          external_ids_json: Json
+          genres_json: Json
+          initial_release_date: string | null
+          multiplayer_json: Json
+          playtime_json: Json
+          pricing_model: string | null
+          release_year: number | null
+          social_links_json: Json
+          store_links_json: Json
+          story_order: number | null
+          system_requirements_json: Json
+          timeline_summary: string | null
         }
         Insert: {
           content_kind?: string
@@ -61,6 +74,19 @@ export type SharedGameDatabase = {
           status?: string
           title: string
           updated_at?: string
+          age_ratings_json?: Json
+          external_ids_json?: Json
+          genres_json?: Json
+          initial_release_date?: string | null
+          multiplayer_json?: Json
+          playtime_json?: Json
+          pricing_model?: string | null
+          release_year?: number | null
+          social_links_json?: Json
+          store_links_json?: Json
+          story_order?: number | null
+          system_requirements_json?: Json
+          timeline_summary?: string | null
         }
         Update: {
           content_kind?: string
@@ -86,6 +112,19 @@ export type SharedGameDatabase = {
           status?: string
           title?: string
           updated_at?: string
+          age_ratings_json?: Json
+          external_ids_json?: Json
+          genres_json?: Json
+          initial_release_date?: string | null
+          multiplayer_json?: Json
+          playtime_json?: Json
+          pricing_model?: string | null
+          release_year?: number | null
+          social_links_json?: Json
+          store_links_json?: Json
+          story_order?: number | null
+          system_requirements_json?: Json
+          timeline_summary?: string | null
         }
         Relationships: [
           {
@@ -115,6 +154,9 @@ export type SharedGameDatabase = {
           tips_md: string | null
           title: string
           updated_at: string
+          faq_json: Json
+          play_order_md: string | null
+          timeline_entries_json: Json
         }
         Insert: {
           canonical_path?: string | null
@@ -133,6 +175,9 @@ export type SharedGameDatabase = {
           tips_md?: string | null
           title: string
           updated_at?: string
+          faq_json?: Json
+          play_order_md?: string | null
+          timeline_entries_json?: Json
         }
         Update: {
           canonical_path?: string | null
@@ -151,6 +196,9 @@ export type SharedGameDatabase = {
           tips_md?: string | null
           title?: string
           updated_at?: string
+          faq_json?: Json
+          play_order_md?: string | null
+          timeline_entries_json?: Json
         }
         Relationships: [
           {
@@ -983,6 +1031,71 @@ export type SharedGameDatabase = {
           },
         ]
       }
+      game_platform_ratings: {
+        Row: {
+          created_at: string
+          external_id: string | null
+          fetched_at: string
+          game_id: string
+          id: string
+          namespace: string
+          platform: string
+          raw_summary_json: Json
+          recent_review_count: number | null
+          recent_score_display: string | null
+          recent_score_numeric: number | null
+          review_count: number | null
+          score_display: string | null
+          score_numeric: number | null
+          source_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          external_id?: string | null
+          fetched_at?: string
+          game_id: string
+          id?: string
+          namespace: string
+          platform: string
+          raw_summary_json?: Json
+          recent_review_count?: number | null
+          recent_score_display?: string | null
+          recent_score_numeric?: number | null
+          review_count?: number | null
+          score_display?: string | null
+          score_numeric?: number | null
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_id?: string | null
+          fetched_at?: string
+          game_id?: string
+          id?: string
+          namespace?: string
+          platform?: string
+          raw_summary_json?: Json
+          recent_review_count?: number | null
+          recent_score_display?: string | null
+          recent_score_numeric?: number | null
+          review_count?: number | null
+          score_display?: string | null
+          score_numeric?: number | null
+          source_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_platform_ratings_game_id_namespace_fkey"
+            columns: ["game_id", "namespace"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id", "namespace"]
+          },
+        ]
+      }
       game_quiz_pages: {
         Row: {
           canonical_path: string
@@ -1214,6 +1327,22 @@ export type SharedGameDatabase = {
           tips_md: string | null
           title: string | null
           updated_at: string | null
+          faq_json: Json | null
+          play_order_md: string | null
+          timeline_entries_json: Json | null
+          game_age_ratings_json: Json | null
+          game_external_ids_json: Json | null
+          game_genres_json: Json | null
+          game_initial_release_date: string | null
+          game_multiplayer_json: Json | null
+          game_playtime_json: Json | null
+          game_pricing_model: string | null
+          game_release_year: number | null
+          game_social_links_json: Json | null
+          game_store_links_json: Json | null
+          game_story_order: number | null
+          game_system_requirements_json: Json | null
+          game_timeline_summary: string | null
         }
         Relationships: [
           {
@@ -1474,6 +1603,37 @@ export type SharedGameDatabase = {
         Relationships: [
           {
             foreignKeyName: "game_article_pages_game_id_namespace_fkey"
+            columns: ["game_id", "namespace"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id", "namespace"]
+          },
+        ]
+      }
+      game_platform_ratings_view: {
+        Row: {
+          created_at: string | null
+          external_id: string | null
+          fetched_at: string | null
+          game_id: string | null
+          game_slug: string | null
+          game_title: string | null
+          id: string | null
+          namespace: string | null
+          platform: string | null
+          raw_summary_json: Json | null
+          recent_review_count: number | null
+          recent_score_display: string | null
+          recent_score_numeric: number | null
+          review_count: number | null
+          score_display: string | null
+          score_numeric: number | null
+          source_url: string | null
+          updated_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_platform_ratings_game_id_namespace_fkey"
             columns: ["game_id", "namespace"]
             isOneToOne: false
             referencedRelation: "games"

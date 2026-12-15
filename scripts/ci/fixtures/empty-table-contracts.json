@@ -8,6 +8,12 @@
   "game_collection_progress": {
     "reason": "Saved progress requires a signed-in user; no selected CI spec signs in."
   },
+  "game_platform_ratings": {
+    "reason": "No public route reads platform ratings yet; the reader has no page callers."
+  },
+  "game_platform_ratings_view": {
+    "reason": "No public route reads platform ratings yet; the reader has no page callers."
+  },
   "game_quiz_progress": {
     "reason": "Saved quiz progress requires a signed-in user; no selected CI spec signs in."
   },
