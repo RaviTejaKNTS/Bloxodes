@@ -1,0 +1,12 @@
+[
+  {
+    "source": "/games/roblox",
+    "has": [{ "type": "header", "key": "x-bloxodes-wiki-filter", "value": "1" }],
+    "destination": "/games/roblox/page/1/filtered"
+  },
+  {
+    "source": "/games/roblox/page/:page([1-9]\\d*)",
+    "has": [{ "type": "header", "key": "x-bloxodes-wiki-filter", "value": "1" }],
+    "destination": "/games/roblox/page/:page/filtered"
+  }
+]

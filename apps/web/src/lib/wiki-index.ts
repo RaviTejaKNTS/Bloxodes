@@ -6,7 +6,7 @@ import { listGameCollectionImageUrls } from "./game-collection-images";
 import { resolveWikiCardImage } from "./wiki-images";
 import { getStatsPlatformPage } from "./stats";
 import { supabaseAdmin } from "./supabase";
-import { selectWikiIndexPages, wikiIndexOptions, WIKI_PAGE_SIZE } from "./wiki-index-options";
+import { selectWikiIndexPages, wikiIndexOptions, WIKI_PAGE_SIZE, type WikiSearchParams } from "./wiki-index-options";
 
 export const WIKI_DIRECTORY_PAGE_SIZE = 21;
 
@@ -169,33 +169,17 @@ export async function loadAllWikiIndexPageData(currentPage = 1, pageSize = WIKI_
 
 export type AllWikiIndexPageData = Awaited<ReturnType<typeof loadAllWikiIndexPageData>>;
 
-/**
- * Only what the browser needs to filter, sort and draw a card. The rows are in
- * default order, so a short position stands in for the ID (the sort tie-break).
- */
-function leanWikiEntry(page: WikiListEntry, index: number): WikiListEntry {
+export async function loadWikiIndexPageData(currentPage = 1, params: WikiSearchParams = {}) {
+  const allPages = await listPublishedWikiPages();
+  const options = wikiIndexOptions(params);
+  const matching = selectWikiIndexPages(allPages, options);
   return {
-    id: String(index).padStart(5, "0"),
-    slug: page.slug,
-    title: page.title,
-    cover_image: resolveWikiCardImage(page),
-    content_updated_at: page.content_updated_at ?? page.updated_at ?? page.published_at ?? page.created_at ?? null,
-    universe_genre_l1: page.universe_genre_l1 ?? null,
-    ...(page.playing == null ? {} : { playing: page.playing, last_playing_refreshed_at: page.last_playing_refreshed_at })
-  };
-}
-
-// Filters (?q, ?genre, ?sort) run in the browser over `entries`. Reading the
-// query here would make the page render on every request with no caching.
-export async function loadWikiIndexPageData(currentPage = 1) {
-  const allPages = selectWikiIndexPages(await listPublishedWikiPages(), wikiIndexOptions());
-  return {
-    pages: allPages.slice((currentPage - 1) * WIKI_PAGE_SIZE, currentPage * WIKI_PAGE_SIZE),
-    entries: allPages.map(leanWikiEntry),
-    total: allPages.length,
+    pages: matching.slice((currentPage - 1) * WIKI_PAGE_SIZE, currentPage * WIKI_PAGE_SIZE),
+    total: matching.length,
     allPages,
-    totalPages: Math.max(1, Math.ceil(allPages.length / WIKI_PAGE_SIZE)),
+    totalPages: Math.max(1, Math.ceil(matching.length / WIKI_PAGE_SIZE)),
     currentPage,
+    options,
     genres: [...new Set(allPages.map((page) => page.universe_genre_l1).filter((genre): genre is string => Boolean(genre)))].sort()
   };
 }

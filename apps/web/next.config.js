@@ -79,14 +79,18 @@ const nextConfig = {
   experimental: {
     serverActions: { allowedOrigins: ["*"] },
   },
+  async rewrites() {
+    // Match the proxy's filter marker before Next serves the cached directory.
+    return { beforeFiles: require("./src/config/roblox-hub-rewrites.json") };
+  },
   async headers() {
     const staticAssetHeaders = [
       { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }
     ];
     return [
       {
-        // Match files by extension. Some of these folders share their path with pages, such as /articles/<slug>.
-        source: "/:folder(images|fonts|gta|articles|article-covers|browser-extension)/:file(.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?))",
+        // Leave /images to revalidate since tool screenshots change in place. Match files by extension. Some of these folders share their path with pages, such as /articles/<slug>.
+        source: "/:folder(fonts|gta|articles|article-covers|browser-extension)/:file(.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?))",
         headers: staticAssetHeaders
       },
       {

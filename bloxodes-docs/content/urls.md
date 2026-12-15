@@ -70,6 +70,8 @@ All route-table redirects come from the [route table](#route-table). `apps/web/s
 - Old namespace URLs of every non-Roblox game (`/gta/...`, `/<namespace>/wiki/...`) are page-linked `old` rows. An old collection URL also matches `/page/<n>` and keeps the number. `/gta/checklists/page/<n>` drops its tail and goes to `/games/gta`. GTA map tiles and artwork keep their `/gta/maps/...` asset URLs.
 - `scripts/routes/fixtures/` holds a baseline of 1,138 responses captured from production before the switch. PR checks replay it against the new middleware, including the first request to a fresh server.
 
+The Roblox directory caches unfiltered pages. For a search, genre or non-default sort, the proxy sets `x-bloxodes-wiki-filter`. The `beforeFiles` rules in `apps/web/src/config/roblox-hub-rewrites.json` send marked requests to `/games/roblox/page/[page]/filtered` for server rendering. The browser keeps the public URL and the response uses `noindex, follow`. Direct requests to the internal route get a 404. Keep the Cloudflare query exceptions for the directory and its numbered pages. The form, clear link and pagination load new documents so Mediavine sees the final card list.
+
 Dynamic (non-ISR) routes that read `searchParams` still redirect inside their own route when needed (for example `/wiki/page/1` and legacy avatar catalog paths). ISR page-one redirects (`/codes/page/1`, `/games/roblox/page/1`, `/articles/<slug>/page/1`) and renamed `/stats/games/<slug>` redirects run in `proxy.ts` instead. The retired `/sitemaps/gta.xml`, `red-dead.xml` and `minecraft.xml` routes send a 308 to `/sitemaps/games.xml` on `SITE_URL`, never on the internal request origin.
 
 ## Route table

@@ -39,6 +39,7 @@ export function PagePagination({
   totalPages,
   className,
   query,
+  documentNavigation = false,
   firstPageDocumentNavigation = false
 }: {
   basePath: string;
@@ -49,6 +50,7 @@ export function PagePagination({
   // Path-keyed catalog ISR can seed a stale first-page canonical URL in
   // Next's route cache. Those callers load page one's document instead.
   firstPageDocumentNavigation?: boolean;
+  documentNavigation?: boolean;
 }) {
   if (totalPages <= 1) return null;
   const sequence = buildPagination(totalPages, currentPage);
@@ -60,7 +62,7 @@ export function PagePagination({
     <nav className={className ? className : "flex flex-wrap items-center gap-2"} aria-label="Pagination">
       <PageLink
         href={pageHref(previousPage)}
-        documentNavigation={firstPageDocumentNavigation && previousPage === 1}
+        documentNavigation={documentNavigation || (firstPageDocumentNavigation && previousPage === 1)}
         rel="prev"
         className="rounded-lg border border-border/60 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
         aria-disabled={currentPage === 1}
@@ -79,7 +81,7 @@ export function PagePagination({
           <PageLink
             key={item}
             href={pageHref(item)}
-            documentNavigation={firstPageDocumentNavigation && item === 1}
+            documentNavigation={documentNavigation || (firstPageDocumentNavigation && item === 1)}
             className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
               item === currentPage
                 ? "border-accent bg-accent/10 text-foreground"
@@ -93,6 +95,7 @@ export function PagePagination({
       })}
       <PageLink
         href={pageHref(Math.min(totalPages, currentPage + 1))}
+        documentNavigation={documentNavigation}
         rel="next"
         className="rounded-lg border border-border/60 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
         aria-disabled={currentPage === totalPages}

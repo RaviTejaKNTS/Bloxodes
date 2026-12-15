@@ -61,3 +61,34 @@ test("GTA map loads collection markers instead of its outage snapshot", async ({
   expect(response.status()).toBe(200);
   expect(await response.text()).toContain("/wiki/gta-5/letter-scraps#item-letter-scraps-1");
 });
+
+test.describe("Roblox directory without browser scripts", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("search, genre, sort and clear return the right server HTML", async ({ page }) => {
+    test.skip(process.env.BLOXODES_CI_DATA !== "1", "Requires the CI wiki samples");
+    await page.goto("/games/roblox");
+    const cards = page.locator("#article-body > [data-journey-item]");
+    await expect(cards).toHaveCount(7);
+    const form = page.locator('form[role="search"]:has(input[name="q"])');
+    await form.locator('[name="q"]').fill("Grow a Garden");
+    await form.locator('[name="genre"]').selectOption("Adventure");
+    await form.locator('[name="sort"]').selectOption("name");
+    const [response] = await Promise.all([
+      page.waitForResponse(res => res.request().isNavigationRequest() && res.url().includes("q=") && res.status() === 200),
+      form.getByRole("button", { name: "Find games" }).click()
+    ]);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText("Grow a Garden");
+    await expect(cards.last()).toContainText("Grow a Garden 2");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://bloxodes.com/games/roblox");
+    const robots = await page.locator('meta[name="robots"]').evaluateAll(tags => tags.map(tag => tag.getAttribute("content")).join(" "));
+    expect([response.headers()["x-robots-tag"], robots].join(" ")).toMatch(/noindex/i);
+    await page.getByRole("link", { name: "Clear search and filters" }).click();
+    await expect(cards).toHaveCount(7);
+    await page.goto("/games/roblox/page/1?q=missing-wiki");
+    await expect(page).toHaveURL(/\/games\/roblox\?q=missing-wiki$/);
+    await expect(page.getByText(/No game wikis match/)).toBeVisible();
+    await expect(cards).toHaveCount(0);
+  });
+});

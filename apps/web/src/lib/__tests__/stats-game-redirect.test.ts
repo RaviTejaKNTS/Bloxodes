@@ -202,6 +202,24 @@ describe("proxy redirects for ISR pages", () => {
     }
   });
 
+  it("marks only filtered Roblox hub requests for the private route", async () => {
+    const mark = async (path: string, headers?: HeadersInit) => (await proxy(new NextRequest(`http://localhost:3000${path}`, { headers })))
+      .headers.get("x-middleware-request-x-bloxodes-wiki-filter");
+    for (const path of ["/games/roblox?q=fish", "/games/roblox?sort=name", "/games/roblox/page/2?genre=RPG"]) {
+      expect(await mark(path), path).toBe("1");
+    }
+    const forged = { "x-bloxodes-wiki-filter": "1" };
+    for (const path of ["/games/roblox", "/games/roblox?q=&genre=&sort=updated", "/games/roblox/page/0?q=fish", "/games/roblox/page/2/filtered?q=fish", "/wiki?q=fish"]) {
+      expect(await mark(path, forged), path).toBeNull();
+    }
+  });
+
+  it("never names the private route in the response", async () => {
+    const response = await proxy(request("/games/roblox?q=fish"));
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(JSON.stringify([...response.headers])).not.toContain("/filtered");
+  });
+
   it.each(["/codes/page/2", "/games/roblox/page/2", "/articles/slime-rng-beginner-guide/page/2", "/stats/games"])("leaves %s alone", async (path) => {
     const response = await proxy(request(path));
     expect(response.headers.get("location")).toBeNull();

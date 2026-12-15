@@ -15,7 +15,7 @@ import {
   STATS_GAMES_PATH,
   statsGameSlugFromPath
 } from "@/lib/stats-game-slug";
-import { wikiIndexOptions, wikiIndexQuery } from "@/lib/wiki-index-options";
+import { hasWikiIndexFilters, WIKI_FILTER_HEADER } from "@/lib/wiki-index-options";
 
 const DEFAULT_CANONICAL_HOST = "bloxodes.com";
 
@@ -125,12 +125,13 @@ function pageOneRedirectPath(pathname: string): string | null {
 }
 
 /**
- * Filtered Roblox hub views stay out of search. The hub is one cached page for
- * every query and filters in the browser, so the robots rule is set here.
+ * A Roblox hub URL whose query changes the list. These requests are marked for the
+ * rewrite in config/roblox-hub-rewrites.json, which renders them on the server, and
+ * stay out of search. Every other hub URL gets the cached page.
  */
 function isFilteredRobloxHub(url: NextRequest["nextUrl"]): boolean {
-  return Boolean(url.search) && /^\/games\/roblox(?:\/page\/\d+)?$/.test(url.pathname)
-    && Boolean(wikiIndexQuery(wikiIndexOptions(Object.fromEntries(url.searchParams))));
+  return Boolean(url.search) && /^\/games\/roblox(?:\/page\/[1-9]\d*)?$/.test(url.pathname)
+    && hasWikiIndexFilters(url.searchParams);
 }
 
 async function isrPageRedirect(url: NextRequest["nextUrl"], background?: (work: Promise<unknown>) => void): Promise<URL | null> {
@@ -185,9 +186,13 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set(REQUEST_PATHNAME_HEADER, url.pathname);
+  // Only this proxy may set the mark, so a visitor can't open the private filtered route.
+  const filteredRobloxHub = isFilteredRobloxHub(url);
+  if (filteredRobloxHub) requestHeaders.set(WIKI_FILTER_HEADER, "1");
+  else requestHeaders.delete(WIKI_FILTER_HEADER);
 
   const response = applySecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), url.pathname, hostname);
-  if (isFilteredRobloxHub(url) && !response.headers.has("X-Robots-Tag")) {
+  if (filteredRobloxHub && !response.headers.has("X-Robots-Tag")) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
   }
   // An existing all-engine robots header (private routes, indexing disabled) already covers Google.

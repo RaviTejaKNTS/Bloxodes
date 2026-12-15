@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   }
 };
 
-// Filters run in the browser (WikiIndexBrowser). Reading the query on the
-// server turns off caching for this page.
+// Reading the query here turns off caching for this page. Filtered views have
+// their own route in page/[page]/filtered.
 export default async function RobloxGamePage() {
   return renderWikiIndexPage(await loadWikiIndexPageData(1), "/games/roblox");
 }
