@@ -12,6 +12,15 @@ for (const path of ["/games/roblox", "/games/roblox?q=Grow", "/codes/blox-fruits
     const origin = "https://bloxodes.com";
     const preview = new URL(baseURL!);
     expect(preview.hostname).toBe("127.0.0.1");
+    const failures = new Set<string>();
+    page.on("requestfailed", request => {
+      const host = new URL(request.url()).hostname;
+      if (host !== "bloxodes.com") failures.add(`${host} ${request.failure()?.errorText}`);
+    });
+    page.on("pageerror", error => failures.add(error.message.slice(0, 160)));
+    page.on("console", message => {
+      if (message.type() === "error") failures.add(message.text().split("?")[0].slice(0, 160));
+    });
     await page.context().route(origin + "/**", async route => {
       const request = route.request();
       if (request.method() !== "GET" && request.method() !== "HEAD") return route.abort();
@@ -30,15 +39,26 @@ for (const path of ["/games/roblox", "/games/roblox?q=Grow", "/codes/blox-fruits
     if (path.includes("?q=")) await expect(page.locator("#article-body > [data-journey-item]")).toHaveCount(2);
 
     const units = page.locator(".adunitwrapper:visible");
-    await expect(page.locator(".adunitwrapper").first()).toBeAttached({ timeout: 25_000 });
-    for (let step = 0; step < 24; step++) {
-      const atEnd = await page.evaluate(() => {
-        window.scrollBy(0, innerHeight * 0.8);
-        return scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-      });
-      await page.waitForTimeout(300);
-      if (atEnd) break;
+    // The loader can wait for interaction before it creates any units.
+    // Visit the whole document and give late placements a second pass.
+    await expect(page.locator("body")).toHaveClass(/\bmv-loaded\b/, { timeout: 20_000 });
+    const viewport = page.viewportSize()!;
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    for (let pass = 0; pass < 2; pass++) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (let step = 0; step < 32; step++) {
+        await page.mouse.wheel(0, Math.round(viewport.height * 0.6));
+        await page.waitForTimeout(300);
+        if (await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1)) break;
+      }
+      await page.waitForTimeout(2000);
     }
+    console.log(info.project.name, path, "Mediavine", await page.evaluate(() => ({
+      body: document.body.className, height: document.documentElement.scrollHeight,
+      units: document.querySelectorAll(".adunitwrapper").length,
+      boxes: document.querySelectorAll(".mv-ad-box").length,
+      frames: document.querySelectorAll("iframe").length
+    })), Array.from(failures).slice(0, 8));
     await expect(units.first()).toBeVisible();
     const content = page.locator("#article-body .adunitwrapper:visible");
     const sidebar = page.locator("aside#sidebar .adunitwrapper:visible");
