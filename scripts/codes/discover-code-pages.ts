@@ -8,8 +8,8 @@ import { createClient } from "@supabase/supabase-js";
 import { load } from "cheerio";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CodesQueue, FatalDiscoveryError, makeRequest } from "./discovery-io";
-import { beebomArticles, emptyState, initializeRobloxdenBaseline, queueDecision, observeCandidates, processPendingBatch, ResolutionError, OperationalDiscoveryError, resolveName, robloxPlaceIds, sitemapSlugs, titleToName, type DiscoveryState } from "./discovery-model";
+import { CodesQueue, FatalDiscoveryError, collectRobloxdenSlugs, makeRequest } from "./discovery-io";
+import { beebomArticles, emptyState, initializeRobloxdenBaseline, queueDecision, observeCandidates, processPendingBatch, ResolutionError, OperationalDiscoveryError, resolveName, robloxPlaceIds, titleToName, type DiscoveryState } from "./discovery-model";
 
 async function main() {
   const dry = process.argv.includes("--dry-run");
@@ -37,8 +37,7 @@ async function main() {
     await writeFile(temp, JSON.stringify(state), { mode: 0o600 }); await rename(temp, statePath);
   };
   const stats: Record<string, number> = { newSlugs: 0, queued: 0, merged: 0, existingPublished: 0, existingUnpublished: 0, alreadyQueued: 0, unresolved: 0, retried: 0, givenUp: 0, fetched: 0 };
-  const slugs = sitemapSlugs(await request("https://robloxden.com/sitemap.xml", {}, true));
-  if (!slugs.length) throw new FatalDiscoveryError("RobloxDen sitemap contains no game codes pages");
+  const slugs = await collectRobloxdenSlugs(url => request(url, {}, true));
   initializeRobloxdenBaseline(state, slugs);
   stats.newSlugs = await observeCandidates(state, slugs.map(slug => `den:${slug}`), save);
   const articles = beebomArticles(await request("https://beebom.com/tag/roblox-codes/", {}, true));

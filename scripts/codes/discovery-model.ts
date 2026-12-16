@@ -16,6 +16,39 @@ export function sitemapSlugs(xml: string): string[] {
   });
   return [...slugs];
 }
+export function isCompleteSitemapXml(xml: string, rootTag: "urlset" | "sitemapindex"): boolean {
+  let trimmed = xml.replace(/^\uFEFF/, "").trim();
+  while (trimmed.endsWith("-->")) {
+    const start = trimmed.lastIndexOf("<!--");
+    if (start === -1 || trimmed.indexOf("-->", start) !== trimmed.length - 3) return false;
+    trimmed = trimmed.slice(0, start).trimEnd();
+  }
+  while (true) {
+    if (trimmed.startsWith("<?xml")) {
+      const end = trimmed.indexOf("?>");
+      if (end === -1) return false;
+      trimmed = trimmed.slice(end + 2).trimStart();
+    } else if (trimmed.startsWith("<!--")) {
+      const end = trimmed.indexOf("-->");
+      if (end === -1) return false;
+      trimmed = trimmed.slice(end + 3).trimStart();
+    } else break;
+  }
+  return new RegExp(`^<${rootTag}(?:\\s[^>]*)?>`, "i").test(trimmed) &&
+    new RegExp(`</${rootTag}\\s*>$`, "i").test(trimmed);
+}
+// RobloxDen's sitemap is an index: game pages are in sitemap-game-codes-<n>.xml, list pages in sitemap-game-codes-lists-<n>.xml.
+export function robloxdenGameCodesSitemaps(xml: string): string[] {
+  const $ = load(xml, { xmlMode: true });
+  const urls = new Set<string>();
+  $("sitemap > loc").each((_, node) => {
+    try {
+      const url = new URL($(node).text().trim());
+      if (url.protocol === "https:" && url.host === "robloxden.com" && /^\/sitemap-game-codes-\d+\.xml$/.test(url.pathname)) urls.add(`https://robloxden.com${url.pathname}`);
+    } catch { /* Invalid sitemap entry. */ }
+  });
+  return [...urls];
+}
 export function titleToName(title: string): string {
   return title.replace(/\s*\|\s*Roblox\s*Den.*$/i, "").replace(/\s+[-–|]\s+Beebom.*$/i, "").replace(/\s+Codes\b.*$/i, "").replace(/^Roblox\s+/i, "").trim();
 }
