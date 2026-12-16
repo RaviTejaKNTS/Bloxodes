@@ -80,8 +80,14 @@ const nextConfig = {
     serverActions: { allowedOrigins: ["*"] },
   },
   async rewrites() {
-    // Match the proxy's filter marker before Next serves the cached directory.
-    return { beforeFiles: require("./src/config/roblox-hub-rewrites.json") };
+    // Match the proxy's filter markers before Next serves the cached pages. Next keeps checking
+    // later beforeFiles rules after a match, so no rule may match another rule's destination.
+    return {
+      beforeFiles: [
+        ...require("./src/config/roblox-hub-rewrites.json"),
+        ...require("./src/config/catalog-filter-rewrites.json")
+      ]
+    };
   },
   async headers() {
     const staticAssetHeaders = [

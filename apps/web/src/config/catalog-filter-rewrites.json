@@ -1,0 +1,27 @@
+[
+  {
+    "source": "/catalog/roblox-items-and-bundles",
+    "has": [{ "type": "header", "key": "x-bloxodes-catalog-filter", "value": "1" }],
+    "destination": "/catalog/roblox-items-and-bundles/filtered"
+  },
+  {
+    "source": "/catalog/roblox-items-and-bundles/:family((?!filtered(?:/|$))[^/]+)/:rest*",
+    "has": [{ "type": "header", "key": "x-bloxodes-catalog-filter", "value": "1" }],
+    "destination": "/catalog/roblox-items-and-bundles/filtered/:family/:rest*"
+  },
+  {
+    "source": "/catalog/roblox-dictionary",
+    "has": [{ "type": "header", "key": "x-bloxodes-catalog-filter", "value": "1" }],
+    "destination": "/catalog/roblox-dictionary/filtered"
+  },
+  {
+    "source": "/catalog/roblox-music-ids/charts",
+    "has": [{ "type": "header", "key": "x-bloxodes-catalog-filter", "value": "1" }],
+    "destination": "/catalog/roblox-music-ids/charts/filtered"
+  },
+  {
+    "source": "/catalog/roblox-music-ids/charts/page/:page([1-9]\\d*)",
+    "has": [{ "type": "header", "key": "x-bloxodes-catalog-filter", "value": "1" }],
+    "destination": "/catalog/roblox-music-ids/charts/page/:page/filtered"
+  }
+]

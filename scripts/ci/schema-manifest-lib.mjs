@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 export const fixtureTableNames = JSON.parse(fs.readFileSync(new URL("./fixtures/empty-tables.json", import.meta.url), "utf8"));
 const viewRelations = JSON.parse(fs.readFileSync(new URL("./fixtures/view-relations.json", import.meta.url), "utf8"));
 const schemaTableNames = [...new Set([...fixtureTableNames, ...Object.values(viewRelations).map(view => view.table)])].sort();
-export const fixtureRpcNames = ["get_stats_platform_current_summary", "get_stats_platform_ccu_trend", "get_stats_subgenre_options", "get_stats_visit_share_chart", "search_site", "get_roblox_universe_pipeline_health_v4"];
+export const fixtureRpcNames = ["get_stats_platform_current_summary", "get_stats_platform_ccu_trend", "get_stats_subgenre_options", "get_stats_visit_share_chart", "search_site", "get_roblox_universe_pipeline_health_v4", "get_free_roblox_items_facets", "get_roblox_decal_category_counts"];
 const absentTables = JSON.parse(fs.readFileSync(new URL("./fixtures/absent-tables.json", import.meta.url), "utf8"));
 const literals = names => names.map(name => `'${name}'`).join(",");
 

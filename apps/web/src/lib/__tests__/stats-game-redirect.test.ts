@@ -186,6 +186,10 @@ describe("proxy redirects for ISR pages", () => {
     ["/codes/page/1?sort=new", "http://localhost:3000/codes?sort=new"],
     ["/games/roblox/page/1", "http://localhost:3000/games/roblox"],
     ["/games/roblox/page/1?q=Fish+%26+friends&sort=name", "http://localhost:3000/games/roblox?q=Fish+%26+friends&sort=name"],
+    ["/wiki/page/1", "http://localhost:3000/wiki"],
+    ["/catalog/roblox-items-and-bundles/page/1", "http://localhost:3000/catalog/roblox-items-and-bundles"],
+    ["/catalog/roblox-items-and-bundles/roblox-emotes/page/1?sort=newest", "http://localhost:3000/catalog/roblox-items-and-bundles/roblox-emotes?sort=newest"],
+    ["/catalog/roblox-items-and-bundles/roblox-accessories/hair-accessories/page/1", "http://localhost:3000/catalog/roblox-items-and-bundles/roblox-accessories/hair-accessories"],
     ["/articles/slime-rng-beginner-guide/page/1", "http://localhost:3000/articles/slime-rng-beginner-guide"]
   ])("redirects page one %s permanently", async (path, location) => {
     const response = await proxy(request(path));
@@ -220,7 +224,66 @@ describe("proxy redirects for ISR pages", () => {
     expect(JSON.stringify([...response.headers])).not.toContain("/filtered");
   });
 
-  it.each(["/codes/page/2", "/games/roblox/page/2", "/articles/slime-rng-beginner-guide/page/2", "/stats/games"])("leaves %s alone", async (path) => {
+  const FILTERED_CATALOG_PATHS = [
+    "/catalog/roblox-items-and-bundles?q=hat",
+    "/catalog/roblox-items-and-bundles/roblox-accessories?sort=newest",
+    "/catalog/roblox-items-and-bundles/roblox-accessories/hair-accessories/page/2?sale=free",
+    "/catalog/roblox-items-and-bundles/page/3?creator=verified",
+    "/catalog/roblox-dictionary?q=afk",
+    "/catalog/roblox-dictionary?category=gameplay",
+    "/catalog/roblox-dictionary?status=legacy",
+    "/catalog/roblox-dictionary?letter=a",
+    "/catalog/roblox-dictionary?letter=%23",
+    "/catalog/roblox-music-ids/charts?range=monthly",
+    "/catalog/roblox-music-ids/charts/page/2?range=YEARLY"
+  ];
+  const UNFILTERED_CATALOG_PATHS = [
+    "/catalog/roblox-items-and-bundles",
+    "/catalog/roblox-items-and-bundles?utm_source=x",
+    "/catalog/roblox-items-and-bundles?q=+&sort=featured&sale=all&creator=all",
+    "/catalog/roblox-items-and-bundles/roblox-accessories?sort=nonsense",
+    "/catalog/roblox-dictionary",
+    "/catalog/roblox-dictionary?q=&category=nonsense&status=&letter=ab",
+    "/catalog/roblox-music-ids/charts",
+    "/catalog/roblox-music-ids/charts?range=weekly",
+    "/catalog/roblox-music-ids/charts?range=",
+    "/catalog/roblox-music-ids/charts?range=daily",
+    "/catalog/roblox-music-ids/charts/page/2?range=weekly"
+  ];
+  // The private routes themselves, and pages that have no filtered route.
+  const NEVER_MARKED_PATHS = [
+    "/catalog/roblox-items-and-bundles/filtered?q=hat",
+    "/catalog/roblox-items-and-bundles/filtered/page/1",
+    "/catalog/roblox-items-and-bundles/filtered/page/1?q=hat",
+    "/catalog/roblox-items-and-bundles/filtered/roblox-accessories?q=hat",
+    "/catalog/roblox-items-and-bundles/filtered/roblox-accessories/page/1?q=hat",
+    "/catalog/roblox-items-and-bundles-old?q=hat",
+    "/catalog/roblox-dictionary/filtered?q=afk",
+    "/catalog/roblox-music-ids/charts/filtered?range=monthly",
+    "/catalog/roblox-music-ids/charts/page/2/filtered?range=monthly",
+    "/catalog/roblox-music-ids/charts/page/0?range=monthly",
+    "/catalog/roblox-music-ids?range=monthly",
+    "/codes?q=fish"
+  ];
+  const catalogMark = (response: Response) => response.headers.get("x-middleware-request-x-bloxodes-catalog-filter");
+
+  it.each(FILTERED_CATALOG_PATHS)("marks filtered catalog request %s and keeps it out of search", async (path) => {
+    const response = await proxy(request(path));
+    expect(catalogMark(response)).toBe("1");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, follow");
+    expect(JSON.stringify([...response.headers])).not.toContain("/filtered");
+  });
+
+  it.each([...UNFILTERED_CATALOG_PATHS, ...NEVER_MARKED_PATHS])("drops a forged catalog mark on %s", async (path) => {
+    const response = await proxy(new NextRequest(`http://localhost:3000${path}`, { headers: { "x-bloxodes-catalog-filter": "1" } }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(catalogMark(response)).toBeNull();
+    expect(response.headers.get("x-middleware-override-headers")?.split(",") ?? []).not.toContain("x-bloxodes-catalog-filter");
+    expect(response.headers.get("x-robots-tag") ?? "").not.toBe("noindex, follow");
+  });
+
+  it.each(["/wiki/page/2", "/catalog/roblox-items-and-bundles/page/2", "/codes/page/2", "/games/roblox/page/2", "/articles/slime-rng-beginner-guide/page/2", "/stats/games"])("leaves %s alone", async (path) => {
     const response = await proxy(request(path));
     expect(response.headers.get("location")).toBeNull();
   });

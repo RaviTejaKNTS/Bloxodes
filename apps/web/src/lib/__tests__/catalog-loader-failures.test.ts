@@ -36,7 +36,7 @@ function mockQuery(
       }
   });
   const from = vi.fn(() => query);
-  mocks.admin.mockReturnValue({ from });
+  mocks.admin.mockReturnValue({ from, rpc: () => query });
   return from;
 }
 

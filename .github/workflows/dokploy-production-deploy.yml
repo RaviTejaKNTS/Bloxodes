@@ -501,3 +501,17 @@ jobs:
             rm -f "$headers" "$body"
             echo "Passed $path"
           done
+
+      - name: Warm top production URLs after deploy
+        if: ${{ steps.freshness.outputs.fresh == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          CACHE_WARM_SITE_URL: ${{ env.PRODUCTION_SITE_URL }}
+          CACHE_WARM_MODE: post-deploy
+          CACHE_WARM_MAX_URLS: "50"
+          CACHE_WARM_CONCURRENCY: "6"
+          CACHE_WARM_RETRIES: "1"
+          CACHE_WARM_MAX_DURATION_MS: "90000"
+          CACHE_WARM_SOFT_FAIL: "true"
+        run: node scripts/automation/warm-cloudflare-cache.mjs

@@ -1,6 +1,6 @@
 # Codes
 
-Last verified: 2026-12-15
+Last verified: 2026-12-16
 
 Roblox codes pages at `/codes/<game-slug>`. Two separate jobs: the Content Factory creates new pages, and the VPS keeps codes on existing pages fresh.
 
@@ -52,7 +52,3 @@ Manual page changes publish through `bloxodes-release-e2e` using the `roblox-cod
 ## Data
 
 `code_pages` (4,062 rows, 2,310 published) and `codes` (69,035 rows) on 2026-10-19. Website, extension and mobile all read through shared web helpers.
-
-## Known issues
-
-- The old `game_generation_queue` table (107 stale rows) has no code left. Drop it in a later migration.

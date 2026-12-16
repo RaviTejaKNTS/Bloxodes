@@ -7,6 +7,33 @@ const DEFAULT_RETRIES = 2;
 const DEFAULT_WARM_MODE = "deploy";
 const DEFAULT_RECENT_PER_SITEMAP = 30;
 
+// post-deploy mode: a short warm of the busiest pages that can never hold up a deploy.
+const POST_DEPLOY_DEFAULTS = { maxUrls: 50, concurrency: 6, retries: 1, maxDurationMs: 90000 };
+const POST_DEPLOY_PRIORITY_PATHS = [
+  "/",
+  "/games/roblox",
+  "/codes",
+  "/wiki",
+  "/articles",
+  "/stats",
+  "/stats/games",
+  "/stats/creators",
+  "/stats/items",
+  "/stats/reports",
+  "/catalog",
+  "/catalog/free-roblox-items",
+  "/catalog/roblox-items-and-bundles",
+  "/catalog/roblox-music-ids",
+  "/catalog/roblox-decal-ids",
+  "/catalog/roblox-mesh-ids",
+  "/catalog/roblox-dictionary",
+  "/quizzes",
+  "/checklists",
+  "/tools",
+  "/events"
+];
+const POST_DEPLOY_SITEMAPS = ["codes", "articles", "wiki", "catalog", "stats"];
+
 const CODEBASE_BACKED_SITEMAPS = new Set(["wiki", "catalog", "tools"]);
 const RECENT_DETAIL_SITEMAPS = new Set([
   "codes",
@@ -89,9 +116,14 @@ function compareLastmodDesc(a, b) {
   return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
 }
 
-async function fetchText(url) {
+/** The normal request timeout, cut short when the run's deadline is closer. */
+function requestTimeoutMs(deadline) {
+  return Math.max(1, Math.min(DEFAULT_REQUEST_TIMEOUT_MS, deadline - Date.now()));
+}
+
+async function fetchText(url, deadline = Infinity) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), DEFAULT_REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), requestTimeoutMs(deadline));
 
   try {
     const res = await fetch(url, {
@@ -108,7 +140,7 @@ async function fetchText(url) {
       throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText} ${body.slice(0, 200)}`);
     }
 
-    return res.text();
+    return await res.text();
   } finally {
     clearTimeout(timeout);
   }
@@ -259,9 +291,57 @@ function selectWarmupUrls({ discovered, normalizedSiteOrigin, sitemapUrl, mode, 
   };
 }
 
-async function warmUrl(url) {
+/**
+ * Core hubs first, then the most recently changed pages. Sitemaps take turns, because stats pages
+ * change every hour and would otherwise take every remaining slot.
+ */
+async function selectPostDeployUrls({ normalizedSiteOrigin, maxUrls, deadline }) {
+  const selected = new Map();
+  const summary = {};
+  for (const path of POST_DEPLOY_PRIORITY_PATHS.slice(0, maxUrls)) {
+    addSelectedUrl(selected, summary, `${normalizedSiteOrigin}${path}`, "priority-hub");
+  }
+  if (selected.size >= maxUrls) return { urls: Array.from(selected.keys()), summary };
+
+  const sitemaps = await Promise.all(POST_DEPLOY_SITEMAPS.map(async (name) => {
+    const url = `${normalizedSiteOrigin}/sitemaps/${name}.xml`;
+    try {
+      const entries = extractUrlSetEntries(await fetchText(url, deadline)).sort(compareLastmodDesc);
+      return { name, entries };
+    } catch (error) {
+      warn(`Skipping ${url}: ${error instanceof Error ? error.message : String(error)}`);
+      return { name, entries: [] };
+    }
+  }));
+
+  const longest = Math.max(...sitemaps.map(({ entries }) => entries.length));
+  for (let index = 0; index < longest; index += 1) {
+    for (const { name, entries } of sitemaps) {
+      if (selected.size >= maxUrls) return { urls: Array.from(selected.keys()), summary };
+      const url = entries[index] && sameOriginUrl(entries[index].loc, normalizedSiteOrigin);
+      addSelectedUrl(selected, summary, url, `recent-${name}`);
+    }
+  }
+  return { urls: Array.from(selected.keys()), summary };
+}
+
+function sameOriginUrl(loc, siteOrigin) {
+  try {
+    const url = normalizeAbsoluteUrl(loc, siteOrigin);
+    return new URL(url).origin === siteOrigin ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function warn(message) {
+  // GitHub shows "::warning::" lines on the run page.
+  console.warn(process.env.GITHUB_ACTIONS === "true" ? `::warning title=Cache warm::${message.replace(/\s+/g, " ")}` : `WARNING: ${message}`);
+}
+
+async function warmUrl(url, deadline) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), DEFAULT_REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), requestTimeoutMs(deadline));
   const startedAt = Date.now();
 
   try {
@@ -298,43 +378,46 @@ async function warmUrl(url) {
   }
 }
 
-async function warmUrlWithRetries(url, retries) {
+async function warmUrlWithRetries(url, retries, deadline) {
   let lastResult;
+  let attempts = 0;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const result = await warmUrl(url);
+    const result = await warmUrl(url, deadline);
     lastResult = result;
+    attempts = attempt + 1;
     if (result.ok) {
       return {
         ...result,
-        attempts: attempt + 1
+        attempts
       };
     }
 
     if (attempt < retries) {
       const backoffMs = 250 * (attempt + 1);
+      if (Date.now() + backoffMs >= deadline) break;
       await new Promise((resolve) => setTimeout(resolve, backoffMs));
     }
   }
 
   return {
     ...lastResult,
-    attempts: retries + 1
+    attempts
   };
 }
 
-async function warmUrls(urls, { concurrency, requestDelayMs, retries }) {
+async function warmUrls(urls, { concurrency, requestDelayMs, retries, deadline }) {
   const results = [];
   let cursor = 0;
 
   async function worker() {
-    while (true) {
+    while (Date.now() < deadline) {
       const index = cursor;
       cursor += 1;
       if (index >= urls.length) return;
 
       const url = urls[index];
-      const result = await warmUrlWithRetries(url, retries);
+      const result = await warmUrlWithRetries(url, retries, deadline);
       results[index] = result;
 
       const outcome = result.ok ? "OK" : "ERR";
@@ -354,7 +437,15 @@ async function warmUrls(urls, { concurrency, requestDelayMs, retries }) {
   return results;
 }
 
+const softFail = process.env.CACHE_WARM_SOFT_FAIL === "true";
+
+function resolveWarmMode(value) {
+  const mode = value?.trim().toLowerCase() || DEFAULT_WARM_MODE;
+  return mode === "full" || mode === "post-deploy" ? mode : "deploy";
+}
+
 async function main() {
+  const startedAt = Date.now();
   const siteOrigin = process.env.CACHE_WARM_SITE_URL?.trim() || process.env.PRODUCTION_SITE_URL?.trim();
   if (!siteOrigin) {
     throw new Error("CACHE_WARM_SITE_URL or PRODUCTION_SITE_URL is required.");
@@ -363,11 +454,16 @@ async function main() {
   const normalizedSiteOrigin = new URL(siteOrigin).origin;
   const sitemapUrl =
     process.env.CACHE_WARM_SITEMAP_URL?.trim() || `${normalizedSiteOrigin.replace(/\/$/, "")}/sitemap.xml`;
-  const concurrency = clampNumber(process.env.CACHE_WARM_CONCURRENCY, DEFAULT_CONCURRENCY, 1, 32);
+  const mode = resolveWarmMode(process.env.CACHE_WARM_MODE);
+  const postDeploy = mode === "post-deploy";
+  const defaults = postDeploy
+    ? POST_DEPLOY_DEFAULTS
+    : { maxUrls: DEFAULT_MAX_URLS, concurrency: DEFAULT_CONCURRENCY, retries: DEFAULT_RETRIES };
+  const concurrency = clampNumber(process.env.CACHE_WARM_CONCURRENCY, defaults.concurrency, 1, 32);
   const maxSitemaps = clampNumber(process.env.CACHE_WARM_MAX_SITEMAPS, DEFAULT_MAX_SITEMAPS, 1, 10000);
-  const maxUrls = clampNumber(process.env.CACHE_WARM_MAX_URLS, DEFAULT_MAX_URLS, 1, 50000);
+  const maxUrls = clampNumber(process.env.CACHE_WARM_MAX_URLS, defaults.maxUrls, 1, 50000);
   const requestDelayMs = clampNumber(process.env.CACHE_WARM_REQUEST_DELAY_MS, DEFAULT_REQUEST_DELAY_MS, 0, 5000);
-  const retries = clampNumber(process.env.CACHE_WARM_RETRIES, DEFAULT_RETRIES, 0, 5);
+  const retries = clampNumber(process.env.CACHE_WARM_RETRIES, defaults.retries, 0, 5);
   const dryRun = process.env.CACHE_WARM_DRY_RUN === "true";
   const recentPerSitemap = clampNumber(
     process.env.CACHE_WARM_RECENT_PER_SITEMAP,
@@ -375,38 +471,47 @@ async function main() {
     0,
     1000
   );
-  const mode = (process.env.CACHE_WARM_MODE?.trim().toLowerCase() || DEFAULT_WARM_MODE) === "full" ? "full" : "deploy";
+  // Only post-deploy mode has a time budget.
+  const maxDurationMs = postDeploy
+    ? clampNumber(process.env.CACHE_WARM_MAX_DURATION_MS, defaults.maxDurationMs, 1000, 600000)
+    : Infinity;
+  const deadline = startedAt + maxDurationMs;
 
   console.log(`Warmup site origin: ${normalizedSiteOrigin}`);
-  console.log(`Warmup sitemap: ${sitemapUrl}`);
+  if (!postDeploy) console.log(`Warmup sitemap: ${sitemapUrl}`);
   console.log(`Warmup mode: ${mode}`);
   console.log(`Concurrency: ${concurrency}`);
-  console.log(`Max sitemaps: ${maxSitemaps}`);
+  if (!postDeploy) console.log(`Max sitemaps: ${maxSitemaps}`);
   console.log(`Max urls: ${maxUrls}`);
-  console.log(`Recent urls per DB-backed sitemap: ${recentPerSitemap}`);
+  if (postDeploy) console.log(`Time budget: ${maxDurationMs}ms`);
+  else console.log(`Recent urls per DB-backed sitemap: ${recentPerSitemap}`);
   console.log(`Retries: ${retries}`);
   console.log(`Dry run: ${dryRun ? "true" : "false"}`);
 
-  const discovered = await collectUrlsFromSitemaps({
-    sitemapUrl,
-    siteOrigin: normalizedSiteOrigin,
-    maxSitemaps,
-    maxUrls
-  });
-
-  const selection = selectWarmupUrls({
-    discovered,
-    normalizedSiteOrigin,
-    sitemapUrl,
-    mode,
-    recentPerSitemap
-  });
+  let selection;
+  if (postDeploy) {
+    selection = await selectPostDeployUrls({ normalizedSiteOrigin, maxUrls, deadline });
+  } else {
+    const discovered = await collectUrlsFromSitemaps({
+      sitemapUrl,
+      siteOrigin: normalizedSiteOrigin,
+      maxSitemaps,
+      maxUrls
+    });
+    console.log(`Discovered ${discovered.entries.length} page URLs from ${discovered.sitemapCount} sitemap files.`);
+    selection = selectWarmupUrls({
+      discovered,
+      normalizedSiteOrigin,
+      sitemapUrl,
+      mode,
+      recentPerSitemap
+    });
+  }
 
   const summary = Object.entries(selection.summary)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([reason, count]) => `${reason}=${count}`)
     .join(", ");
-  console.log(`Discovered ${discovered.entries.length} page URLs from ${discovered.sitemapCount} sitemap files.`);
   console.log(`Warmup selection: ${summary}`);
   console.log(`Warming ${selection.urls.length} URLs.`);
 
@@ -417,7 +522,10 @@ async function main() {
     return;
   }
 
-  const results = await warmUrls(selection.urls, { concurrency, requestDelayMs, retries });
+  const results = (await warmUrls(selection.urls, { concurrency, requestDelayMs, retries, deadline })).filter(Boolean);
+
+  const notReached = selection.urls.length - results.length;
+  if (notReached) warn(`Stopped at the ${maxDurationMs}ms time budget with ${notReached} URLs not requested.`);
 
   const okCount = results.filter((result) => result?.ok).length;
   const failed = results.filter((result) => result && !result.ok);
@@ -433,11 +541,17 @@ async function main() {
     for (const item of failed.slice(0, 20)) {
       console.error(`- ${item.url} :: ${item.status || item.error}`);
     }
-    process.exitCode = 1;
+    reportFailure(`${failed.length} of ${results.length} URLs failed to warm.`);
   }
+}
+
+/** With CACHE_WARM_SOFT_FAIL=true a failed warm is a warning, so it can't fail a deploy that is already live. */
+function reportFailure(message) {
+  if (softFail) warn(message);
+  else process.exitCode = 1;
 }
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+  reportFailure("The cache warm stopped early. The site still works; pages fill the cache as visitors open them.");
 });

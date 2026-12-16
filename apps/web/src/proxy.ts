@@ -4,6 +4,7 @@ import { registryRequestRedirect } from "@/lib/site-route-resolver";
 import { readRedirectSnapshot, readGameIndexPaths } from "@/lib/site-route-snapshot";
 import type { NextFetchEvent } from "next/server";
 import { CACHE_TAG_HEADER, cacheTagsForPath, serializeCacheTags } from "@/lib/public-cache-tags";
+import { CATALOG_FILTER_HEADER, isFilteredCatalogRequest } from "@/lib/catalog-filter-options";
 import { REQUEST_PATHNAME_HEADER } from "@/lib/request-headers";
 import { SEARCH_INDEXING_ENABLED } from "@/lib/site-config";
 import { buildSecurityHeaders } from "@/lib/security/csp";
@@ -120,6 +121,9 @@ const statsGameRedirects = createStatsGameRedirectResolver((slug) => loadStatsGa
 function pageOneRedirectPath(pathname: string): string | null {
   if (pathname === "/codes/page/1") return "/codes";
   if (pathname === "/games/roblox/page/1") return "/games/roblox";
+  if (pathname === "/wiki/page/1") return "/wiki";
+  const avatarCatalog = /^(\/catalog\/roblox-items-and-bundles(?:\/(?!filtered(?:\/|$))[^/]+(?:\/[^/]+)?)?)\/page\/1$/.exec(pathname);
+  if (avatarCatalog) return avatarCatalog[1];
   const article = /^\/articles\/([^/]+)\/page\/1$/.exec(pathname);
   return article ? `/articles/${article[1]}` : null;
 }
@@ -186,13 +190,16 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set(REQUEST_PATHNAME_HEADER, url.pathname);
-  // Only this proxy may set the mark, so a visitor can't open the private filtered route.
+  // Only this proxy may set these marks, so a visitor can't open the private filtered routes.
   const filteredRobloxHub = isFilteredRobloxHub(url);
   if (filteredRobloxHub) requestHeaders.set(WIKI_FILTER_HEADER, "1");
   else requestHeaders.delete(WIKI_FILTER_HEADER);
+  const filteredCatalog = isFilteredCatalogRequest(url);
+  if (filteredCatalog.filtered) requestHeaders.set(CATALOG_FILTER_HEADER, "1");
+  else requestHeaders.delete(CATALOG_FILTER_HEADER);
 
   const response = applySecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), url.pathname, hostname);
-  if (filteredRobloxHub && !response.headers.has("X-Robots-Tag")) {
+  if ((filteredRobloxHub || filteredCatalog.noIndex) && !response.headers.has("X-Robots-Tag")) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
   }
   // An existing all-engine robots header (private routes, indexing disabled) already covers Google.

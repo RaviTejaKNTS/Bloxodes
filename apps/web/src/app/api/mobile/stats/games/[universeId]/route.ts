@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getStatsGameSummaryByUniverseId, loadLatestRank } from "@/lib/stats";
+import { getRankedStatsGameByUniverseId } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,7 @@ export async function GET(_request: Request, context: { params: Promise<{ univer
     if (!Number.isFinite(id)) {
       return NextResponse.json({ error: "Invalid universe ID" }, { status: 400, headers: RESPONSE_HEADERS });
     }
-    const [base, latestRank] = await Promise.all([getStatsGameSummaryByUniverseId(id), loadLatestRank(id)]);
-    const game = base ? { ...base, rank: latestRank ?? null } : null;
+    const game = await getRankedStatsGameByUniverseId(id);
     return NextResponse.json({ game }, { headers: RESPONSE_HEADERS });
   } catch (error) {
     console.error("Failed to load mobile stats game", error);

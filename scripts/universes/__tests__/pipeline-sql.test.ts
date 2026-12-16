@@ -20,6 +20,16 @@ function section(sql: string, start: string, end?: string): string {
   return sql.slice(offset, finish);
 }
 
+/** Real production column contracts from the live dump, without its keys, triggers or extensions. */
+function liveTables(...names: string[]): string {
+  const schema = readFileSync(new URL("../../../supabase/schema.sql", import.meta.url), "utf8");
+  return names.map((name) => {
+    const table = schema.match(new RegExp(`CREATE TABLE public\\.${name} \\([\\s\\S]*?\\n\\);`))?.[0];
+    assert.ok(table, `Live table: ${name}`);
+    return table.replaceAll("extensions.uuid_generate_v4()", "gen_random_uuid()");
+  }).join("\n");
+}
+
 const universeSchema = `
   create table public.roblox_universes (
     universe_id bigint primary key, root_place_id bigint, name text, slug text,
@@ -116,4 +126,27 @@ test("universe SQL health: WARM seven-hour grace and unchanged NEW/COLD windows"
     create table public.roblox_universe_rank_snapshots_hourly (hour_start timestamptz);
     ${migration("20261030054510_widen_warm_refresh_health_window")}
   `);
+});
+
+test("page views, menu counts and platform totals keep their previous results", { skip }, () => {
+  const codes = migration("20260918000001_rename_games_to_code_pages");
+  const previous = {
+    code_pages_view: section(codes, "create or replace view public.code_pages_view with", "create or replace view public.code_page_code_stats"),
+    code_pages_index_view: section(codes, "create or replace view public.code_pages_index_view with", "create or replace view public.game_lists_index_view"),
+    checklist_pages_view: section(migration("20260705_sidebar_view_fields"), "create or replace view public.checklist_pages_view as", "-- Articles view: add universe icon/genre fields"),
+    get_stats_platform_current_summary: section(migration("20260918000012_expire_stale_current_player_stats"), "create or replace function public.get_stats_platform_current_summary()", "-- Rebuild immediately when")
+  };
+  runFixture("perf_views_and_rpcs", [
+    liveTables("roblox_universes", "code_pages", "codes", "checklist_pages", "checklist_items", "stats_game_current_index", "roblox_catalog_items", "roblox_decal_ids"),
+    "create table public.game_generation_queue (id uuid); create table public.article_generation_artifacts (id uuid);",
+    // The rebuild functions only need to report a result each.
+    `create function public.refresh_stats_current_indexes() returns jsonb language sql as $$ select '{"games": 4}'::jsonb $$;
+     create function public.refresh_stats_creator_current_index() returns jsonb language sql as $$ select '{"creators": 2}'::jsonb $$;`,
+    section(migration("20260920000001_repair_universe_stats_claim_pipeline"), "create or replace function public.refresh_stats_current_indexes_serialized()"),
+    section(migration("20261201150000_stats_job_statement_timeouts"), "ALTER FUNCTION public.refresh_stats_current_indexes_serialized()"),
+    // Each definition once under its own name, so the migration has to replace it
+    // in place, and once as old_*, so the fixture can compare the results.
+    ...Object.entries(previous).flatMap(([name, sql]) => [sql, sql.replaceAll(`public.${name}`, `public.old_${name}`)]),
+    migration("20261216120000_perf_views_indexes_rpcs_and_cleanup")
+  ].join("\n"));
 });

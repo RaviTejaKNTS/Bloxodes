@@ -3,6 +3,7 @@ import { finalizeCatalogMetadata } from "@/lib/catalog-metadata";
 import { CatalogStableItems } from "@/components/catalog/CatalogStableItems";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
@@ -192,6 +193,14 @@ export function resolveAvatarCatalogRoute(prefix: string, segments: string[] = [
   return null;
 }
 
+/** What the cached pages render: the full list in its default order. */
+export const DEFAULT_AVATAR_CATALOG_FILTERS: AvatarCatalogResolvedSearch = {
+  search: "",
+  sort: "featured",
+  sale: "all",
+  creator: "all"
+};
+
 export async function resolveAvatarCatalogSearch(
   searchParams: AvatarCatalogSearchParamsInput
 ): Promise<AvatarCatalogResolvedSearch> {
@@ -233,14 +242,10 @@ async function loadAvatarCatalogNavCounts(parent: AvatarCatalogConfig): Promise<
   if (!navTargets.length) return new Map();
 
   const entries = await Promise.all(
-    navTargets.map(async (target) => {
-      try {
-        return [target.code, await getAvatarCatalogCount({ code: target.code, scope: target.scope })] as const;
-      } catch (error) {
-        console.error(`Failed to load avatar catalog count for ${target.code}`, error);
-        return [target.code, 0] as const;
-      }
-    })
+    navTargets.map(async (target) => [
+      target.code,
+      await getAvatarCatalogCount({ code: target.code, scope: target.scope })
+    ] as const)
   );
   return new Map(entries);
 }
@@ -621,6 +626,9 @@ export async function renderAvatarCatalogPage({
     getCatalogPageContentByCodes([route.config.code]),
     loadAvatarCatalogNavCounts(primaryNavParent)
   ]);
+  if (!hasFilters && route.page > 1 && route.page > totalPages) {
+    notFound();
+  }
   const contentHtml = await buildAvatarCatalogContentHtml(catalog);
   const pageHeading = getAvatarCatalogPageHeading(route.config);
   const structuredDataTitle = route.page > 1 ? `${pageHeading} - Page ${route.page}` : pageHeading;

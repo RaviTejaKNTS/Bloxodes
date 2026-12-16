@@ -9243,6 +9243,56 @@
     "roblox_platform_stats_hourly"
   ],
   "rpcs": {
+    "get_free_roblox_items_facets": [
+      {
+        "identity": "p_cutoff timestamp with time zone",
+        "result": "TABLE(category text, subcategory text, item_count integer)",
+        "returnsSet": true,
+        "defaults": 0,
+        "arguments": [
+          {
+            "mode": "i",
+            "name": "p_cutoff",
+            "type": "timestamp with time zone"
+          },
+          {
+            "mode": "t",
+            "name": "category",
+            "type": "text"
+          },
+          {
+            "mode": "t",
+            "name": "subcategory",
+            "type": "text"
+          },
+          {
+            "mode": "t",
+            "name": "item_count",
+            "type": "integer"
+          }
+        ]
+      }
+    ],
+    "get_roblox_decal_category_counts": [
+      {
+        "identity": "",
+        "result": "TABLE(slug text, item_count integer)",
+        "returnsSet": true,
+        "defaults": 0,
+        "arguments": [
+          {
+            "mode": "t",
+            "name": "slug",
+            "type": "text"
+          },
+          {
+            "mode": "t",
+            "name": "item_count",
+            "type": "integer"
+          }
+        ]
+      }
+    ],
     "get_roblox_universe_pipeline_health_v4": [
       {
         "identity": "",
