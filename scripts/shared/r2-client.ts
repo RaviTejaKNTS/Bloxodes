@@ -81,6 +81,36 @@ export class R2Client {
     return this.writeObject(input, true);
   }
 
+  // Atomic create-only upload: never overwrites an existing key; verifies full SHA-256 on 412.
+  async createObjectIfAbsent(input: PutR2ObjectInput) {
+    const contentHash = sha256(input.body);
+    const headers = {
+      "cache-control": input.cacheControl || "public, max-age=31536000, immutable",
+      "content-type": input.contentType,
+      "if-none-match": "*",
+      ...Object.fromEntries(
+        Object.entries(input.metadata || {}).map(([key, value]) => [`x-amz-meta-${key.toLowerCase()}`, String(value)])
+      ),
+      "x-amz-meta-sha256": contentHash
+    };
+    return retryPublishNetwork(async () => {
+      const response = await this.request("PUT", input.key, input.body, headers, [412]);
+      if (response.status !== 412) {
+        this.uploadedKeys.add(input.key);
+        return response;
+      }
+      const existing = await this.request("HEAD", input.key, new Uint8Array(), {});
+      const storedHash = existing.headers.get("x-amz-meta-sha256");
+      const actualHash = storedHash || sha256(Buffer.from(await (await this.request("GET", input.key, new Uint8Array(), {})).arrayBuffer()));
+      if (actualHash !== contentHash
+        || existing.headers.get("content-length") !== String(input.body.byteLength)
+        || existing.headers.get("content-type")?.split(";")[0].trim() !== input.contentType) {
+        throw new Error(`Existing R2 object ${input.key} does not match expected SHA-256 ${contentHash}.`);
+      }
+      return existing;
+    }, { sleep: this.sleep });
+  }
+
   private async writeObject(input: PutR2ObjectInput, checkBeforeWrite: boolean) {
     const contentHash = sha256(input.body);
     const headers = {

@@ -311,40 +311,28 @@ export const loadGameDecalIdsPageData = requestCache(async function loadGameDeca
   }
 });
 
-export async function loadDecalCategories(): Promise<DecalCategoryRow[]> {
+// Metadata and the page both need the counts, so one render reads them once.
+export const loadDecalCategories = requestCache(async (): Promise<DecalCategoryRow[]> => {
   try {
-    const supabase = supabaseAdmin();
-    const rows = await Promise.all(
-      DECAL_CATEGORY_DEFINITIONS.map(async (category) => {
-        const { count, error } = await supabase
-          .from("roblox_decal_ids")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "active")
-          .eq("thumbnail_state", "Completed")
-          .not("thumbnail_url", "is", null)
-          .not("thumbnail_url", "ilike", "%/UnknownImage/%")
-          .contains("categories", [category.slug]);
-        if (error) {
-          reportLoadError(`Failed to load Roblox decal category ${category.slug}`, error);
-          throw error;
-        }
-        return {
-          slug: category.slug,
-          label: category.label,
-          description: category.description,
-          count: count ?? 0,
-          latestVerifiedAt: null,
-          topCuratedScore: null
-        };
-      })
+    const { data, error } = await supabaseAdmin().rpc("get_roblox_decal_category_counts");
+    if (error) throw error;
+    const counts = new Map(
+      ((data ?? []) as Array<{ slug: string; item_count: number }>).map((row) => [row.slug, row.item_count])
     );
 
-    return rows.filter((row) => row.count > 0);
+    return DECAL_CATEGORY_DEFINITIONS.map((category) => ({
+      slug: category.slug,
+      label: category.label,
+      description: category.description,
+      count: counts.get(category.slug) ?? 0,
+      latestVerifiedAt: null,
+      topCuratedScore: null
+    })).filter((row) => row.count > 0);
   } catch (error) {
     reportLoadError("Failed to load Roblox decal categories", error);
     throw error;
   }
-}
+});
 
 export async function loadDecalCategoryBySlug(slug: string): Promise<DecalCategoryRow | null> {
   const normalized = normalizeCategorySlug(slug);

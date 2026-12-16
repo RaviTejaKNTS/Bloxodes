@@ -138,7 +138,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-10-26T12:00:00Z"));
   mocks.catalog.mockResolvedValue(null);
   mocks.total = 50;
-  mocks.admin.mockReturnValue({ from(table: string) {
+  mocks.admin.mockReturnValue({ async rpc(name: string) {
+    if (name !== "get_roblox_decal_category_counts") throw new Error(`Unexpected RPC: ${name}`);
+    return { data: [{ slug: "anime", item_count: mocks.total }, { slug: "faces", item_count: mocks.total }], error: null };
+  }, from(table: string) {
     const rows = table.includes("artists_view") || table.includes("genres_view")
       ? [{ slug: table.includes("artists_view") ? "fixture-artist" : "fixture-genre",
           label: table.includes("artists_view") ? "Fixture artist" : "Fixture genre", item_count: 50 }]

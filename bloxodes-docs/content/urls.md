@@ -1,6 +1,6 @@
 # URLs
 
-Last verified: 2026-11-02
+Last verified: 2026-12-16
 
 How public URLs are built, the slug rules every new page follows, and where redirects live.
 
@@ -60,7 +60,7 @@ Every new page follows these:
 
 ## Redirects
 
-All route-table redirects come from the [route table](#route-table). `apps/web/src/proxy.ts`, called by `apps/web/middleware.ts`, matches each request against an in-memory copy of it (`apps/web/src/lib/site-route-snapshot.ts`, matching rules in `site-route-resolver.ts`). Route-table matching does no database read per request. For `/stats/games/<slug>`, `proxy.ts` also does one indexed slug lookup cached in memory per slug for 15 minutes with stale-while-revalidate refresh (`apps/web/src/lib/stats-game-slug.ts`), and redirects `/codes/page/1`, `/games/roblox/page/1` and `/articles/<slug>/page/1` with 308 so Next 16.2 ISR pages never emit cached redirects.
+All route-table redirects come from the [route table](#route-table). `apps/web/src/proxy.ts`, called by `apps/web/middleware.ts`, matches each request against an in-memory copy of it (`apps/web/src/lib/site-route-snapshot.ts`, matching rules in `site-route-resolver.ts`). Route-table matching does no database read per request. For `/stats/games/<slug>`, `proxy.ts` also does one indexed slug lookup cached in memory per slug for 15 minutes with stale-while-revalidate refresh (`apps/web/src/lib/stats-game-slug.ts`), and redirects `/codes/page/1`, `/games/roblox/page/1`, `/wiki/page/1`, `/catalog/roblox-items-and-bundles[/<family>[/<subcategory>]]/page/1` and `/articles/<slug>/page/1` with 308 so Next 16.2 ISR pages never emit cached redirects.
 
 - Only `old` rows redirect. Each uses its row's status code (301 or 308) and an absolute `Location`; Next.js 16.2 throws on a relative one from middleware.
 - Root article and codes aliases decode, trim and lowercase the slug and keep the incoming query. The former `next.config.js` rules (pizza-place and `/ads.txt`) keep the incoming query in Next's serialization and run before the canonical-host redirect. Retired lists and free-items categories drop the incoming query and use their own.
@@ -70,9 +70,9 @@ All route-table redirects come from the [route table](#route-table). `apps/web/s
 - Old namespace URLs of every non-Roblox game (`/gta/...`, `/<namespace>/wiki/...`) are page-linked `old` rows. An old collection URL also matches `/page/<n>` and keeps the number. `/gta/checklists/page/<n>` drops its tail and goes to `/games/gta`. GTA map tiles and artwork keep their `/gta/maps/...` asset URLs.
 - `scripts/routes/fixtures/` holds a baseline of 1,138 responses captured from production before the switch. PR checks replay it against the new middleware, including the first request to a fresh server.
 
-The Roblox directory caches unfiltered pages. For a search, genre or non-default sort, the proxy sets `x-bloxodes-wiki-filter`. The `beforeFiles` rules in `apps/web/src/config/roblox-hub-rewrites.json` send marked requests to `/games/roblox/page/[page]/filtered` for server rendering. The browser keeps the public URL and the response uses `noindex, follow`. Direct requests to the internal route get a 404. Keep the Cloudflare query exceptions for the directory and its numbered pages. The form, clear link and pagination load new documents so Mediavine sees the final card list.
+The Roblox directory and the three filterable catalog families (`/catalog/roblox-items-and-bundles`, `/catalog/roblox-dictionary`, and `/catalog/roblox-music-ids/charts`) cache unfiltered pages with ISR. For a query that changes the list, `proxy.ts` sets a private marker header (`x-bloxodes-wiki-filter` for `/games/roblox`, `x-bloxodes-catalog-filter` for those catalog routes) and strips it from all other requests. The `beforeFiles` rules in `apps/web/src/config/roblox-hub-rewrites.json` and `apps/web/src/config/catalog-filter-rewrites.json` send marked requests to private `/filtered` routes for server rendering. The browser keeps the public URL and the response uses `noindex, follow`. Direct requests to any internal `/filtered` route get a 404. Keep the Cloudflare query exceptions for these routes and their numbered pages. The form, clear link and pagination load new documents so Mediavine sees the final card list.
 
-Dynamic (non-ISR) routes that read `searchParams` still redirect inside their own route when needed (for example `/wiki/page/1` and legacy avatar catalog paths). ISR page-one redirects (`/codes/page/1`, `/games/roblox/page/1`, `/articles/<slug>/page/1`) and renamed `/stats/games/<slug>` redirects run in `proxy.ts` instead. The retired `/sitemaps/gta.xml`, `red-dead.xml` and `minecraft.xml` routes send a 308 to `/sitemaps/games.xml` on `SITE_URL`, never on the internal request origin.
+Dynamic (non-ISR) routes that read `searchParams` still redirect inside their own route when needed (for example legacy avatar catalog paths). ISR page-one redirects (`/codes/page/1`, `/games/roblox/page/1`, `/wiki/page/1`, `/catalog/roblox-items-and-bundles/**/page/1`, `/articles/<slug>/page/1`) and renamed `/stats/games/<slug>` redirects run in `proxy.ts` instead. The retired `/sitemaps/gta.xml`, `red-dead.xml` and `minecraft.xml` routes send a 308 to `/sitemaps/games.xml` on `SITE_URL`, never on the internal request origin.
 
 ## Route table
 

@@ -1,6 +1,6 @@
 # Release
 
-Last verified: 2026-12-15
+Last verified: 2026-12-16
 
 How code and content reach production. GitHub does the checking, building and deploying for code. Content Factory content (Roblox and franchise wikis, articles, codes pages, stats reports) publishes straight to production with its own guarded commands, `content:publish` and `codes:publish`, with no managed-development step: when the production dry run passes, it publishes ([roblox wiki](../content/roblox-wiki.md#publishing), [articles](../content/articles.md#direct-publishing), [codes](../content/codes.md), [stats](../content/stats.md#monthly-reports)). The GitHub content jobs below remain for other selected content. Agents don't run checks or builds locally.
 
@@ -40,7 +40,7 @@ On push to `production`, `dokploy-production-deploy.yml`:
 2. runs the schema release first if migrations changed;
 3. builds the web image, pushes `:<sha>` and `:production` to GHCR, and points Dokploy at the SHA image;
 4. waits for `/api/health?scope=deploy` to report that SHA with a healthy database;
-5. purges the changed Cloudflare tags and checks a few public pages.
+5. purges the changed Cloudflare tags, checks a few public pages, and runs a bounded post-deploy warm of up to 50 core hubs and recent pages (`scripts/automation/warm-cloudflare-cache.mjs` in `post-deploy` mode, 90-second budget, soft-fail).
 
 Docs-only merges don't build an image, so a green run doesn't always mean a new deploy. Check the live SHA in `/api/health?scope=deploy`.
 

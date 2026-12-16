@@ -19,8 +19,20 @@ const CACHEABLE_CATALOG_ROUTES = [
   new URL(
     "../../app/(site)/catalog/roblox-decal-ids/categories/[category]/page/[page]/page.tsx",
     import.meta.url
-  )
+  ),
+  // The proxy sends filtered requests for these to a private route, so the pages stay cacheable.
+  new URL("../../app/(site)/catalog/roblox-items-and-bundles/[[...segments]]/page.tsx", import.meta.url),
+  new URL("../../app/(site)/catalog/roblox-dictionary/page.tsx", import.meta.url),
+  new URL("../../app/(site)/catalog/roblox-music-ids/charts/page.tsx", import.meta.url),
+  new URL("../../app/(site)/catalog/roblox-music-ids/charts/page/[page]/page.tsx", import.meta.url)
 ];
+
+const PRIVATE_FILTERED_ROUTES = [
+  "roblox-items-and-bundles/filtered/[[...segments]]",
+  "roblox-dictionary/filtered",
+  "roblox-music-ids/charts/filtered",
+  "roblox-music-ids/charts/page/[page]/filtered"
+].map((route) => new URL(`../../app/(site)/catalog/${route}/page.tsx`, import.meta.url));
 
 const CLIENT_BROWSERS = [
   {
@@ -39,11 +51,26 @@ describe("catalog edge-cache contracts", () => {
   it.each(CACHEABLE_CATALOG_ROUTES)("%s stays eligible for public ISR caching", (path) => {
     const source = readFileSync(path, "utf8");
 
-    expect(source).toContain("export const revalidate = 21600");
+    const revalidate = path.pathname.includes("/roblox-dictionary/") ? 86400 : 21600;
+    expect(source).toContain(`export const revalidate = ${revalidate};`);
     expect(source).not.toContain("searchParams");
     expect(source).not.toContain('dynamic = "force-dynamic"');
     expect(source).not.toContain("cookies(");
     expect(source).not.toContain("headers(");
+    // Next 16.2 caches a redirect from an ISR page with a broken Location header.
+    expect(source).not.toMatch(/redirect\(/i);
+  });
+
+  it.each(PRIVATE_FILTERED_ROUTES)("%s renders on request and only for the proxy's mark", (path) => {
+    const source = readFileSync(path, "utf8");
+
+    expect(source).toContain('export const dynamic = "force-dynamic";');
+    expect(source).not.toContain("export const revalidate");
+    expect(source).toContain('if ((await headers()).get(CATALOG_FILTER_HEADER) !== "1") notFound();');
+    // The metadata and the page both check the mark before doing anything else.
+    const guarded = source.match(/export (?:default )?async function \w+\([^)]*\)(?:: Promise<Metadata>)? \{\n {2}await requireFilteredRequest\(\);/g);
+    expect(guarded).toHaveLength(2);
+    expect(source).toContain("robots: { index: false, follow: true }");
   });
 
   it.each(ON_DEMAND_ISR_ROUTES)("%s opts dynamic path segments into on-demand ISR", (path) => {

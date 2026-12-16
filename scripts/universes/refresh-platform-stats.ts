@@ -79,7 +79,7 @@ Options:
   --hourly-hours <number> Hourly aggregate window in hours; overrides --hourly-days
   --daily-days <number>   Daily aggregate window to refresh (default: ${DEFAULT_DAILY_DAYS})
   --skip-daily            Refresh only the hourly aggregate (also skips visit-share summaries)
-  --visit-share-only      Warm/rebuild visit-share summaries without the player-chart aggregates
+  --visit-share-only      Warm/rebuild visit-share summaries without the current totals or player-chart aggregates
   -h, --help              Show this help text
 `);
       process.exit(0);
@@ -104,6 +104,12 @@ async function refreshDaily(sinceDate: string) {
   });
   if (error) throw error;
   return Number(data ?? 0);
+}
+
+// The stored totals on /stats. The hourly index rebuild refreshes them too.
+async function refreshCurrentSummary() {
+  const { error } = await supabaseAdmin().rpc("refresh_stats_platform_current_summary");
+  if (error) throw error;
 }
 
 // One failed aggregate must not prevent the other chart from refreshing.
@@ -148,6 +154,7 @@ async function main() {
 
   try {
     await runPlatformRefreshSteps([
+      ...(!options.visitShareOnly ? [{ name: "current-summary", run: refreshCurrentSummary }] : []),
       ...(hourlySince ? [
         { name: "hourly", run: async () => { results.hourlyRows = await refreshHourly(hourlySince); } }
       ] : []),

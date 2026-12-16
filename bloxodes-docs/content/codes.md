@@ -52,7 +52,3 @@ Manual page changes publish through `bloxodes-release-e2e` using the `roblox-cod
 ## Data
 
 `code_pages` (4,062 rows, 2,310 published) and `codes` (69,035 rows) on 2026-10-19. Website, extension and mobile all read through shared web helpers.
-
-## Known issues
-
-- The old `game_generation_queue` table (107 stale rows) has no code left. Drop it in a later migration.

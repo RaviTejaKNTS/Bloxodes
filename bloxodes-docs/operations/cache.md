@@ -1,6 +1,6 @@
 # Cache
 
-Last verified: 2026-11-01
+Last verified: 2026-12-16
 
 How a database change becomes a fresh public page.
 
@@ -56,7 +56,7 @@ Every non-Roblox page change uses the `game_content` event. One resolver works o
 - Edge Function: `REVALIDATE_ENDPOINT`, `REVALIDATE_SECRET`, batch and delay controls, service role.
 - Web: the same `REVALIDATE_SECRET`, Cloudflare zone and token, purge and warm controls.
 
-Publishers in `publish-content.yml` call `/api/revalidate` directly for their exact pages before checking them live, so a release doesn't wait behind the queue.
+Publishers in `publish-content.yml` call `/api/revalidate` directly for their exact pages before checking them live, so a release doesn't wait behind the queue. After a production web deploy passes its live smoke check, `dokploy-production-deploy.yml` also warms up to 50 core hubs and recent pages (`scripts/automation/warm-cloudflare-cache.mjs`, `post-deploy` mode, 90-second budget, soft-fail).
 
 ## Rules for new public content
 

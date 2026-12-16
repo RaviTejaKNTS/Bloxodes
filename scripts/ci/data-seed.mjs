@@ -147,7 +147,10 @@ export function seedRpcs() {
   return {
     get_stats_platform_current_summary: [{live_players:1200,total_visits:500000,fresh_games:7,last_updated_at:timestamp}],
     get_stats_platform_ccu_trend: [], get_stats_subgenre_options: [],
-    get_stats_visit_share_chart: [], search_site: [], get_roblox_universe_pipeline_health_v4: []
+    get_stats_visit_share_chart: [], search_site: [], get_roblox_universe_pipeline_health_v4: [],
+    // Match the seeded free item and the 50 public decals, which share three categories.
+    get_free_roblox_items_facets: [{category:"Accessories",subcategory:"Hat",item_count:1}],
+    get_roblox_decal_category_counts: ["anime","faces","posters"].map(slug=>({slug,item_count:50}))
   };
 }
 export function seedContracts(tables, manifest = schemaManifest) {

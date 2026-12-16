@@ -1417,7 +1417,7 @@ export type FreeItemsFilters = {
 type FreeItemRow = Omit<FreeItem, "thumbnail_url" | "roblox_url"> & {
   roblox_url: string | null;
 };
-/** What sorting, the featured mix, category counts and totals need from every free item. */
+/** What sorting, the featured mix and totals need from every free item. */
 type FreeItemIndexRow = Pick<FreeItem, "asset_id" | "category" | "subcategory" | "favorite_count">;
 type FeaturedFreeItemBucket = "accessories" | "clothing" | "body" | "animations" | "other";
 
@@ -1642,8 +1642,36 @@ async function fetchFreeItemIndex(filters: FreeItemsFilters = {}): Promise<FreeI
   return [first, ...rest].flatMap((batch) => batch.rows);
 }
 
-/** The whole free-item library. The list, its category menus and the metadata of one page share this read. */
+/** The whole free-item library. The featured list and the metadata of one page share this read. */
 const loadFreeItemLibrary = requestCache(() => fetchFreeItemIndex());
+
+type FreeItemFacetRow = { category: string; subcategory: string; item_count: number };
+
+/** How many free items each category and subcategory pair has. Both menus of one page share this read. */
+const loadFreeItemFacets = requestCache(publicContentCache(
+  async (): Promise<FreeItemFacetRow[]> => {
+    const { data, error } = await supabaseAdmin().rpc("get_free_roblox_items_facets", {
+      p_cutoff: getFreeItemVerificationCutoff()
+    });
+    if (error) throw error;
+    return (data ?? []) as FreeItemFacetRow[];
+  },
+  ["getFreeItemFacets:v1"],
+  {
+    revalidate: 7200, // 2 hours
+    tags: ["free-items-catalog"]
+  }
+));
+
+/** Adds up facet rows by one field, largest first. */
+function sumFreeItemFacets(facets: FreeItemFacetRow[], field: "category" | "subcategory"): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const facet of facets) {
+    const value = facet[field];
+    if (value) counts.set(value, (counts.get(value) ?? 0) + facet.item_count);
+  }
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+}
 
 /** Loads the cards of one page in the order of `assetIds`. */
 async function fetchFreeItemsByIds(assetIds: number[]): Promise<FreeItem[]> {
@@ -1724,7 +1752,7 @@ async function fetchFreeItems(
   const effectiveSort = filters.sort ?? 'featured';
 
   if (effectiveSort === 'featured') {
-    // Only a text search needs SQL. Category lists come from the library the category menu already loads.
+    // Only a text search needs SQL. Category lists come from the library this render already loads.
     const matchingRows = (filters.search ?? "").trim()
       ? await fetchFreeItemIndex(filters)
       : (await loadFreeItemLibrary()).filter(
@@ -1839,55 +1867,11 @@ export async function getFreeItemsCount(filters: FreeItemsFilters = {}): Promise
 }
 
 export async function getFreeItemCategories(): Promise<Array<{ category: string; count: number }>> {
-  const cached = publicContentCache(
-    async () => {
-      const data = await loadFreeItemLibrary();
-
-      // Count occurrences
-      const counts = new Map<string, number>();
-      for (const item of data) {
-        if (item.category) {
-          counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
-        }
-      }
-
-      return Array.from(counts.entries())
-        .map(([category, count]) => ({ category, count }))
-        .sort((a, b) => b.count - a.count);
-    },
-    ['getFreeItemCategories:v5'],
-    {
-      revalidate: 7200, // 2 hours
-      tags: ['free-items-catalog']
-    }
-  );
-
-  return cached();
+  const facets = await loadFreeItemFacets();
+  return sumFreeItemFacets(facets, "category").map(([category, count]) => ({ category, count }));
 }
 
 export async function getFreeItemSubcategories(category?: string): Promise<Array<{ subcategory: string; count: number }>> {
-  const cached = publicContentCache(
-    async () => {
-      const data = (await loadFreeItemLibrary()).filter((item) => !category || item.category === category);
-
-      // Count occurrences
-      const counts = new Map<string, number>();
-      for (const item of data) {
-        if (item.subcategory) {
-          counts.set(item.subcategory, (counts.get(item.subcategory) ?? 0) + 1);
-        }
-      }
-
-      return Array.from(counts.entries())
-        .map(([subcategory, count]) => ({ subcategory, count }))
-        .sort((a, b) => b.count - a.count);
-    },
-    [`getFreeItemSubcategories:v5:${category ?? 'all'}`],
-    {
-      revalidate: 7200, // 2 hours
-      tags: ['free-items-catalog']
-    }
-  );
-
-  return cached();
+  const facets = (await loadFreeItemFacets()).filter((facet) => !category || facet.category === category);
+  return sumFreeItemFacets(facets, "subcategory").map(([subcategory, count]) => ({ subcategory, count }));
 }

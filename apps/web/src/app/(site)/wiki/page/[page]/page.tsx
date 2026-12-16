@@ -49,6 +49,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function WikiPaginatedPage({ params }: PageProps) {
   const page = parsePage((await params).page);
+  // The proxy sends /page/1 to the hub before this runs, as ISR pages must not redirect.
   if (page === 1) permanentRedirect("/wiki");
   const data = await loadAllWikiIndexPageData(page);
   if (page > data.totalPages) notFound();

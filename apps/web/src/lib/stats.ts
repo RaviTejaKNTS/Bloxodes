@@ -3537,41 +3537,40 @@ async function buildStatsGameDetail(row: UniverseRow | StatsGameIndexRow): Promi
   };
 }
 
-export async function getStatsGameSummaryByUniverseId(universeId: number): Promise<StatsGame | null> {
-  const sb = supabaseAdmin();
-  const indexed = await sb
+/** The current-index row of one game. An index error falls back to the base table, like a missing row. */
+async function loadStatsGameIndexRow(universeId: number): Promise<StatsGameIndexRow | null> {
+  const indexed = await supabaseAdmin()
     .from("stats_game_current_index")
-    .select(`
-      universe_id, root_place_id, name, display_name, slug, description,
-      creator_id, creator_name, creator_type, genre, genre_l1, genre_l2, age_rating,
-      icon_url, thumbnail_urls, playing, visits, favorites, likes, dislikes,
-      rating_percent, stats_tier, created_at_api, updated_at_api, last_stats_refreshed_at,
-      last_playing_refreshed_at, desktop_enabled, mobile_enabled, tablet_enabled,
-      console_enabled, vr_enabled, baseline_playing_24h, baseline_playing_7d,
-      growth_24h, growth_24h_percent, growth_7d, growth_7d_percent, peak_24h,
-      peak_7d, global_playing_rank, indexed_at
-    `)
+    .select(STATS_GAME_INDEX_FIELDS)
     .eq("universe_id", universeId)
     .limit(1)
     .maybeSingle();
-  if (!indexed.error && indexed.data) return mapIndexedGame(indexed.data as StatsGameIndexRow);
+  return indexed.error ? null : (indexed.data as StatsGameIndexRow | null);
+}
 
-  const { data, error } = await sb
+async function loadStatsGameFromUniverse(universeId: number): Promise<StatsGame | null> {
+  const { data, error } = await supabaseAdmin()
     .from("roblox_universes")
-    .select(`
-      universe_id, root_place_id, name, display_name, slug, description,
-      creator_id, creator_name, creator_type, genre, genre_l1, genre_l2, age_rating,
-      icon_url, thumbnail_urls, playing, visits, favorites, likes, dislikes,
-      created_at_api, updated_at_api, last_stats_refreshed_at,
-      last_playing_refreshed_at, desktop_enabled, mobile_enabled, tablet_enabled,
-      console_enabled, vr_enabled
-    `)
+    .select(STATS_GAME_FIELDS)
     .eq("universe_id", universeId)
     .limit(1)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
   return (await attachGrowth([mapUniverse(data as UniverseRow)]))[0] ?? null;
+}
+
+export async function getStatsGameSummaryByUniverseId(universeId: number): Promise<StatsGame | null> {
+  const row = await loadStatsGameIndexRow(universeId);
+  return row ? mapIndexedGame(row) : loadStatsGameFromUniverse(universeId);
+}
+
+/** A game with its latest global rank: one index row, or the rank snapshot for games outside the index. */
+export async function getRankedStatsGameByUniverseId(universeId: number): Promise<StatsGame | null> {
+  const row = await loadStatsGameIndexRow(universeId);
+  if (row) return { ...mapIndexedGame(row), rank: indexedRank(row) };
+  const [game, rank] = await Promise.all([loadStatsGameFromUniverse(universeId), loadLatestRank(universeId)]);
+  return game ? { ...game, rank } : null;
 }
 
 async function loadRelatedLinks(universeId: number, game: StatsGame): Promise<StatsRelatedLink[]> {
@@ -3646,7 +3645,7 @@ export async function getStatsGameLive(
   return data ? { universeId, playing: currentPlayingValue(toNumber(data.playing), data.last_playing_refreshed_at), rank } : null;
 }
 
-export async function loadLatestRank(universeId: number): Promise<number | null> {
+async function loadLatestRank(universeId: number): Promise<number | null> {
   const sb = supabaseAdmin();
   const indexed = await sb
     .from("stats_game_current_index")

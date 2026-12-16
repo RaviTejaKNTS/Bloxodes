@@ -43,7 +43,7 @@ See `bloxodes-docs/automation/schedules.md`, `bloxodes-docs/content/stats.md`, a
 - `ops/`:
   - VPS worker manifests and wrappers: `vps-universe-stats.crontab`, `vps-scheduled-automation.crontab`, `vps-run-job.sh`, `vps-build-stats-worker.sh`, `smoke-stats-worker.ts`, `reconcile-worker-ledger.ts`, `vps-boot-recovery.py`, `install-vps-boot-recovery.sh`.
   - Homelab runtime and monitoring: `site-health-monitor.mjs`, `github-incident.mjs`, `prepare-automation-runtime.sh`, `install-homelab-automation.sh`, `verify-runtime-package.mjs`, `relocate-automation-state.py`, `systemd/bloxodes-site-health.*`, `systemd/bloxodes-codes-discovery.*`.
-  - Production releases and checks: `release-production-schema.ts`, `release-production-edge-function.ts`, `studio-container-psql.mjs`, `dokploy-container-psql.mjs`, `run-with-production-build-env.mjs`, `prune-managed-dev-datasets.mjs`, `check-platform-sync.ts`.
+  - Production releases and checks: `release-production-schema.ts`, `release-production-edge-function.ts`, `studio-container-psql.mjs`, `dokploy-container-psql.mjs`, `run-with-production-build-env.mjs`, `prune-managed-dev-datasets.mjs`, `check-platform-sync.ts`, `optimize-heavy-media.ts` (dry-run by default; run with `node --import tsx scripts/ops/optimize-heavy-media.ts`; production writes require `--apply --allow-prod`).
 
 ## Local operator and dev scripts
 

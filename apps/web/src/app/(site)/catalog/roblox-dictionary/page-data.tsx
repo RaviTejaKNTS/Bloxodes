@@ -1,13 +1,18 @@
 import { requestCache } from "@/lib/request-cache";
 import fs from "node:fs/promises";
+import type { Metadata } from "next";
 import { repoPath } from "@/lib/paths";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
+import { getCatalogPageContentByCodes } from "@/lib/catalog";
+import { normalizeDictionaryFilters } from "@/lib/catalog-filter-options";
+import { finalizeCatalogMetadata } from "@/lib/catalog-metadata";
+import { renderMarkdown } from "@/lib/markdown";
 import { renderPageContentNodes } from "@/lib/page-content";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, buildAlternates, CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, webPageJsonLd } from "@/lib/seo";
 import {
   RobloxDictionaryDirectory,
   filterDictionaryItems,
@@ -18,6 +23,7 @@ import {
 
 export const BASE_PATH = "/catalog/roblox-dictionary";
 export const CANONICAL = `${SITE_URL.replace(/\/$/, "")}${BASE_PATH}`;
+const CATALOG_CODE_CANDIDATES = ["roblox-dictionary"];
 const DICTIONARY_COMMENTS_ENTITY_ID = "c633420b-28a3-42ad-85cc-8f331af74d57";
 const DICTIONARY_DATA_FILE = repoPath("data", "roblox-dictionary", "roblox-dictionary.json");
 
@@ -80,6 +86,18 @@ export type CatalogContentHtml = {
   updatedAt?: string | null;
 };
 
+export type DictionarySearchParams = Partial<Record<"q" | "category" | "status" | "letter", string | string[]>>;
+
+/** What the cached page renders: every term. */
+export const DEFAULT_DICTIONARY_FILTERS: DictionaryFilters = { query: "", category: null, status: null, letter: null };
+
+export function parseDictionaryFilters(params: DictionarySearchParams): DictionaryFilters {
+  return normalizeDictionaryFilters((key) => {
+    const value = params[key];
+    return (Array.isArray(value) ? value[0] : value) ?? "";
+  });
+}
+
 export const loadRobloxDictionaryData = requestCache(async function loadRobloxDictionaryData(): Promise<DictionaryDataset> {
   try {
     const file = await fs.readFile(DICTIONARY_DATA_FILE, "utf8");
@@ -94,6 +112,82 @@ export const loadRobloxDictionaryData = requestCache(async function loadRobloxDi
     throw error;
   }
 });
+
+async function buildDictionaryCatalogContent(): Promise<CatalogContentHtml | null> {
+  const catalog = await getCatalogPageContentByCodes(CATALOG_CODE_CANDIDATES);
+  if (!catalog) return null;
+
+  const [introHtml, descriptionHtml, howHtml] = await Promise.all([
+    catalog.intro_md ? renderMarkdown(catalog.intro_md, { paragraphizeLineBreaks: true }) : "",
+    catalog.description_md ? renderMarkdown(catalog.description_md, { paragraphizeLineBreaks: true }) : "",
+    catalog.how_it_works_md ? renderMarkdown(catalog.how_it_works_md, { paragraphizeLineBreaks: true }) : ""
+  ]);
+  const faqEntries = Array.isArray(catalog.faq_json) ? catalog.faq_json : [];
+  const faqHtml = await Promise.all(
+    faqEntries.map(async (entry) => ({
+      q: entry.q,
+      a: await renderMarkdown(entry.a ?? "", { paragraphizeLineBreaks: true })
+    }))
+  );
+
+  return {
+    id: catalog.id ?? null,
+    title: catalog.title ?? null,
+    introHtml,
+    descriptionHtml,
+    howHtml,
+    faqHtml,
+    publishedAt: catalog.published_at ?? catalog.created_at ?? null,
+    updatedAt: catalog.content_updated_at ?? catalog.updated_at ?? catalog.published_at ?? catalog.created_at ?? null
+  };
+}
+
+export async function generateRobloxDictionaryMetadata(): Promise<Metadata> {
+  const [catalog, { meta }] = await Promise.all([
+    getCatalogPageContentByCodes(CATALOG_CODE_CANDIDATES),
+    loadRobloxDictionaryData()
+  ]);
+  const title = meta.itemCount
+    ? `Roblox Dictionary [${meta.itemCount.toLocaleString("en-US")} Slang, Acronyms & Terms]`
+    : catalog?.seo_title ?? catalog?.title ?? meta.title ?? "Roblox Dictionary: Slang, Acronyms & Terms";
+  const description =
+    catalog?.meta_description ??
+    (catalog
+      ? CATALOG_DESCRIPTION
+      : "Look up Roblox slang, acronyms, and platform terms with definitions, expansions, examples, and current or legacy labels.");
+
+  return finalizeCatalogMetadata({
+    title,
+    description,
+    alternates: buildAlternates(CANONICAL),
+    openGraph: {
+      type: "website",
+      url: CANONICAL,
+      title,
+      description,
+      siteName: SITE_NAME,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    }
+  }, { catalog });
+}
+
+/** The cached page and the private filtered page both render through here. */
+export async function loadAndRenderRobloxDictionaryPage(filters: DictionaryFilters) {
+  const [{ items, meta }, contentHtml] = await Promise.all([
+    loadRobloxDictionaryData(),
+    buildDictionaryCatalogContent()
+  ]);
+  return renderRobloxDictionaryPage({
+    items,
+    updatedAt: contentHtml?.updatedAt ?? meta.updatedAt ?? null,
+    contentHtml,
+    filters
+  });
+}
 
 function buildDictionaryItemListSchema({
   title,

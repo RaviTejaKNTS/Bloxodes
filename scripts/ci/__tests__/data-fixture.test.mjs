@@ -4,8 +4,8 @@ import { once } from "node:events";
 import { assertFixtureEnvironment, createDataServer } from "../data-server.mjs";
 import fs from "node:fs";
 import { queryRows, rowContract } from "../data-query.mjs";
-import { seedTables, seedContracts } from "../data-seed.mjs";
-import { schemaManifest } from "../data-schema.mjs";
+import { seedTables, seedContracts, seedRpcs } from "../data-seed.mjs";
+import { schemaManifest, validateRpcSamples } from "../data-schema.mjs";
 
 const types = { id:{type:"integer"},name:{type:"text"},date:{type:"date"},meta:{type:"jsonb"} };
 const query = (rows, search) => queryRows(rows, new URLSearchParams(search), {contract:rowContract(types)});
@@ -42,6 +42,14 @@ test("seed has linked page inventories, both collection types and paginated game
     assert.equal(tables.game_collection_items.filter(row=>row.dataset_id===dataset.id).length,page.item_count);
     assert.ok(tables.site_routes.some(route=>route.page_id===page.id && route.path===page.canonical_path && route.status==="live"));
   }
+});
+test("seeded menu counts match the seeded free items and decals", () => {
+  const tables=seedTables(), rpcs=seedRpcs();
+  validateRpcSamples(rpcs);
+  const free=tables.roblox_catalog_items.filter(row=>row.price_robux===0 && !row.is_deleted && row.is_for_sale && !row.has_resellers && row.lowest_resale_price_robux===0);
+  assert.deepEqual(rpcs.get_free_roblox_items_facets,free.map(row=>({category:row.category,subcategory:row.subcategory,item_count:1})));
+  const decals=tables.roblox_decal_ids.filter(row=>row.status==="active" && row.thumbnail_state==="Completed" && !row.thumbnail_url.includes("/UnknownImage/"));
+  for(const {slug,item_count} of rpcs.get_roblox_decal_category_counts) assert.equal(decals.filter(row=>row.categories.includes(slug)).length,item_count,slug);
 });
 test("HTTP supports CORS, HEAD counts, singular rows, read RPCs and rejects writes or unknown data", {skip:process.env.BLOXODES_CI_DATA !== "1"}, async () => {
   const server=createDataServer();
