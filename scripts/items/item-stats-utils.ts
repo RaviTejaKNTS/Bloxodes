@@ -533,3 +533,32 @@ export async function* itemClaimBatches<T>(
     if (!explicitIds.length && rows.length < requested) break;
   }
 }
+
+export function hourlyRowFromUpdate(row: ItemStatsSourceRow, update: Record<string, unknown>, thumbnailUrl: string | null, thumbnailState: string | null, nowIso: string, hourIso: string) {
+  return {
+    asset_id: row.asset_id,
+    hour_start: hourIso,
+    sampled_at: nowIso,
+    item_type: update.item_type,
+    price_robux: update.price_robux,
+    lowest_price_robux: update.lowest_price_robux,
+    lowest_resale_price_robux: update.lowest_resale_price_robux,
+    favorite_count: update.favorite_count,
+    is_for_sale: update.is_for_sale,
+    has_resellers: update.has_resellers,
+    is_limited: update.is_limited,
+    is_limited_unique: update.is_limited_unique,
+    remaining: update.remaining,
+    total_quantity: update.total_quantity,
+    units_available_for_consumption: update.units_available_for_consumption,
+    quantity_limit_per_user: update.quantity_limit_per_user,
+    sale_location_type: update.sale_location_type,
+    off_sale_deadline: update.off_sale_deadline,
+    collectible_item_id: update.collectible_item_id,
+    thumbnail_state: thumbnailState,
+    thumbnail_url: thumbnailUrl,
+    // The raw Roblox replies live on roblox_catalog_items; don't copy them into
+    // every hourly row.
+    raw_snapshot_json: {}
+  };
+}

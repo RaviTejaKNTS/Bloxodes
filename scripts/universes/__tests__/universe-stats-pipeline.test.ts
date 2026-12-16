@@ -8,6 +8,8 @@ import { formatDataApiError } from "../../shared/data-api-retry";
 import { shouldUseDatabaseRankRefresh } from "../rank-universe-stats";
 import { assignStatsTier, shouldPreserveStatsTierReason } from "../stats-tier";
 import {
+  buildHourlyPayload,
+  buildUpdateEventPayload,
   hasAnyFreshUniverseStat,
   isTransientDataApiFailure,
   runDataApiOperation,
@@ -423,4 +425,78 @@ test("universe refresh records missing rows separately and still fails unusable 
   assert.equal(statsRefreshRunStatus(5717, 0, 311, 300), "success", "known missing rows do not count toward the share");
   assert.equal(statsRefreshRunStatus(0, 0, 250, 200), "failed", "new missing rows still raise the alarm next to known ones");
   assert.equal(statsRefreshRunStatus(440, 0, 60, 0), "partial", "known missing defaults to none");
+});
+
+const sampledStats = {
+  playing: 120,
+  visits: 5_000,
+  favorites: 300,
+  likes: 90,
+  dislikes: 10,
+  ratingPercent: 90,
+  createdAtApi: "2026-01-01T00:00:00.000Z",
+  updatedAtApi: "2026-12-16T09:00:00.000Z"
+};
+
+test("hourly universe rows keep their stats but store no raw Roblox reply", () => {
+  const hour = "2026-12-16T10:00:00.000Z";
+  const sampledAt = "2026-12-16T10:30:00.000Z";
+  const first = buildHourlyPayload({ universe_id: 123 }, sampledStats, undefined, hour, sampledAt);
+  assert.deepEqual(first.snapshot, {});
+  assert.equal(first.playing, 120);
+  assert.equal(first.visit_delta, 0);
+  assert.equal(first.sample_count, 1);
+
+  const second = buildHourlyPayload({ universe_id: 123 }, sampledStats, {
+    universe_id: 123,
+    hour_start: hour,
+    avg_playing: 100,
+    peak_playing: 150,
+    min_playing: 100,
+    visits_start: 4_900,
+    favorites_start: 290,
+    likes_start: 85,
+    dislikes_start: 10,
+    sample_count: 1,
+    first_sampled_at: hour
+  }, hour, sampledAt);
+  assert.deepEqual(second.snapshot, {}, "a second sample clears a raw reply stored by an older worker");
+  assert.equal(second.avg_playing, 110);
+  assert.equal(second.peak_playing, 150);
+  assert.equal(second.min_playing, 100);
+  assert.equal(second.visit_delta, 100);
+  assert.equal(second.sample_count, 2);
+  assert.equal(second.first_sampled_at, hour);
+  assert.equal(second.last_sampled_at, sampledAt);
+});
+
+test("universe update events keep their fields but store no raw Roblox reply", () => {
+  assert.deepEqual(
+    buildUpdateEventPayload({
+      universeId: 123,
+      previousUpdatedAt: "2026-12-15T09:00:00.000Z",
+      updatedAt: "2026-12-16T09:00:00.000Z",
+      sampledAt: "2026-12-16T10:30:00.000Z",
+      tier: "HOT",
+      latest: sampledStats,
+      ratingPercent: 90
+    }),
+    {
+      universe_id: 123,
+      previous_updated_at_api: "2026-12-15T09:00:00.000Z",
+      updated_at_api: "2026-12-16T09:00:00.000Z",
+      detected_at: "2026-12-16T10:30:00.000Z",
+      sampled_at: "2026-12-16T10:30:00.000Z",
+      source: "update-universe-hourly-stats",
+      label: "Game updated",
+      stats_tier: "HOT",
+      playing: 120,
+      visits: 5_000,
+      favorites: 300,
+      likes: 90,
+      dislikes: 10,
+      rating_percent: 90,
+      raw_game_json: {}
+    }
+  );
 });
