@@ -1,7 +1,34 @@
-import { OperationalDiscoveryError, ResolutionError, queueDecision } from "./discovery-model";
+import { OperationalDiscoveryError, ResolutionError, isCompleteSitemapXml, queueDecision, robloxdenGameCodesSitemaps, sitemapSlugs } from "./discovery-model";
 import { setTimeout as delay } from "node:timers/promises";
 
 export class FatalDiscoveryError extends Error {}
+export async function collectRobloxdenSlugs(
+  fetchXml: (url: string) => Promise<string>,
+  rootUrl = "https://robloxden.com/sitemap.xml"
+): Promise<string[]> {
+  // The root sitemap may list game pages directly or point to child sitemaps that do.
+  // Reject truncated or empty XML before callers persist state or save a baseline.
+  const rootXml = await fetchXml(rootUrl);
+  const isIndex = isCompleteSitemapXml(rootXml, "sitemapindex");
+  const isUrlset = isCompleteSitemapXml(rootXml, "urlset");
+  if (!isIndex && !isUrlset) throw new FatalDiscoveryError("RobloxDen sitemap XML is incomplete");
+  const slugSet = new Set(isUrlset ? sitemapSlugs(rootXml) : []);
+  if (isIndex) {
+    for (const childUrl of robloxdenGameCodesSitemaps(rootXml)) {
+      const childXml = await fetchXml(childUrl);
+      if (!isCompleteSitemapXml(childXml, "urlset")) {
+        throw new FatalDiscoveryError(`RobloxDen child sitemap XML is incomplete: ${new URL(childUrl).pathname}`);
+      }
+      const childSlugs = sitemapSlugs(childXml);
+      if (!childSlugs.length) {
+        throw new FatalDiscoveryError(`RobloxDen child sitemap contains no game codes pages: ${new URL(childUrl).pathname}`);
+      }
+      for (const slug of childSlugs) slugSet.add(slug);
+    }
+  }
+  if (!slugSet.size) throw new FatalDiscoveryError("RobloxDen sitemap contains no game codes pages");
+  return [...slugSet];
+}
 export function makeRequest(deadline: AbortSignal, fetcher: typeof fetch = fetch, wait: (ms: number) => Promise<unknown> = ms => delay(ms, undefined, { signal: deadline })) {
   return async (url: string, init: RequestInit = {}, fatal = false): Promise<string> => {
     for (let attempt = 0; attempt < 3; attempt++) {

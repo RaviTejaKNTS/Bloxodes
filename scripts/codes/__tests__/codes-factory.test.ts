@@ -1,12 +1,88 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { beebomArticles, emptyState, initializeRobloxdenBaseline, pendingKeys, queueDecision, recordAttempt, resolveName, sitemapSlugs, titleToName } from "../discovery-model";
+import { beebomArticles, emptyState, initializeRobloxdenBaseline, pendingKeys, queueDecision, recordAttempt, resolveName, robloxdenGameCodesSitemaps, sitemapSlugs, titleToName } from "../discovery-model";
 import { codePageFinalSchema } from "../final-contract";
-import { CodesQueue, FatalDiscoveryError, makeRequest } from "../discovery-io";
+import { CodesQueue, FatalDiscoveryError, collectRobloxdenSlugs, makeRequest } from "../discovery-io";
 
 test("sitemap accepts only exact game paths and deduplicates", () => {
   const urls = ["https://robloxden.com/game-codes/test-game", "https://robloxden.com/game-codes/test-game/", "https://robloxden.com/game-codes/genres", "https://robloxden.com/game-codes/categories", "https://robloxden.com/game-codes/genres/action", "https://other.com/game-codes/foo", "https://robloxden.com/game-codes/2", "https://robloxden.com/game-codes/51/", "https://robloxden.com/game-codes/99-nights"];
   assert.deepEqual(sitemapSlugs(`<urlset>${urls.map(url => `<url><loc>${url}</loc></url>`).join("")}</urlset>`), ["test-game", "99-nights"]);
+});
+const sitemapIndex = (urls: string[]) => `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url => `<sitemap><loc>${url}</loc><lastmod>2026-12-16</lastmod></sitemap>`).join("")}</sitemapindex>`;
+test("sitemap index returns each numbered game codes sitemap once", () => {
+  const first = "https://robloxden.com/sitemap-game-codes-1.xml", second = "https://robloxden.com/sitemap-game-codes-2.xml";
+  assert.deepEqual(robloxdenGameCodesSitemaps(sitemapIndex([first, second, first, `\n  ${second}?v=2\n`])), [first, second]);
+});
+test("sitemap index rejects list pages, other types, http, other hosts and invalid URLs", () => {
+  assert.deepEqual(robloxdenGameCodesSitemaps(sitemapIndex([
+    "https://robloxden.com/sitemap-game-codes-lists-1.xml", "https://robloxden.com/sitemap-articles-1.xml", "https://robloxden.com/sitemap-item-codes-1.xml",
+    "https://robloxden.com/sitemap-promo-codes-1.xml", "https://robloxden.com/sitemap-game-codes-.xml", "https://robloxden.com/nested/sitemap-game-codes-1.xml",
+    "http://robloxden.com/sitemap-game-codes-1.xml", "https://other.com/sitemap-game-codes-1.xml", "https://www.robloxden.com/sitemap-game-codes-1.xml", "https://robloxden.com.evil.com/sitemap-game-codes-1.xml", "not a url"
+  ])), []);
+});
+test("flat sitemap has no child sitemaps", () => {
+  assert.deepEqual(robloxdenGameCodesSitemaps("<urlset><url><loc>https://robloxden.com/game-codes/test-game</loc></url><url><loc>https://robloxden.com/sitemap-game-codes-1.xml</loc></url></urlset>"), []);
+});
+test("collectRobloxdenSlugs loads index children and flat sitemaps cleanly", async () => {
+  const urlset = (paths: string[]) => `<urlset>${paths.map(path => `<url><loc>https://robloxden.com${path}</loc></url>`).join("")}</urlset>`;
+  const pages: Record<string, string> = {
+    "https://robloxden.com/sitemap.xml": sitemapIndex([
+      "https://robloxden.com/sitemap-game-codes-1.xml",
+      "https://robloxden.com/sitemap-game-codes-2.xml",
+      "https://robloxden.com/sitemap-game-codes-lists-1.xml"
+    ]),
+    "https://robloxden.com/sitemap-game-codes-1.xml": urlset(["/game-codes/test-game", "/game-codes/99-nights", "/game-codes/genres"]),
+    "https://robloxden.com/sitemap-game-codes-2.xml": urlset(["/game-codes/99-nights", "/game-codes/second-game", "/game-codes/51"])
+  };
+  const fetched: string[] = [];
+  const slugs = await collectRobloxdenSlugs(async url => { fetched.push(url); return pages[url]!; });
+  assert.deepEqual(fetched, ["https://robloxden.com/sitemap.xml", "https://robloxden.com/sitemap-game-codes-1.xml", "https://robloxden.com/sitemap-game-codes-2.xml"]);
+  assert.deepEqual(slugs, ["test-game", "99-nights", "second-game"]);
+  assert.deepEqual(await collectRobloxdenSlugs(async () => urlset(["/game-codes/flat-game"])), ["flat-game"]);
+  assert.deepEqual(await collectRobloxdenSlugs(async () => `<!--header-->${urlset(["/game-codes/commented-game"])}<!--footer-->`), ["commented-game"]);
+});
+test("collectRobloxdenSlugs rejects invalid, empty or truncated sitemaps before state is saved", async () => {
+  const urlset = (paths: string[]) => `<urlset>${paths.map(path => `<url><loc>https://robloxden.com${path}</loc></url>`).join("")}</urlset>`;
+  const badChildren: Array<{ xml: string; pattern: RegExp }> = [
+    { xml: "<html><body>502 Bad Gateway</body></html>", pattern: /child sitemap XML is incomplete: \/sitemap-game-codes-2\.xml/ },
+    { xml: "<urlset><url><loc>https://robloxden.com/game-codes/partial-game</loc></url>", pattern: /child sitemap XML is incomplete: \/sitemap-game-codes-2\.xml/ },
+    { xml: "", pattern: /child sitemap XML is incomplete: \/sitemap-game-codes-2\.xml/ },
+    { xml: "<urlset><url><loc>https://robloxden.com/game-codes/2</loc></url></urlset>", pattern: /child sitemap contains no game codes pages: \/sitemap-game-codes-2\.xml/ }
+  ];
+  for (const { xml: badChild, pattern } of badChildren) {
+    const state = emptyState();
+    let saves = 0;
+    const pages: Record<string, string> = {
+      "https://robloxden.com/sitemap.xml": sitemapIndex([
+        "https://robloxden.com/sitemap-game-codes-1.xml",
+        "https://robloxden.com/sitemap-game-codes-2.xml"
+      ]),
+      "https://robloxden.com/sitemap-game-codes-1.xml": urlset(["/game-codes/valid-game"]),
+      "https://robloxden.com/sitemap-game-codes-2.xml": badChild
+    };
+    await assert.rejects(async () => {
+      const slugs = await collectRobloxdenSlugs(async url => pages[url]!);
+      initializeRobloxdenBaseline(state, slugs);
+      saves++;
+    }, err => err instanceof FatalDiscoveryError && pattern.test(err.message));
+    assert.equal(saves, 0);
+    assert.equal(state.robloxdenBaseline, false);
+    assert.deepEqual(state.entries, {});
+  }
+  const truncatedRoot = "<sitemapindex><sitemap><loc>https://robloxden.com/sitemap-game-codes-1.xml</loc></sitemap>";
+  const truncatedFlat = "<urlset><url><loc>https://robloxden.com/game-codes/partial-game</loc></url>";
+  for (const badRoot of [truncatedRoot, truncatedFlat, "<html>error</html>"]) {
+    const state = emptyState();
+    let saves = 0;
+    await assert.rejects(async () => {
+      const slugs = await collectRobloxdenSlugs(async () => badRoot);
+      initializeRobloxdenBaseline(state, slugs);
+      saves++;
+    }, err => err instanceof FatalDiscoveryError && /sitemap XML is incomplete/.test(err.message));
+    assert.equal(saves, 0);
+    assert.equal(state.robloxdenBaseline, false);
+  }
+  await assert.rejects(collectRobloxdenSlugs(async () => sitemapIndex(["https://robloxden.com/sitemap-articles-1.xml"])), FatalDiscoveryError);
 });
 test("source titles drop date suffixes without damaging the name", () => {
   assert.equal(titleToName("Example Game Codes (November 2026) | Roblox Den"), "Example Game");
