@@ -52,7 +52,7 @@ it("serves an indexed game, its growth and its rank from one read", async () => 
   expect(reads()).toEqual(["stats_game_current_index"]);
   expect(Object.keys(body)).toEqual(["game"]);
   expect(body.game).toMatchObject({
-    universeId: 42, slug: "trail-game", rootPlaceId: 99, name: "Trail Game", creatorName: "Trail Studio",
+    universeId: 42, slug: "trail-game-42", rootPlaceId: 99, name: "Trail Game", creatorName: "Trail Studio",
     genre: "Adventure", subgenre: "Exploration", playing: 1200, visits: 500000, favorites: 3000, ratingPercent: 95,
     statsTier: "HOT", lastPlayingRefreshedAt: recent, rank: 12, growth24h: 200, growth7dPercent: 50, peak24h: 1500, peak7d: 1800
   });
