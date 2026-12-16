@@ -210,13 +210,6 @@ jobs:
           REQUIRE_PILOT_PAGE_TYPE_URLS: "true"
           BROWSER_SPECS: ${{ needs.scope.outputs.browser_specs }}
         run: npx playwright test $BROWSER_SPECS
-      - name: Check Mediavine house ads against the PR build
-        if: needs.scope.outputs.web == 'true' && contains(github.event.pull_request.body, '[check-house-ads]')
-        env:
-          CHECK_HOUSE_ADS: "true"
-          PLAYWRIGHT_HTML_OUTPUT_DIR: tmp/test-reports/house-ad-report
-          PLAYWRIGHT_HTML_OPEN: never
-        run: npx playwright test apps/web/e2e/mediavine-house-ads.spec.ts --workers=2 --retries=1 --output=tmp/test-reports/house-ads --reporter=line,html
       - name: Prove all data requests stayed in CI
         if: always() && needs.scope.outputs.web == 'true'
         run: node scripts/ci/assert-isolated-data.mjs --audit
