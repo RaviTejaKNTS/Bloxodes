@@ -228,7 +228,7 @@ If a period does not have enough coverage, still show the best available value, 
 
 Current workflow is mostly aligned:
 
-- hourly stats refresh stores snapshots, starts, ends, and deltas
+- hourly stats refresh stores current values, starts, ends, and deltas (no raw Roblox replies)
 - daily rollup derives daily starts, ends, deltas, rating start/end, and sample counts
 - Roblox null values do not replace existing good values
 - votes API is used for likes and dislikes

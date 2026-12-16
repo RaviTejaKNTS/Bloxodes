@@ -104,7 +104,6 @@ type PublicStats = {
   ratingPercent: number | null;
   createdAtApi: string | null;
   updatedAtApi: string | null;
-  raw: RobloxGameDetail & { votesApi?: RobloxGameVote };
 };
 
 type Options = {
@@ -336,8 +335,7 @@ async function fetchStats(universeIds: number[]): Promise<Record<number, PublicS
       dislikes,
       ratingPercent: ratingPercent(likes, dislikes),
       createdAtApi: normalizeTimestamp(entry.created),
-      updatedAtApi: normalizeTimestamp(entry.updated),
-      raw: vote ? { ...entry, votesApi: vote } : entry
+      updatedAtApi: normalizeTimestamp(entry.updated)
     };
   }
   return result;
@@ -410,7 +408,7 @@ async function fetchExistingHourly(universeIds: number[], hourStart: string): Pr
   return new Map(((data ?? []) as HourlyRow[]).map((row) => [row.universe_id, row]));
 }
 
-function buildHourlyPayload(row: UniverseRow, stats: PublicStats, existing: HourlyRow | undefined, hourStart: string, sampledAt: string) {
+export function buildHourlyPayload(row: Pick<UniverseRow, "universe_id">, stats: PublicStats, existing: HourlyRow | undefined, hourStart: string, sampledAt: string) {
   const sampleCount = Math.max(existing?.sample_count ?? 0, 0);
   const nextSampleCount = sampleCount + 1;
   const visitsStart = existing?.visits_start ?? stats.visits;
@@ -451,11 +449,37 @@ function buildHourlyPayload(row: UniverseRow, stats: PublicStats, existing: Hour
     sample_count: nextSampleCount,
     first_sampled_at: existing?.first_sampled_at ?? sampledAt,
     last_sampled_at: sampledAt,
-    snapshot: {
-      source: "games_api",
-      sampled_at: sampledAt,
-      raw: stats.raw
-    }
+    // Nothing reads the raw Roblox reply. Send {} explicitly so an upsert also
+    // clears one an older worker stored earlier in the hour.
+    snapshot: {}
+  };
+}
+
+export function buildUpdateEventPayload(input: {
+  universeId: number;
+  previousUpdatedAt: string;
+  updatedAt: string;
+  sampledAt: string;
+  tier: StatsTier;
+  latest: Pick<PublicStats, "playing" | "visits" | "favorites" | "likes" | "dislikes">;
+  ratingPercent: number | null;
+}) {
+  return {
+    universe_id: input.universeId,
+    previous_updated_at_api: input.previousUpdatedAt,
+    updated_at_api: input.updatedAt,
+    detected_at: input.sampledAt,
+    sampled_at: input.sampledAt,
+    source: "update-universe-hourly-stats",
+    label: "Game updated",
+    stats_tier: input.tier,
+    playing: input.latest.playing,
+    visits: input.latest.visits,
+    favorites: input.latest.favorites,
+    likes: input.latest.likes,
+    dislikes: input.latest.dislikes,
+    rating_percent: input.ratingPercent,
+    raw_game_json: {}
   };
 }
 
@@ -535,23 +559,15 @@ async function writeChunk(chunk: UniverseRow[], values: Record<number, PublicSta
     const nextUpdatedAt = stats.updatedAtApi;
     if (nextUpdatedAt && previousUpdatedAt && Date.parse(nextUpdatedAt) > Date.parse(previousUpdatedAt)) {
       updatePayload.updated_at_api = nextUpdatedAt;
-      updateEventPayloads.push({
-        universe_id: row.universe_id,
-        previous_updated_at_api: previousUpdatedAt,
-        updated_at_api: nextUpdatedAt,
-        detected_at: sampledAtIso,
-        sampled_at: sampledAtIso,
-        source: "update-universe-hourly-stats",
-        label: "Game updated",
-        stats_tier: tier.tier,
-        playing: latest.playing,
-        visits: latest.visits,
-        favorites: latest.favorites,
-        likes: latest.likes,
-        dislikes: latest.dislikes,
-        rating_percent: stats.ratingPercent,
-        raw_game_json: stats.raw
-      });
+      updateEventPayloads.push(buildUpdateEventPayload({
+        universeId: row.universe_id,
+        previousUpdatedAt,
+        updatedAt: nextUpdatedAt,
+        sampledAt: sampledAtIso,
+        tier: tier.tier,
+        latest,
+        ratingPercent: stats.ratingPercent
+      }));
     }
     if (stats.playing != null) {
       updatePayload.playing = stats.playing;

@@ -1,5 +1,4 @@
 import { discoveryExitCode } from "./command-outcome";
-import { fetchPlaceDetails } from "@/lib/roblox/universe";
 import { loadBloxodesEnv } from "../shared/env-files";
 
 process.env.BLOXODES_ENV_PROFILE ??= "production-preview";
@@ -8,8 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import { load } from "cheerio";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CodesQueue, FatalDiscoveryError, collectRobloxdenSlugs, makeRequest } from "./discovery-io";
-import { beebomArticles, emptyState, initializeRobloxdenBaseline, queueDecision, observeCandidates, processPendingBatch, ResolutionError, OperationalDiscoveryError, resolveName, robloxPlaceIds, titleToName, type DiscoveryState } from "./discovery-model";
+import { CodesQueue, FatalDiscoveryError, collectRobloxdenSlugs, makeRequest, resolveDiscoveryPlace } from "./discovery-io";
+import { beebomArticles, emptyState, initializeRobloxdenBaseline, queueDecision, observeCandidates, processPendingBatch, ResolutionError, resolveName, robloxPlaceIds, titleToName, type DiscoveryState } from "./discovery-model";
 
 async function main() {
   const dry = process.argv.includes("--dry-run");
@@ -60,9 +59,7 @@ async function main() {
     const placeIds = robloxPlaceIds(html);
     let game: { universe_id: number; root_place_id: number; name: string };
     if (placeIds.length === 1) {
-      const detail = await fetchPlaceDetails(String(placeIds[0]), async (url) => new Response(await request(String(url)), { headers: { "Content-Type": "application/json" } }));
-      if (!detail || !detail.universeId || !Number.isSafeInteger(detail.universeId) || detail.universeId <= 0) throw new OperationalDiscoveryError("Roblox universe lookup failed");
-      game = { universe_id: detail!.universeId!, root_place_id: detail!.rootPlaceId || placeIds[0], name: detail!.name || name };
+      game = await resolveDiscoveryPlace(placeIds[0], name, url => request(url));
       names.push(game);
     } else if (placeIds.length > 1) throw new ResolutionError("Ambiguous Roblox game links");
     else {
