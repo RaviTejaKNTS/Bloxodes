@@ -1,3 +1,4 @@
+import { fetchPlaceDetails } from "@/lib/roblox/universe";
 import { OperationalDiscoveryError, ResolutionError, isCompleteSitemapXml, queueDecision, robloxdenGameCodesSitemaps, sitemapSlugs } from "./discovery-model";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -29,6 +30,62 @@ export async function collectRobloxdenSlugs(
   if (!slugSet.size) throw new FatalDiscoveryError("RobloxDen sitemap contains no game codes pages");
   return [...slugSet];
 }
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+export async function resolveDiscoveryPlace(
+  placeId: number,
+  fallbackName: string,
+  request: (url: string) => Promise<string>
+): Promise<{ universe_id: number; root_place_id: number; name: string }> {
+  // Distinguish real transport/API/schema anomalies (OperationalDiscoveryError) from
+  // recognized Roblox responses reporting a deleted or unavailable game (ResolutionError).
+  let requestError: unknown = null;
+  let expectedUniverseId: number | null = null;
+  const detail = await fetchPlaceDetails(String(placeId), async (url) => {
+    try {
+      const target = String(url);
+      const body = await request(target);
+      let parsed: unknown;
+      try { parsed = JSON.parse(body); } catch {
+        throw new OperationalDiscoveryError("Roblox universe lookup returned invalid JSON");
+      }
+      if (target.includes("/universes/v1/places/")) {
+        if (!isPlainObject(parsed) || !("universeId" in parsed)) {
+          throw new OperationalDiscoveryError("Roblox place lookup returned unexpected JSON");
+        }
+        const id = parsed.universeId;
+        if (id !== null && (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)) {
+          throw new OperationalDiscoveryError("Roblox place lookup returned unexpected universeId");
+        }
+        expectedUniverseId = id;
+      } else if (target.includes("/v1/games?")) {
+        if (!isPlainObject(parsed) || !Array.isArray(parsed.data)) {
+          throw new OperationalDiscoveryError("Roblox game details returned unexpected JSON");
+        }
+        if (parsed.data.length > 0) {
+          const entry = parsed.data[0];
+          if (!isPlainObject(entry) || typeof entry.id !== "number" || !Number.isSafeInteger(entry.id) || (entry.id !== 0 && entry.id !== expectedUniverseId)) {
+            throw new OperationalDiscoveryError("Roblox game details returned unexpected entry");
+          }
+        }
+      }
+      return new Response(body, { headers: { "Content-Type": "application/json" } });
+    } catch (error) {
+      requestError = error;
+      throw error;
+    }
+  });
+  if (requestError) throw requestError;
+  if (!detail || !detail.universeId || !Number.isSafeInteger(detail.universeId) || detail.universeId <= 0) {
+    throw new ResolutionError("Roblox game unavailable for linked place");
+  }
+  return {
+    universe_id: detail.universeId,
+    root_place_id: detail.rootPlaceId || placeId,
+    name: detail.name || fallbackName
+  };
+}
 export function makeRequest(deadline: AbortSignal, fetcher: typeof fetch = fetch, wait: (ms: number) => Promise<unknown> = ms => delay(ms, undefined, { signal: deadline })) {
   return async (url: string, init: RequestInit = {}, fatal = false): Promise<string> => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -43,7 +100,8 @@ export function makeRequest(deadline: AbortSignal, fetcher: typeof fetch = fetch
           throw new ResolutionError(`Wrong page: HTTP ${response.status}`);
         }
         if (attempt === 2) throw new OperationalDiscoveryError(`HTTP ${response.status}`);
-        await wait(Math.min(30_000, Number(response.headers.get("retry-after") || 1) * 1000));
+        const retryAfter = Number(response.headers.get("retry-after") || response.headers.get("x-ratelimit-reset") || 1);
+        await wait(Math.min(30_000, (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1) * 1000));
       } catch (error) {
         if (error instanceof FatalDiscoveryError || error instanceof ResolutionError || deadline.aborted) throw error;
         if (attempt === 2) {
