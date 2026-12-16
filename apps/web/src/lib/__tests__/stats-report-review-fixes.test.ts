@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { buildModel, dates, ranks } from '../../../../../scripts/reports/model';
 import { nextVisibility, numberFindings, numericValues, resolveLinks } from '../../../../../scripts/reports/validate';
@@ -103,5 +104,14 @@ describe('report list fallback', () => {
     const reports = await listStatsReportsOrStatic('a test');
     expect(reports.length).toBeGreaterThan(0);
     expect(reports.every(r => r.href.startsWith('/stats/reports/roblox-'))).toBe(true);
+  });
+});
+
+describe('reports archive', () => {
+  it('fails on a database error, so the cached page keeps its last good list', () => {
+    const page = readFileSync(new URL('../../app/(site)/stats/reports/page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('export const revalidate = 3600');
+    expect(page).toContain('await listStatsReports()');
+    expect(page).not.toContain('listStatsReportsOrStatic');
   });
 });

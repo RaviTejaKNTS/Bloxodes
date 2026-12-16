@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { collectAuthorSocials } from "./author-socials";
-import { SITE_URL } from "./site-config";
 
 export { SITE_URL } from "./site-config";
 
 export const SITE_NAME = "Bloxodes";
 export const SITE_DESCRIPTION =
   "Your Roblox hub for codes, articles, checklists, quizzes, catalog pages, live stats, and tools. Updated throughout the day with fresh data.";
-export const CODES_DESCRIPTION =
-  "Track active Roblox game codes, rewards, and redemption tips with frequent updates.";
 export const ARTICLES_DESCRIPTION =
   "Step-by-step walkthroughs, tier lists, error fixes, and patch breakdowns for Roblox, PC, console, and mobile games. Find builds, event rewards, and tips fast.";
 export const CHECKLISTS_DESCRIPTION =
@@ -88,126 +85,6 @@ export function breadcrumbJsonLd(items: {name:string, url:string}[]) {
       "name": it.name,
       "item": it.url
     }))
-  };
-}
-
-export function gameJsonLd({siteUrl, game}:{siteUrl:string, game:{name:string, slug:string, image?:string}}) {
-  const image = game.image
-    ? (game.image.startsWith("http") ? game.image : `${siteUrl.replace(/\/$/, "")}/${game.image.replace(/^\//, "")}`)
-    : `${siteUrl}/Bloxodes.png`;
-  return {
-    "@context": "https://schema.org",
-    "@type": "VideoGame",
-    "name": game.name,
-    "url": `${siteUrl}/codes/${game.slug}`,
-    "image": image,
-    "applicationCategory": "Game",
-    "operatingSystem": "Roblox",
-    "publisher": {
-      "@type": "Organization",
-      "name": "Roblox"
-    }
-  };
-}
-
-export function codesItemListJsonLd({
-  siteUrl,
-  game,
-  codes
-}: {
-  siteUrl: string;
-  game: { name: string; slug: string };
-  codes: { code: string; status: string; reward?: string | null }[];
-}) {
-  // Filter out expired codes (case-insensitive check)
-  const activeCodes = codes.filter(code => {
-    const isActive = code.status?.toLowerCase() !== 'expired';
-    return isActive;
-  });
-  
-  return {
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    "name": `${game.name} Codes`,
-    "itemListElement": activeCodes.map((c, idx) => ({
-      "@type": "ListItem",
-      "position": idx + 1,
-      "name": c.code,
-      "description": c.reward || undefined,
-      "url": `${siteUrl}/codes/${game.slug}#${encodeURIComponent(c.code)}`
-    }))
-  };
-}
-
-type ArticleAuthor = {
-  name: string;
-  url?: string | null;
-  description?: string | null;
-  sameAs?: string[] | null;
-} | null | undefined;
-
-export function gameArticleJsonLd({
-  siteUrl,
-  game,
-  author,
-  description,
-  coverImage,
-  publishedAt,
-  updatedAt,
-}: {
-  siteUrl: string;
-  game: { name: string; slug: string };
-  author: ArticleAuthor;
-  description: string;
-  coverImage: string;
-  publishedAt: string;
-  updatedAt: string;
-}) {
-  const authorData = author?.name
-    ? {
-        "@type": "Person",
-        "name": author.name,
-        ...(author.url ? { url: author.url } : {}),
-        ...(author.description ? { description: author.description } : {}),
-        ...(author.sameAs && author.sameAs.length ? { sameAs: author.sameAs } : {})
-      }
-    : {
-        "@type": "Organization",
-        "name": SITE_NAME,
-        "url": siteUrl
-      };
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    "mainEntityOfPage": {
-      "@type": "WebPage",
-      "@id": `${siteUrl}/codes/${game.slug}`
-    },
-    "headline": `${game.name} Codes — How to Redeem`,
-    "description": description,
-    "image": [coverImage],
-    "inLanguage": "en-US",
-    "isAccessibleForFree": true,
-    "keywords": [
-      "Roblox",
-      "Roblox codes",
-      `${game.name} codes`,
-      "gaming rewards"
-    ],
-    "articleSection": "Roblox Codes",
-    "datePublished": publishedAt,
-    "dateModified": updatedAt,
-    "author": authorData,
-    "publisher": {
-      "@type": "Organization",
-      "name": SITE_NAME,
-      "url": siteUrl,
-      "logo": {
-        "@type": "ImageObject",
-        "url": `${siteUrl}/Bloxodes-dark.png`
-      }
-    }
   };
 }
 
@@ -390,6 +267,10 @@ export function howToJsonLd({
   };
 }
 
-export function safeJsonLd(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
+/** Serialize JSON-LD for an inline script tag without letting content close the tag. */
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }

@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type ChecklistSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
+import { fetchAccountProgress } from "@/lib/progress-account-client";
 
 type ProgressIndexState = {
   status: "idle" | "loading" | "ready";
@@ -13,55 +10,16 @@ type ProgressIndexState = {
   counts: Record<string, number>;
 };
 
-const SESSION_ENDPOINT = "/api/checklists/session";
 const PROGRESS_ENDPOINT = "/api/checklists/progress";
-
-let sessionState: ChecklistSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-const sessionListeners = new Set<(state: ChecklistSessionState) => void>();
-let sessionCheckedAt = 0;
 
 let progressState: ProgressIndexState = { status: "idle", userId: null, counts: {} };
 let progressPromise: Promise<void> | null = null;
+// Goes up when the account changes, so an answer for the previous account is ignored.
+let progressGeneration = 0;
 const progressListeners = new Set<(state: ProgressIndexState) => void>();
-
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
 
 function notifyProgress() {
   progressListeners.forEach((listener) => listener(progressState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  const now = Date.now();
-  if (!force && sessionState.status === "ready" && now - sessionCheckedAt < 15000) {
-    return Promise.resolve();
-  }
-  const keepReady = sessionState.status === "ready";
-  if (!keepReady) {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const res = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await res.json().catch(() => ({}));
-      const userId = typeof payload?.userId === "string" ? payload.userId : null;
-      sessionState = { status: "ready", userId };
-      sessionCheckedAt = Date.now();
-    } catch {
-      sessionState = { status: "ready", userId: null };
-      sessionCheckedAt = Date.now();
-    } finally {
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
 }
 
 async function fetchProgressIndex(userId: string) {
@@ -76,14 +34,17 @@ async function fetchProgressIndex(userId: string) {
   };
   notifyProgress();
 
+  const startedAt = progressGeneration;
   progressPromise = (async () => {
     try {
-      const res = await fetch(PROGRESS_ENDPOINT, { credentials: "include" });
+      const res = await fetchAccountProgress(PROGRESS_ENDPOINT, userId);
+      if (startedAt !== progressGeneration) return;
       if (!res.ok) {
         progressState = { status: "ready", userId, counts: {} };
         return;
       }
       const payload = await res.json().catch(() => ({}));
+      if (startedAt !== progressGeneration) return;
       const entries = Array.isArray(payload?.progress) ? payload.progress : [];
       const counts: Record<string, number> = {};
 
@@ -96,10 +57,12 @@ async function fetchProgressIndex(userId: string) {
 
       progressState = { status: "ready", userId, counts };
     } catch {
-      progressState = { status: "ready", userId, counts: {} };
+      if (startedAt === progressGeneration) progressState = { status: "ready", userId, counts: {} };
     } finally {
-      progressPromise = null;
-      notifyProgress();
+      if (startedAt === progressGeneration) {
+        progressPromise = null;
+        notifyProgress();
+      }
     }
   })();
 
@@ -120,18 +83,8 @@ function normalizeCheckedIds(raw: unknown): string[] {
   return result;
 }
 
-export function useChecklistSession(): ChecklistSessionState {
-  const [state, setState] = useState(sessionState);
-
-  useEffect(() => {
-    sessionListeners.add(setState);
-    void fetchSession(true);
-    return () => {
-      sessionListeners.delete(setState);
-    };
-  }, []);
-
-  return state;
+export function useChecklistSession(): ClientSession {
+  return useClientSession();
 }
 
 export function useChecklistProgressIndex(userId: string | null): ProgressIndexState {
@@ -144,12 +97,14 @@ export function useChecklistProgressIndex(userId: string | null): ProgressIndexS
       if (progressState.userId !== null || progressState.status !== "idle") {
         progressState = { status: "idle", userId: null, counts: {} };
         progressPromise = null;
+        progressGeneration += 1;
         notifyProgress();
       }
     } else {
       if (progressState.userId !== userId) {
         progressState = { status: "idle", userId, counts: {} };
         progressPromise = null;
+        progressGeneration += 1;
         notifyProgress();
       }
       void fetchProgressIndex(userId);
@@ -210,29 +165,30 @@ export function writeLocalChecklistProgress(slug: string, checkedIds: string[]) 
   }
 }
 
-export async function loadAccountChecklistProgress(slug: string): Promise<string[]> {
+/** Null when the read failed or the browser is now signed in to another account. Never treat it as empty progress. */
+export async function loadAccountChecklistProgress(slug: string, userId: string): Promise<string[] | null> {
   const trimmed = slug.trim();
   if (!trimmed) return [];
   try {
-    const res = await fetch(`${PROGRESS_ENDPOINT}?slug=${encodeURIComponent(trimmed)}`, {
-      credentials: "include"
-    });
-    if (!res.ok) return [];
-    const payload = await res.json().catch(() => ({}));
-    return normalizeCheckedIds(payload?.checkedIds);
+    const res = await fetchAccountProgress(`${PROGRESS_ENDPOINT}?slug=${encodeURIComponent(trimmed)}`, userId);
+    if (!res.ok) return null;
+    const payload = await res.json();
+    return Array.isArray(payload?.checkedIds) ? normalizeCheckedIds(payload.checkedIds) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export async function saveAccountChecklistProgress(slug: string, checkedIds: string[]): Promise<boolean> {
+export async function saveAccountChecklistProgress(
+  slug: string,
+  checkedIds: string[],
+  userId: string
+): Promise<boolean> {
   const trimmed = slug.trim();
   if (!trimmed) return false;
   try {
-    const res = await fetch(PROGRESS_ENDPOINT, {
+    const res = await fetchAccountProgress(PROGRESS_ENDPOINT, userId, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({
         slug: trimmed,
         checkedIds: normalizeCheckedIds(checkedIds)

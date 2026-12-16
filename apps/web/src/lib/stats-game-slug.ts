@@ -109,6 +109,8 @@ type CachedTarget = { target: string | null; expires: number };
  * null when it is already canonical, unknown (the page returns 404), or the
  * lookup failed or took too long (the page renders with a canonical tag).
  * Answers are kept per slug for 15 minutes, so a cached page costs no query.
+ * After that the old answer is still used while a fresh lookup runs in the
+ * background, so only the first request for a slug ever waits.
  */
 export function createStatsGameRedirectResolver(
   load: (slug: string) => Promise<StatsGameSlugRow | null>,
@@ -158,7 +160,7 @@ export function createStatsGameRedirectResolver(
   }
 
   return {
-    async resolve(slug: string): Promise<string | null> {
+    async resolve(slug: string, background?: (work: Promise<unknown>) => void): Promise<string | null> {
       const cached = cache.get(slug);
       if (cached && cached.expires > now()) return cached.target;
       let work = pending.get(slug);
@@ -167,7 +169,10 @@ export function createStatsGameRedirectResolver(
         pending.set(slug, work);
         void work.finally(() => pending.delete(slug));
       }
-      return withDeadline(work);
+      if (!cached) return withDeadline(work);
+      // lookup() never rejects, and a failed one keeps the old answer.
+      background?.(work);
+      return cached.target;
     }
   };
 }

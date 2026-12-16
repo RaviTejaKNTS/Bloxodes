@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("../stats/components/StatsViews", () => ({ StatsGamesView: () => null, StatsPageShell: () => null }));
+vi.mock("../stats/components/StatsGamesView", () => ({ StatsGamesView: () => null }));
+vi.mock("../stats/components/StatsViewPrimitives", () => ({ StatsPageShell: () => null }));
 vi.mock("@/lib/stats", async original => ({
   ...await original<typeof import("@/lib/stats")>(),
   getStatsGamesSeoTaxonomy: async () => ({ genres: ["Action"], subgenres: [] })

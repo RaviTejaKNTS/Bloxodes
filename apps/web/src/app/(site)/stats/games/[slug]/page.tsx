@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StatsGameDetailView, StatsPageShell } from "../../components/StatsViews";
+import { StatsGameDetailView } from "../../components/StatsGameDetailView";
+import { StatsPageShell } from "../../components/StatsViewPrimitives";
 import {
   getStatsGameBySlug,
   getStatsGameSummaryBySlug,

@@ -1,5 +1,3 @@
-import { ReactNode } from 'react';
-import Link from 'next/link';
 
 type ProcessedHtml = {
   __html: string;

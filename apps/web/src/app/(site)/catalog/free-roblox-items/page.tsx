@@ -2,7 +2,7 @@ import { finalizeCatalogMetadata } from "@/lib/catalog-metadata";
 import type { Metadata } from "next";
 import "@/styles/article-content.css";
 import { getCatalogPageContentByCodes } from "@/lib/catalog";
-import { CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, resolveSeoTitle, buildAlternates } from "@/lib/seo";
+import { CATALOG_DESCRIPTION, SITE_NAME, resolveSeoTitle, buildAlternates } from "@/lib/seo";
 import {
   BASE_PATH,
   CANONICAL,

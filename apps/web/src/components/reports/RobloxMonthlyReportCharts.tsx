@@ -9,43 +9,15 @@ import { AreaChart } from "recharts/es6/chart/AreaChart";
 import { LineChart } from "recharts/es6/chart/LineChart";
 import { Bar, BarChart, Cell, ReferenceLine } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { Figure, linePatterns, shortDate } from "./chart-primitives";
 import type { BreakoutChartPoint, BreakoutMarker, GenreRow, IndexedGameSeries } from "@/data/reports/roblox-june-2026";
 
 const accent = "#2563eb";
 const positive = "#0f766e";
 const negative = "#c2410c";
-const linePatterns = [undefined, "8 4", "3 3", "10 3 2 3", "2 4"] as const;
 
 const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-
-function shortDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-function Figure({
-  title,
-  caption,
-  source,
-  children
-}: {
-  title: string;
-  caption: string;
-  source?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <figure className="my-8 rounded-lg border border-border/70 bg-card p-4 sm:p-6">
-      <figcaption className="mb-4 space-y-1.5">
-        <h3 className="text-base font-semibold text-foreground sm:text-lg">{title}</h3>
-        <p className="text-sm leading-6 text-muted">{caption}</p>
-      </figcaption>
-      {children}
-      {source ? <p className="mt-3 text-xs text-muted">{source}</p> : null}
-    </figure>
-  );
-}
 
 const animalHospitalConfig = {
   players: { label: "Players online at the same time", color: accent }

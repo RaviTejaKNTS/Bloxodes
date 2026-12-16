@@ -5,7 +5,7 @@ import { shortDate } from '../../../../../../../../scripts/reports/format';
 import { getStatsReport } from '@/lib/stats-reports';
 import { renderMarkdown } from '@/lib/markdown';
 import { canonicalizeStatsReportMarkdown } from '@/lib/stats-report-links';
-import { SITE_URL, buildAlternates } from '@/lib/seo';
+import { SITE_URL, buildAlternates, serializeJsonLd } from '@/lib/seo';
 import { StatsReportChart } from '@/components/reports/StatsReportChart';
 import { StatsContentLayout } from '../../components/StatsContentLayout';
 
@@ -92,7 +92,7 @@ export default async function ReportPage({ params }: Props) {
   };
   return <StatsContentLayout title={row.title} canonicalPath={`/stats/reports/${slug}`}>
     <article id="article-body" className="min-w-0">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <nav className="mb-4 text-sm text-muted"><a href="/stats">Roblox Stats</a> / <a href="/stats/reports">Reports</a> / {monthLabel}</nav>
       <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{row.title}</h1>
       <p className="my-4 text-lg leading-relaxed">{row.dek}</p>

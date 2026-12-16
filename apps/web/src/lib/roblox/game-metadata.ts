@@ -58,58 +58,6 @@ export function extractPlaceId(link: string): string | null {
   return null;
 }
 
-export async function fetchGenreFromApi(placeId: string): Promise<{ genre: string | null; subGenre: string | null }> {
-  const endpoint = `https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeId}`;
-  const response = await fetch(endpoint, {
-    headers: {
-      "user-agent": USER_AGENT,
-      accept: "application/json",
-      referer: "https://www.roblox.com/",
-      ...(AUTH_COOKIE ? { cookie: `.ROBLOSECURITY=${AUTH_COOKIE}` } : {})
-    }
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch metadata for place ${placeId}: ${response.status}`);
-  }
-  const payload = (await response.json()) as Array<{
-    genre?: string | null;
-    genreDisplayName?: string | null;
-    subgenre?: string | null;
-    subgenreDisplayName?: string | null;
-  }>;
-  const entry = payload?.[0];
-  if (!entry) {
-    return { genre: null, subGenre: null };
-  }
-  const genre = normalizeText(entry.genreDisplayName || entry.genre || null);
-  const subGenre = normalizeText(entry.subgenreDisplayName || entry.subgenre || null);
-  return { genre, subGenre };
-}
-
-export async function fetchGenreFromUniverse(
-  universeId: string
-): Promise<{ genre: string | null; subGenre: string | null }> {
-  const endpoint = `https://games.roblox.com/v1/games?universeIds=${universeId}`;
-  const response = await fetch(endpoint, {
-    headers: {
-      "user-agent": USER_AGENT,
-      accept: "application/json",
-      referer: "https://www.roblox.com/",
-      ...(AUTH_COOKIE ? { cookie: `.ROBLOSECURITY=${AUTH_COOKIE}` } : {})
-    }
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch universe ${universeId}: ${response.status}`);
-  }
-  const payload = (await response.json()) as { data?: Array<{ genre?: string | null; genreDisplayName?: string | null }> };
-  const entry = payload?.data?.[0];
-  if (!entry) {
-    return { genre: null, subGenre: null };
-  }
-  const genre = normalizeText(entry.genreDisplayName || entry.genre || null);
-  return { genre, subGenre: null };
-}
-
 export async function scrapeRobloxGameMetadata(url: string): Promise<RobloxGameMetadata> {
   const response = await fetch(url, {
     headers: {

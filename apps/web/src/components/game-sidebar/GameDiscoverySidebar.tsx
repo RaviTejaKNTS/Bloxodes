@@ -26,10 +26,10 @@ const cardClass = "block rounded-lg border border-border/70 bg-card p-4 transiti
 
 export function WikiCard({ slug, title, iconUrl, href }: { slug?: string; href?: string; title: string; iconUrl: string | null }) {
   return (
-    <Link href={href ?? `/wiki/${slug}`} className={`${cardClass} flex items-center gap-3`}>
+    <Link href={href ?? `/wiki/${slug}`} prefetch={false} className={`${cardClass} flex items-center gap-3`}>
       <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-muted">
         {iconUrl ? (
-          <CardImage src={iconUrl} alt={title} />
+          <CardImage src={iconUrl} alt={title} maxWidth={88} />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-accent">
             <BookOpen className="h-5 w-5" aria-hidden />
@@ -58,7 +58,7 @@ export function CodesCard({
   href?: string;
 }) {
   return (
-    <Link href={href ?? `/codes/${slug}`} className={`${cardClass} flex items-center gap-3`}>
+    <Link href={href ?? `/codes/${slug}`} prefetch={false} className={`${cardClass} flex items-center gap-3`}>
       <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-muted">
         <CardImage src={coverImage} alt={name} />
       </span>
@@ -78,7 +78,7 @@ export function ArticlesCard({ articles, heading = "Articles", withoutCover = fa
   if (!lead) return null;
   return (
     <section className="overflow-hidden rounded-lg border border-border/70 bg-card">
-      {!withoutCover ? <Link href={lead.href ?? `/articles/${lead.slug}`} className="group block">
+      {!withoutCover ? <Link href={lead.href ?? `/articles/${lead.slug}`} prefetch={false} className="group block">
         <span className="relative block aspect-[16/9] overflow-hidden bg-surface-muted">
           <CardImage src={lead.coverImage} alt={lead.title} className="transition duration-500 group-hover:scale-[1.03]" />
         </span>
@@ -90,6 +90,7 @@ export function ArticlesCard({ articles, heading = "Articles", withoutCover = fa
             <li key={article.slug}>
               <Link
                 href={article.href ?? `/articles/${article.slug}`}
+                prefetch={false}
                 className="block line-clamp-2 text-sm font-medium text-foreground transition-colors hover:text-accent"
               >
                 {article.title}
@@ -105,7 +106,8 @@ export function ArticlesCard({ articles, heading = "Articles", withoutCover = fa
 export async function GameDiscoverySidebar({ universeId, universeName, currentType, extended = false, currentSlug, hideWiki = false, articlesWithoutCover = false }: GameDiscoverySidebarProps) {
   if (typeof universeId !== "number") return null;
 
-  const data = await getGameSidebarData(universeId);
+  // Checklist pages hide their own card and can show the quiz instead.
+  const data = await (extended || currentType === "checklist" ? getGameSidebarData(universeId, true) : getGameSidebarData(universeId));
   // Tool pages don't load their game's name, so take it from the game's own sidebar data.
   const toolUniverse = data.tools.find((tool) => tool.universe?.display_name || tool.universe?.name)?.universe;
   const gameName = universeName ?? (toolUniverse?.display_name?.trim() || toolUniverse?.name?.trim() || data.codes?.name || "Roblox");
@@ -128,7 +130,7 @@ export async function GameDiscoverySidebar({ universeId, universeName, currentTy
         {data.codes && currentType !== "codes" ? <CodesCard slug={data.codes.slug} name={data.codes.name} activeCount={data.codes.activeCount} coverImage={data.codes.coverImage} /> : null}
         {data.wiki && !hideWiki && currentType !== "wiki" ? <WikiCard slug={data.wiki.slug} title={data.wiki.title} iconUrl={data.universeIcon ?? data.wiki.iconUrl} /> : null}
         {articles.length ? <ArticlesCard withoutCover={articlesWithoutCover} articles={articles} heading={relatedArticles.length ? "Articles" : "From the blog"} /> : null}
-        {checklist ? <ChecklistSidebarCard slug={checklist.slug} title={checklist.title} itemsCount={checklist.itemsCount} /> : quiz ? <QuizSidebarCard code={quiz.code} gameName={gameName} question={quiz.firstQuestion} /> : extraLink ? <Link href={extraLink.href} className={cardClass}><span className="text-sm font-semibold text-foreground">{extraLink.title}</span></Link> : null}
+        {checklist ? <ChecklistSidebarCard slug={checklist.slug} title={checklist.title} itemsCount={checklist.itemsCount} /> : quiz ? <QuizSidebarCard code={quiz.code} gameName={gameName} question={quiz.firstQuestion} /> : extraLink ? <Link href={extraLink.href} prefetch={false} className={cardClass}><span className="text-sm font-semibold text-foreground">{extraLink.title}</span></Link> : null}
       </div>
     );
   }

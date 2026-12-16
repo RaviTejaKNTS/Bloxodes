@@ -13,10 +13,8 @@ import {
   buildSimpleItemListSchema,
   loadPagedArtistOptions
 } from "../../../page-data";
-import { buildPageParams } from "@/lib/static-params";
 
 export const revalidate = 21600;
-const MAX_STATIC_PAGES = 20;
 
 type PageProps = {
   params: Promise<{ page: string }>;

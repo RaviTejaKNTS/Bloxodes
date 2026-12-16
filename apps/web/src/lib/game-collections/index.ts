@@ -614,42 +614,6 @@ const FIELD_LABELS: Record<string, string> = {
   wikiUrl: "wiki page"
 };
 
-const OMITTED_FIELD_KEYS = new Set([
-  "id",
-  "slug",
-  "name",
-  "image",
-  "imageStatus",
-  "imageMissingReason",
-  "imageSource",
-  "sourceImageUrl",
-  "sourceImage",
-  "wikiUrl",
-  "sourcePage",
-  "secondarySourcePage",
-  "sourceUrl",
-  "sourceUrls",
-  "sourceFile",
-  "sourceTables",
-  "sourceStatus",
-  "sourceConfidence",
-  "sourceCheckedAt",
-  "sourceGeneratedAt",
-  "sourceNote",
-  "sourceNotes",
-  "sourceEvidence",
-  "wikiSourceStatus",
-  "verification",
-  "verificationNote",
-  "confidence",
-  "blocker",
-  "imageCandidate",
-  "raw",
-  "rawText",
-  "sections",
-  "updatedAt"
-]);
-
 export function getFieldLabel(key: string, fieldLabels?: Record<string, string> | null): string {
   return fieldLabels?.[key] ?? FIELD_LABELS[key] ?? humanizeKey(key);
 }
@@ -668,14 +632,6 @@ export function getCollectionFieldLabels(display: unknown, itemFields: string[] 
   return { ...fallbacks, ...Object.fromEntries(presentationLabels), ...Object.fromEntries(labels) };
 }
 
-export function getUsefulColumnLabels(columns: string[], limit = 6): string[] {
-  const labels = columns
-    .filter((key) => !OMITTED_FIELD_KEYS.has(key))
-    .map(key => getFieldLabel(key))
-    .filter(Boolean);
-  return Array.from(new Set(labels)).slice(0, limit);
-}
-
 function humanizeKey(value: string): string {
   return value
     .replace(/[_-]/g, " ")
@@ -689,4 +645,3 @@ function humanizeKey(value: string): string {
     })
     .join(" ");
 }
-

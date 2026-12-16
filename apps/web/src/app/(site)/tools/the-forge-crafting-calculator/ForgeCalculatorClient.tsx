@@ -30,6 +30,9 @@ import {
 
 type Mode = "weapon" | "armor";
 
+const QUALITY_TIER: QualityTier = "Standard";
+const QUALITY_MULTIPLIER = QUALITY_TIERS.find((option) => option.tier === QUALITY_TIER)?.multiplier ?? 1;
+
 const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 function traitVisibleInMode(traitType: TraitType | null, mode: Mode): boolean {
@@ -149,7 +152,6 @@ export function ForgeCalculatorClient({
   const [mode, setMode] = useState<Mode>("weapon");
   const [armorSlotFilter, setArmorSlotFilter] = useState<ArmorSlot | "All">("All");
   const [progression, setProgression] = useState<"Stonewake" | "Forgotten Kingdom">("Forgotten Kingdom");
-  const [qualityTier, setQualityTier] = useState<QualityTier>("Standard");
   const [search, setSearch] = useState("");
   const [selectedOres, setSelectedOres] = useState<OreSelection[]>([
     { oreId: "diamond", count: 1 },
@@ -166,7 +168,7 @@ export function ForgeCalculatorClient({
       action,
       item_id: itemId,
       mode: nextMode ?? mode,
-      variant: variantOverride ?? qualityTier
+      variant: variantOverride ?? QUALITY_TIER
     });
   };
 
@@ -177,7 +179,7 @@ export function ForgeCalculatorClient({
       trackForgeInteraction("search", trimmed);
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [search, mode, qualityTier]);
+  }, [search, mode]);
 
   const oresById = useMemo(() => {
     const map: Record<string, Ore> = {};
@@ -191,21 +193,16 @@ export function ForgeCalculatorClient({
     () => aggregateOreSelections(selectedOres, oresById),
     [selectedOres, oresById]
   );
-  const qualityOption = useMemo(
-    () => QUALITY_TIERS.find((tier) => tier.tier === qualityTier) ?? QUALITY_TIERS[2],
-    [qualityTier]
-  );
-  const qualityMultiplier = qualityOption?.multiplier ?? 1;
   const multiplier = useMemo(() => calculateTotalMultiplier(usages, totalCount), [usages, totalCount]);
   const traits = useMemo(() => calculateTraitActivations(usages, totalCount), [usages, totalCount]);
   const composition = useMemo(() => getOreComposition(usages), [usages]);
   const weaponResults = useMemo(
-    () => calculateWeaponOutcomes(totalCount, multiplier, qualityMultiplier, weapons),
-    [totalCount, multiplier, qualityMultiplier, weapons]
+    () => calculateWeaponOutcomes(totalCount, multiplier, QUALITY_MULTIPLIER, weapons),
+    [totalCount, multiplier, weapons]
   );
   const armorResults = useMemo(
-    () => calculateArmorOutcomes(totalCount, multiplier, qualityMultiplier, armorPieces),
-    [totalCount, multiplier, qualityMultiplier, armorPieces]
+    () => calculateArmorOutcomes(totalCount, multiplier, QUALITY_MULTIPLIER, armorPieces),
+    [totalCount, multiplier, armorPieces]
   );
 
   const filteredOres = useMemo(
@@ -611,7 +608,7 @@ export function ForgeCalculatorClient({
                   <div className="mt-2 rounded-lg bg-surface-muted px-3 py-2 text-xs">
                     <p className="font-semibold text-foreground">Forged damage</p>
                     <p className="text-muted">
-                      {multiplier ? numberFormatter.format(entry.finalDamage) : "0"} (base {entry.weapon.baseDamage} × {multiplier.toFixed(2)} × {qualityMultiplier.toFixed(2)})
+                      {multiplier ? numberFormatter.format(entry.finalDamage) : "0"} (base {entry.weapon.baseDamage} × {multiplier.toFixed(2)} × {QUALITY_MULTIPLIER.toFixed(2)})
                     </p>
                   </div>
                 </div>

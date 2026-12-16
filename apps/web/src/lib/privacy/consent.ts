@@ -1,7 +1,5 @@
 type HeaderReader = Pick<Headers, "get">;
 
-export const CONSENT_HEADER = "x-require-consent";
-
 const GDPR_COUNTRIES = new Set([
   "AT",
   "BE",
@@ -46,10 +44,6 @@ const GDPR_COUNTRIES = new Set([
   "CH",
   "GB"
 ]);
-
-export function serializeConsentRequirement(requiresConsent: boolean) {
-  return requiresConsent ? "1" : "0";
-}
 
 function readUpperHeader(headers: HeaderReader, ...names: string[]) {
   for (const name of names) {

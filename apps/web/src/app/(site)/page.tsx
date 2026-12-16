@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, buildAlternates, serializeJsonLd } from "@/lib/seo";
 import { loadHomePageData } from "@/lib/home-page-data";
 import {
   HomeCatalog,
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const data = await loadHomePageData();
 
-  const structuredData = JSON.stringify({
+  const structuredData = serializeJsonLd({
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: PAGE_TITLE,
@@ -60,7 +60,7 @@ export default async function HomePage() {
         }))
       }
     ]
-  }).replace(/</g, "\\u003c");
+  });
 
   return (
     <div className="space-y-10 md:space-y-12">

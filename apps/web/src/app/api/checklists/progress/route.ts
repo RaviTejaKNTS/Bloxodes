@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { supabaseAdmin } from "@/lib/supabase";
+import { rejectOtherAccount } from "@/lib/progress-account";
 import { isTrustedMutationOrigin } from "@/lib/security/request";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ export async function GET(request: Request) {
     if (!user) {
       return privateJson({ error: "Unauthorized" }, { status: 401 });
     }
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const admin = supabaseAdmin();
     const url = new URL(request.url);
@@ -104,6 +107,8 @@ export async function PUT(request: Request) {
     if (!user) {
       return privateJson({ error: "Unauthorized" }, { status: 401 });
     }
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const admin = supabaseAdmin();
     const payload = await request.json().catch(() => ({}));

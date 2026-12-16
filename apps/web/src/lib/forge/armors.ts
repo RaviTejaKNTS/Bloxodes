@@ -4,17 +4,18 @@ import {
   loadTheForgeCollectionDataset
 } from "@/app/(site)/wiki/collections/games/the-forge";
 import type { ArmorPiece, ArmorSlot, ArmorWeightClass, ArmorWeightGroup } from "./data";
+import {
+  parseDropChance,
+  resolveSource,
+  resolveUpdatedAt,
+  toSlug,
+  type ForgeDatasetSource
+} from "./dataset-utils";
 
 export type ForgeArmorDataset = {
   armorPieces: ArmorPiece[];
   dataLastUpdatedOn: string | null;
   source: string | null;
-};
-
-type ForgeArmorSource = {
-  label?: string | null;
-  url?: string | null;
-  accessed?: string | null;
 };
 
 type ForgeArmorRow = {
@@ -30,7 +31,7 @@ type ForgeArmorRow = {
 type ForgeArmorJson = {
   meta?: {
     updatedAt?: string | null;
-    sources?: ForgeArmorSource[] | null;
+    sources?: ForgeDatasetSource[] | null;
   } | null;
   items?: ForgeArmorRow[] | null;
 };
@@ -39,13 +40,6 @@ async function readArmorJson(): Promise<ForgeArmorJson> {
   const config = getTheForgeCollectionConfig("armors");
   if (!config) throw new Error("The Forge armors collection is not registered.");
   return loadTheForgeCollectionDataset(config) as Promise<ForgeArmorJson>;
-}
-
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 function parseNumber(value: string): number | null {
@@ -63,13 +57,6 @@ function parseNumber(value: string): number | null {
   if (suffix === "k") num *= 1000;
   if (suffix === "m") num *= 1_000_000;
   return num;
-}
-
-function parseDropChance(value: string): number | null {
-  const cleaned = value.replace(/\s+/g, "").trim();
-  const match = cleaned.match(/^1\/(.+)$/);
-  if (!match) return null;
-  return parseNumber(match[1]);
 }
 
 function normalizeWeightClass(value: string): ArmorWeightClass | null {
@@ -94,17 +81,6 @@ function weightClassToGroup(weightClass: ArmorWeightClass): ArmorWeightGroup {
   return "Heavy";
 }
 
-function resolveSource(sources: ForgeArmorSource[] | null | undefined): string | null {
-  if (!sources || sources.length === 0) return null;
-  const primary = sources.find((source) => (source.label ?? "").toLowerCase() === "source" && source.url);
-  return primary?.url ?? sources.find((source) => source.url)?.url ?? null;
-}
-
-function resolveUpdatedAt(sources: ForgeArmorSource[] | null | undefined, updatedAt?: string | null): string | null {
-  if (updatedAt) return updatedAt;
-  return sources?.find((source) => source.accessed)?.accessed ?? null;
-}
-
 export async function loadForgeArmorDataset(): Promise<ForgeArmorDataset> {
   const json = await readArmorJson();
   const items = unwrapDatasetItems<ForgeArmorRow>(json);
@@ -125,7 +101,7 @@ export async function loadForgeArmorDataset(): Promise<ForgeArmorDataset> {
 
     const baseHealthPercent = parseNumber(row.baseHealth ?? "") ?? 0;
     const sellPrice = parseNumber(row.sellPrice ?? "");
-    const chanceRatio = parseDropChance(row.chance ?? "") ?? 1;
+    const chanceRatio = parseDropChance(row.chance ?? "", parseNumber) ?? 1;
 
     armorPieces.push({
       id: toSlug(name),

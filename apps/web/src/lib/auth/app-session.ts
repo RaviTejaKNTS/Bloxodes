@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
-const APP_SESSION_COOKIE = "app_session";
+export const APP_SESSION_COOKIE = "app_session";
 const SESSION_VERSION = 1;
 const DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const MAX_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days

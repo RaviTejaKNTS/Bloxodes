@@ -171,24 +171,6 @@ export async function getCatalogPageContentByCodes(codes: string[]): Promise<Cat
   return cachedCatalogContent(normalizedCodes);
 }
 
-export async function getCatalogPageContentByCodesIncludingDrafts(
-  codes: string[]
-): Promise<CatalogPageContent | null> {
-  const normalizedCodes = normalizeCatalogCodes(codes);
-  if (!normalizedCodes.length) return null;
-
-  const cachedCatalogContent = publicContentCache(
-    async (requestedCodes: string[]) => fetchCatalogContent(requestedCodes, { includeUnpublished: true }),
-    ["catalog-page-content-drafts-v4", ...normalizedCodes],
-    {
-      revalidate: CATALOG_REVALIDATE_SECONDS,
-      tags: buildCatalogTags(normalizedCodes)
-    }
-  );
-
-  return cachedCatalogContent(normalizedCodes);
-}
-
 export async function listPublishedCatalogCodes(): Promise<string[]> {
   const cached = publicContentCache(
     async () => {

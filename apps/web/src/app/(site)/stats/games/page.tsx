@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StatsGamesView, StatsPageShell } from "../components/StatsViews";
+import { StatsGamesView } from "../components/StatsGamesView";
+import { StatsPageShell } from "../components/StatsViewPrimitives";
 import { getStatsGamesSeoState, getStatsGamesSeoTaxonomy, listStatsGames, parseStatsSearchParams } from "@/lib/stats";
 import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 

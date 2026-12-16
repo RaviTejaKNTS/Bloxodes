@@ -142,6 +142,17 @@ test("JSON text extraction preserves strings, serializes arrays and objects and 
   assert.deepEqual(run("metadata->>empty=is.null&select=title",rows).data,[{title:"Wordle"}]);
 });
 
+test("avatar catalog cards read their link out of the stored JSON without loading the rest", () => {
+  const tables = seedTables(), contract = seedContracts(tables).roblox_catalog_items, item = tables.roblox_catalog_items[0];
+  const link = "https://www.roblox.com/catalog/7000";
+  const rows = [{...item,raw_catalog_json:{roblox_url:link,other:"large"}},{...item,raw_catalog_json:{}}];
+  for (const column of ["raw_catalog_json","raw_economy_json"]) {
+    const params = new URLSearchParams(`select=asset_id,roblox_url:${column}->>roblox_url`);
+    assert.deepEqual(queryRows(rows.map(row => ({...row,[column]:row.raw_catalog_json})),params,{contract}).data,
+      [{asset_id:item.asset_id,roblox_url:link},{asset_id:item.asset_id,roblox_url:null}]);
+  }
+});
+
 test("Range distinguishes absence from malformed, reversed or unsafe values", () => {
   assert.equal(parseRange(undefined), undefined);
   assert.deepEqual(parseRange("0-9"), [0,9]);

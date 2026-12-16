@@ -9,7 +9,7 @@ import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
 import { buildPageContentHtml, renderPageContentNodes } from "@/lib/page-content";
-import { buildAlternates, resolveSeoTitle, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { buildAlternates, resolveSeoTitle, SITE_NAME, SITE_URL, serializeJsonLd } from "@/lib/seo";
 import { getToolContentWithDevFallback, type ToolContent } from "@/lib/tools";
 import "@/styles/article-content.css";
 
@@ -135,7 +135,7 @@ export async function DedicatedToolPage({
 
   return (
     <ToolPageLayout toolCode={toolCode} title={title} canonicalPath={canonicalPath ?? `/tools/${toolCode}`} sidebarContent={sidebarContent ?? <RelatedToolLinks canonicalPath={canonicalPath ?? `/tools/${toolCode}`} toolCode={toolCode} />}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <PageBreadcrumb
         className="mb-6 text-xs uppercase tracking-[0.25em] text-muted"
         items={breadcrumbItems ?? [

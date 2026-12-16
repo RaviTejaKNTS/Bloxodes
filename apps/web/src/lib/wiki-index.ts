@@ -187,8 +187,8 @@ export async function loadWikiIndexPageData(currentPage = 1, params: WikiSearchP
 export type WikiIndexPageData = Awaited<ReturnType<typeof loadWikiIndexPageData>>;
 
 async function loadFeaturedCollections(pages: WikiListEntry[]) {
-  const slugs = new Set(pages.map((page) => page.slug));
-  const collections = (await listPublishedWikiCollectionPages()).filter((page) => slugs.has(page.wiki_slug) && page.published_dataset_id);
+  const wikiBySlug = new Map(pages.map((page) => [page.slug, page]));
+  const collections = (await listPublishedWikiCollectionPages()).filter((page) => wikiBySlug.has(page.wiki_slug) && page.published_dataset_id);
   const featured = [];
   const seen = new Set<string>();
   for (const page of [...collections].sort((a, b) => (b.item_count ?? 0) - (a.item_count ?? 0))) {
@@ -199,7 +199,8 @@ async function loadFeaturedCollections(pages: WikiListEntry[]) {
   }
   return Promise.all(featured.map(async (page) => ({
     page,
-    images: await listGameCollectionImageUrls(page.code, 4).catch(() => page.thumb_url ? [page.thumb_url] : [])
+    // Both rows are already loaded, so each card needs only its image query.
+    images: await listGameCollectionImageUrls(page.code, 4, { page, wiki: wikiBySlug.get(page.wiki_slug) }).catch(() => page.thumb_url ? [page.thumb_url] : [])
   })));
 }
 

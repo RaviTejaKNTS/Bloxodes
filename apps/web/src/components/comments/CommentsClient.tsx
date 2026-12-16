@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { MessageCircle, Pencil, Reply, Send, Trash2 } from "lucide-react";
-import { FiCompass, FiCoffee, FiFeather, FiStar, FiUser, FiZap } from "react-icons/fi";
+import { Coffee, Compass, Feather, MessageCircle, Pencil, Reply, Send, Star, Trash2, User, Zap } from "lucide-react";
+import { useClientSession } from "@/lib/auth/client-session";
 import type { CommentEntry } from "@/lib/comments";
 import { renderCommentText } from "@/lib/comment-text";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +53,7 @@ type CommentNode = CommentEntry & { replies: CommentNode[] };
 const MAX_BODY_LENGTH = 1000;
 const MAX_GUEST_NAME_LENGTH = 60;
 const MAX_GUEST_EMAIL_LENGTH = 120;
-const FALLBACK_ICONS = [FiUser, FiZap, FiStar, FiCompass, FiCoffee, FiFeather];
+const FALLBACK_ICONS = [User, Zap, Star, Compass, Coffee, Feather];
 const FALLBACK_COLORS = [
   "border-border/70 bg-muted/20 text-muted-foreground",
   "border-border/70 bg-muted/20 text-muted-foreground",
@@ -155,7 +155,7 @@ function CommentAvatar({ author }: { author: CommentEntry["author"] }) {
 
   const seed = author.id || "fallback";
   const hash = hashString(seed);
-  const Icon = FALLBACK_ICONS[hash % FALLBACK_ICONS.length] ?? FiUser;
+  const Icon = FALLBACK_ICONS[hash % FALLBACK_ICONS.length] ?? User;
   const colorClass = FALLBACK_COLORS[hash % FALLBACK_COLORS.length] ?? FALLBACK_COLORS[0];
 
   return (
@@ -165,7 +165,17 @@ function CommentAvatar({ author }: { author: CommentEntry["author"] }) {
   );
 }
 
-export function CommentsClient({ entityType, entityId, initialComments }: CommentsClientProps) {
+export function CommentsClient(props: CommentsClientProps) {
+  const { status, signedIn, userId } = useClientSession();
+  // Discard drafts and pending responses when another account takes over.
+  return <AccountComments key={userId ?? status} {...props} sessionStatus={status} signedIn={signedIn} userId={userId} />;
+}
+
+function AccountComments({ entityType, entityId, initialComments, sessionStatus, signedIn, userId }: CommentsClientProps & {
+  sessionStatus: "loading" | "ready";
+  signedIn: boolean;
+  userId: string | null;
+}) {
   const [loginHref, setLoginHref] = useState("/login");
   const [comments, setComments] = useState<CommentEntry[]>(initialComments);
   const [session, setSession] = useState<SessionState>({ status: "loading", user: null });
@@ -190,6 +200,12 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
   }, []);
 
   useEffect(() => {
+    if (sessionStatus !== "ready") return;
+    if (!signedIn) {
+      setSession({ status: "ready", user: null });
+      return;
+    }
+
     let isActive = true;
 
     const loadSession = async () => {
@@ -197,7 +213,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
         const res = await fetch("/api/comments/session");
         const payload = await res.json();
         if (!isActive) return;
-        setSession({ status: "ready", user: payload?.user ?? null });
+        setSession({ status: "ready", user: payload?.user?.id === userId ? payload.user : null });
       } catch {
         if (!isActive) return;
         setSession({ status: "ready", user: null });
@@ -208,7 +224,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
     return () => {
       isActive = false;
     };
-  }, []);
+  }, [sessionStatus, signedIn, userId]);
 
   const commentTree = useMemo(() => buildTree(comments), [comments]);
   const commentCount = comments.length;
@@ -223,7 +239,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
     guestEmailTrimmed.split("@")[1]?.includes(".");
   const isAuthenticated = Boolean(session.user);
   const guestInfoValid = guestNameValid && guestEmailValid;
-  const canSubmit = !isSubmitting && (isAuthenticated || guestInfoValid);
+  const canSubmit = session.status === "ready" && !isSubmitting && (isAuthenticated || guestInfoValid);
 
   function resetReplyForm() {
     setActiveReplyId(null);
@@ -312,6 +328,7 @@ export function CommentsClient({ entityType, entityId, initialComments }: Commen
         entityType,
         entityId,
         parentId,
+        expectedUserId: session.user?.id ?? null,
         body: trimmed
       };
       if (!session.user) {

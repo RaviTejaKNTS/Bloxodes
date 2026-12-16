@@ -5,7 +5,7 @@ import { PageSidebar } from "@/components/PageSidebar";
 import { QuizCard } from "@/components/QuizCard";
 import { RailLinkList, type RailLink } from "@/components/RailLinkList";
 import { SocialShare } from "@/components/SocialShare";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { SITE_NAME, SITE_URL, serializeJsonLd } from "@/lib/seo";
 import { engagementProgressKey } from "@/lib/engagement/types";
 import type { QuizCardData, QuizConfig } from "@/lib/engagement/types";
 
@@ -96,7 +96,7 @@ export function QuizIndexPage({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: serializeJsonLd({
               "@context": "https://schema.org",
               "@type": "CollectionPage",
               name: config.title,
@@ -114,7 +114,7 @@ export function QuizIndexPage({
                   url: `${SITE_URL}${card.href}`
                 }))
               }
-            }).replace(/</g, "\\u003c")
+            })
           }}
         />
       </div>

@@ -8,6 +8,7 @@ import { getMusicGameIdPage, type MusicGameDatasetPreset } from "@/lib/game-spec
 import { MUSIC_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
 import { catalogRangeTotal } from "@/lib/catalog-pagination";
 import { markMusicArtistPages } from "@/lib/music-artist-pages";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,12 +17,6 @@ const PAGE_SIZE = MUSIC_IDS_PAGE_SIZE;
 const MUSIC_SOURCE_VIEW = "roblox_music_ids_ranked_view";
 const SELECT_FIELDS =
   "asset_id, title, artist, album, genre, duration_seconds, album_art_asset_id, thumbnail_url, rank, source, last_seen_at, popularity_score";
-
-function buildLoosePattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
-}
 
 function normalizePage(value: string | null): number {
   const parsed = Number(value);

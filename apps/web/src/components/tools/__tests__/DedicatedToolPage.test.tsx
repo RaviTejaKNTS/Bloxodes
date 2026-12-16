@@ -16,7 +16,6 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/tools", () => ({ getToolContentWithDevFallback: readTool }));
 vi.mock("@/components/comments/CommentsSection", () => ({ CommentsSection: ({ entityType }: { entityType: string }) => <span data-comment-type={entityType}>Comments</span> }));
 vi.mock("@/components/more-content", () => ({ MoreTools: () => <span>Roblox related tools</span> }));
-vi.mock("@/components/ContentSlot", () => ({ ContentSlot: () => null }));
 vi.mock("@/components/UpdatedTimestamp", () => ({ UpdatedTimestamp: () => null }));
 vi.mock("@/components/tools/ToolFaq", () => ({ ToolFaq: () => <span>Tool questions</span> }));
 vi.mock("@/lib/page-content", () => ({ buildPageContentHtml: async () => ({ introHtml: "Intro", howHtml: "How to use", descriptionHtml: [{ key: "1", html: "Explanation" }], faqHtml: [{ q: "Question", a: "Answer" }] }), renderPageContentNodes: (html: string) => [<p key={html}>{html}</p>] }));

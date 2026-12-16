@@ -1,4 +1,4 @@
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveToolGameRoute } from "@/components/games/routes/tool-route";
 import { GameDiscoverySidebar } from "@/components/game-sidebar/GameDiscoverySidebar";
 import { ToolPageLayout } from "@/components/tools/ToolPageLayout";
 import type { Metadata } from "next";
@@ -7,7 +7,6 @@ import { notFound } from "next/navigation";
 import "@/styles/article-content.css";
 import { SITE_NAME, SITE_URL, resolveSeoTitle, buildAlternates } from "@/lib/seo";
 import { getToolContentWithDevFallback } from "@/lib/tools";
-import { ContentSlot } from "@/components/ContentSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
 import { buildPageContentHtml, renderPageContentNodes } from "@/lib/page-content";
@@ -18,7 +17,6 @@ import { ToolFaq } from "@/components/tools/ToolFaq";
 export const revalidate = 21600;
 
 const FALLBACK_IMAGE = `${SITE_URL}/Bloxodes.png`;
-const TOOL_AD_SLOT = "3529946151";
 type PageProps = {
   params: Promise<{ slug: string[] }>;
 };
@@ -45,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const tool = await getToolContentWithDevFallback(code);
   if (!tool) {
-    const gameRoute = await resolvePageTypeGameRoute(`/tools/${(await params).slug.join("/")}`);
+    const gameRoute = await resolveToolGameRoute(`/tools/${(await params).slug.join("/")}`);
     if (gameRoute) return gameRoute.metadata();
 
     notFound();
@@ -89,7 +87,7 @@ export default async function ToolFallbackPage({ params }: PageProps) {
 
   const tool = await getToolContentWithDevFallback(code);
   if (!tool) {
-    const gameRoute = await resolvePageTypeGameRoute(`/tools/${(await params).slug.join("/")}`);
+    const gameRoute = await resolveToolGameRoute(`/tools/${(await params).slug.join("/")}`);
     if (gameRoute) return gameRoute.render();
 
     notFound();
@@ -181,13 +179,6 @@ export default async function ToolFallbackPage({ params }: PageProps) {
 
       <section id="article-body" itemProp="articleBody" className="article-content md-copy-scope copy-with-sidebar-space mt-8 space-y-6 journey-content-stream journey-content-stream--interactive">
         {introNodes ? introNodes : null}
-        <ContentSlot
-          slot={TOOL_AD_SLOT}
-          className="mt-8 w-full"
-          adLayout={null}
-          adFormat="auto"
-          fullWidthResponsive
-        />
         {howNodes ? howNodes : null}
         {(descriptionNodes.length || faqNodes.length) ? (
           <>
@@ -212,13 +203,6 @@ export default async function ToolFallbackPage({ params }: PageProps) {
         </div>
       ) : null}
 
-      <ContentSlot
-        slot={TOOL_AD_SLOT}
-        className="mt-8 w-full"
-        adLayout={null}
-        adFormat="auto"
-        fullWidthResponsive
-      />
     </article>
   );
 

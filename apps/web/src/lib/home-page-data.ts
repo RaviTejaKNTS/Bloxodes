@@ -2,10 +2,11 @@ import "server-only";
 import { listGameCards } from "@/lib/game-site-data";
 import { supabaseAdmin } from "@/lib/supabase";
 import {
-  listCodesForCodePage,
+  listActiveCodesForCodePageIds,
   listPublishedArticles,
   listPublishedChecklists,
   type ArticleWithRelations,
+  type Code,
   type CodePageWithCounts
 } from "@/lib/db";
 import { listAllPublishedTools, type ToolDirectoryEntry } from "@/lib/tools";
@@ -150,13 +151,16 @@ async function loadUniverseIcons(ids: Array<number | null>): Promise<Map<number,
   );
 }
 
-async function latestActiveCode(page: CodePageWithCounts) {
-  const codes = await listCodesForCodePage(page.id);
-  return (
-    codes
-      .filter((code) => code.status === "active" && code.code)
-      .sort((a, b) => timeOf(b.first_seen_at, 0) - timeOf(a.first_seen_at, 0))[0] ?? null
-  );
+/** The newest active code of each page, read in one query. */
+async function loadLatestActiveCodes(pages: CodePageWithCounts[]): Promise<Map<string, Code>> {
+  if (!pages.length) return new Map();
+  const latest = new Map<string, Code>();
+  for (const code of await listActiveCodesForCodePageIds(pages.map((page) => page.id))) {
+    if (!code.code) continue;
+    const current = latest.get(code.code_page_id);
+    if (!current || timeOf(code.first_seen_at, 0) > timeOf(current.first_seen_at, 0)) latest.set(code.code_page_id, code);
+  }
+  return latest;
 }
 
 function cleanRewardText(value: string | null | undefined): string | null {
@@ -239,51 +243,50 @@ export async function loadHomePageData() {
   const checklistTasks = (row: (typeof checklists)[number]) =>
     typeof row.leaf_item_count === "number" ? row.leaf_item_count : typeof row.item_count === "number" ? row.item_count : null;
 
-  // Fresh Roblox codes: newest active code per recently updated code page.
-  const codeIcons = await loadOptional(
-    "code page icons",
-    () => loadUniverseIcons(recentCodePages.map((page) => page.universe_id)),
-    new Map<number, string>()
-  );
-  const newCodes: HomeCode[] = (
-    await Promise.all(
-      recentCodePages.map(async (page) => {
-        const code = await loadOptional("latest codes", () => latestActiveCode(page), null);
-        if (!code) return null;
-        const universeId = page.universe_id ?? -1;
+  const catalogByCode = new Map(catalogPages.map((page) => [page.code, page]));
+  const [codeIcons, latestCodes, catalogCards] = await Promise.all([
+    loadOptional(
+      "code page icons",
+      () => loadUniverseIcons(recentCodePages.map((page) => page.universe_id)),
+      new Map<number, string>()
+    ),
+    loadOptional("latest codes", () => loadLatestActiveCodes(recentCodePages), new Map<string, Code>()),
+    Promise.all(
+      CATALOG_PICKS.filter((code) => catalogByCode.has(code)).map(async (code): Promise<HomeCatalogCard> => {
+        const meta = await loadOptional("catalog card", () => resolveCatalogCardMeta(code), {
+          shortLabel: null,
+          count: null,
+          unit: null,
+          icon: null
+        });
+        const page = catalogByCode.get(code)!;
         return {
-          code: code.code,
-          reward: cleanRewardText(code.rewards_text),
-          gameName: page.name.replace(/\s+codes$/i, ""),
-          href: `/codes/${page.slug}`,
-          icon: codeIcons.get(universeId) ?? statsByUniverse.get(universeId)?.iconUrl ?? page.cover_image ?? null,
-          firstSeenAt: code.first_seen_at
-        } satisfies HomeCode;
+          href: `/catalog/${code}`,
+          title: meta.shortLabel ?? (code === AVATAR_CATALOG_MASTER_CODE ? AVATAR_CATALOG_MASTER_TITLE : page.title),
+          count: meta.count,
+          unit: meta.unit,
+          iconKey: meta.icon
+        };
       })
     )
-  )
-    .filter((entry): entry is HomeCode => Boolean(entry))
-    .slice(0, 6);
+  ]);
 
-  const catalogByCode = new Map(catalogPages.map((page) => [page.code, page]));
-  const catalogCards: HomeCatalogCard[] = await Promise.all(
-    CATALOG_PICKS.filter((code) => catalogByCode.has(code)).map(async (code) => {
-      const meta = await loadOptional("catalog card", () => resolveCatalogCardMeta(code), {
-        shortLabel: null,
-        count: null,
-        unit: null,
-        icon: null
-      });
-      const page = catalogByCode.get(code)!;
-      return {
-        href: `/catalog/${code}`,
-        title: meta.shortLabel ?? (code === AVATAR_CATALOG_MASTER_CODE ? AVATAR_CATALOG_MASTER_TITLE : page.title),
-        count: meta.count,
-        unit: meta.unit,
-        iconKey: meta.icon
-      };
+  // Fresh Roblox codes: newest active code per recently updated code page.
+  const newCodes: HomeCode[] = recentCodePages
+    .flatMap((page): HomeCode[] => {
+      const code = latestCodes.get(page.id);
+      if (!code) return [];
+      const universeId = page.universe_id ?? -1;
+      return [{
+        code: code.code,
+        reward: cleanRewardText(code.rewards_text),
+        gameName: page.name.replace(/\s+codes$/i, ""),
+        href: `/codes/${page.slug}`,
+        icon: codeIcons.get(universeId) ?? statsByUniverse.get(universeId)?.iconUrl ?? page.cover_image ?? null,
+        firstSeenAt: code.first_seen_at
+      }];
     })
-  );
+    .slice(0, 6);
 
   const catalogByHref = new Map(catalogCards.map((card) => [card.href, card]));
   const decalCard = catalogByHref.get("/catalog/roblox-decal-ids");

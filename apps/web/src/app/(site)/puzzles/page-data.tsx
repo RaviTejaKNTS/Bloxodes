@@ -70,18 +70,6 @@ function formatDateShort(value?: string | null) {
   return formatDate(value, { month: "short", day: "numeric", year: "numeric" });
 }
 
-function formatUpdated(value?: string | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC"
-  }).format(date);
-}
-
 function formatUpdatedDate(value?: string | null) {
   if (!value) return null;
   const date = new Date(value);

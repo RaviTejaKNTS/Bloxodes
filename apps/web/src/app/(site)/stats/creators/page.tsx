@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { StatsCreatorsView, StatsPageShell } from "../components/StatsViews";
+import { StatsCreatorsView } from "../components/StatsCreatorsView";
+import { StatsPageShell } from "../components/StatsViewPrimitives";
 import { listStatsCreators, parseStatsCreatorsSearchParams } from "@/lib/stats";
 import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 

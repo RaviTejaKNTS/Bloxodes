@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import type { Code } from "@/lib/db";
 import { cleanRewardsText, isCodeNew } from "@/lib/code-utils";
@@ -21,6 +21,7 @@ import {
   useCodeProgressSession,
   writeLocalCodeProgress
 } from "@/lib/code-progress-client";
+import { loadUntilAnswered, ProgressEdits } from "@/lib/progress-edits";
 import { CopyCodeButton } from "./CopyCodeButton";
 
 type Props = {
@@ -31,6 +32,12 @@ type Props = {
   lastCheckedLabel: string;
   lastCheckedRelativeLabel?: string | null;
   nowMs: number;
+};
+
+/** `owner` is whose used codes these are: an account, null for signed out, undefined before the first answer. */
+type UsedCodes = {
+  owner: string | null | undefined;
+  codes: Set<string>;
 };
 
 type EnrichedCode = Code & {
@@ -48,89 +55,110 @@ export function ActiveCodes({
   lastCheckedRelativeLabel,
   nowMs
 }: Props) {
-  const [usedCodes, setUsedCodes] = useState<Set<string>>(() => new Set());
-  const [progressReady, setProgressReady] = useState(false);
+  const [used, setUsed] = useState<UsedCodes>(() => ({ owner: undefined, codes: new Set() }));
+  const [edits] = useState(() => new ProgressEdits());
+  useEffect(() => () => edits.detach(), [edits]);
   const session = useCodeProgressSession();
+  const usedRef = useRef(used);
+  // True once the owner's saved codes are on screen. Until then clicks wait in `edits`.
+  const progressReadyRef = useRef(false);
+  const usedCodes = used.codes;
+
+  const show = useCallback((codes: Iterable<string>, owner = usedRef.current.owner) => {
+    usedRef.current = { owner, codes: new Set(codes) };
+    setUsed(usedRef.current);
+  }, []);
 
   useEffect(() => {
-    if (session.status !== "ready") {
-      setProgressReady(false);
-      return;
+    edits.discard();
+    progressReadyRef.current = false;
+    if (usedRef.current.owner === undefined && !usedRef.current.codes.size) return;
+    usedRef.current = { owner: undefined, codes: new Set() };
+    setUsed(usedRef.current);
+  }, [edits, gameName, gameSlug]);
+
+  useEffect(() => {
+    progressReadyRef.current = false;
+    if (session.status !== "ready") return;
+
+    const { userId } = session;
+    const previousOwner = usedRef.current.owner;
+    // Another account took over. Never save the previous account's clicks to it.
+    if (previousOwner !== undefined && previousOwner !== userId) edits.discard();
+    if (userId) edits.bind(userId, `codes:${gameSlug}`);
+    if (previousOwner !== userId) {
+      // The browser copy can belong to the account that was signed in before.
+      const localAllowed = !userId || canMigrateLocalCodeProgress(userId, gameSlug);
+      show(edits.applyTo(localAllowed ? readLocalCodeProgress(gameSlug, gameName) : []), userId);
     }
 
     let cancelled = false;
+    let stopLoading: (() => void) | undefined;
 
-    async function loadProgress(allowLocalMigration: boolean) {
-      const localUsedCodes = readLocalCodeProgress(gameSlug, gameName);
+    const finish = () => {
+      writeLocalCodeProgress(gameSlug, gameName, Array.from(usedRef.current.codes));
+      progressReadyRef.current = true;
+    };
 
-      if (!session.userId) {
-        if (cancelled) return;
-        prepareAnonymousCodeProgress(gameSlug);
-        setUsedCodes(new Set(localUsedCodes));
-        setProgressReady(true);
-        return;
-      }
-
-      const accountUsedCodes = await loadAccountCodeProgress(gameSlug);
-      if (cancelled || accountUsedCodes === null) {
-        if (!cancelled) {
-          setUsedCodes(new Set(localUsedCodes));
-          setProgressReady(true);
-        }
-        return;
-      }
-
-      const shouldMigrate =
-        allowLocalMigration &&
-        canMigrateLocalCodeProgress(session.userId) &&
-        !hasMigratedLocalCodeProgress(session.userId, gameSlug);
-      if (shouldMigrate) {
-        const mergedUsedCodes = Array.from(new Set([...accountUsedCodes, ...localUsedCodes]));
-        const needsSave =
-          mergedUsedCodes.length !== accountUsedCodes.length ||
-          mergedUsedCodes.some((code) => !accountUsedCodes.includes(code));
-        const migrated = !needsSave || (await saveAccountCodeProgress(gameSlug, mergedUsedCodes));
-        if (cancelled) return;
-        if (migrated) {
-          markLocalCodeProgressMigrated(session.userId, gameSlug);
-        }
-        claimLocalCodeProgressOwner(session.userId);
-        setUsedCodes(new Set(mergedUsedCodes));
-        setProgressReady(true);
-        return;
-      }
-
-      claimLocalCodeProgressOwner(session.userId);
-      markLocalCodeProgressMigrated(session.userId, gameSlug);
-      setUsedCodes(new Set(accountUsedCodes));
-      setProgressReady(true);
+    function loadAnonymous() {
+      prepareAnonymousCodeProgress(gameSlug);
+      show(edits.applyTo(readLocalCodeProgress(gameSlug, gameName)));
+      edits.discard();
+      finish();
     }
 
-    void loadProgress(true);
+    async function mergeAccount(accountUserId: string, accountUsedCodes: string[]) {
+      const localUsedCodes =
+        canMigrateLocalCodeProgress(accountUserId, gameSlug) &&
+        !hasMigratedLocalCodeProgress(accountUserId, gameSlug)
+          ? readLocalCodeProgress(gameSlug, gameName)
+          : [];
+      const savedCodes = new Set([...accountUsedCodes, ...localUsedCodes]);
+      show(edits.applyTo(savedCodes));
+
+      // One save for everything that waited. Codes clicked during a save go into the next one.
+      let needsSave = savedCodes.size !== accountUsedCodes.length;
+      while (needsSave || edits.waiting) {
+        const mark = edits.mark();
+        const saved = await saveAccountCodeProgress(gameSlug, Array.from(usedRef.current.codes), accountUserId);
+        if (cancelled) return;
+        if (!saved) break;
+        edits.confirm(mark);
+        needsSave = false;
+      }
+      if (!needsSave) markLocalCodeProgressMigrated(accountUserId, gameSlug);
+      claimLocalCodeProgressOwner(accountUserId, gameSlug);
+      finish();
+    }
+
+    function loadProgress() {
+      progressReadyRef.current = false;
+      if (!userId) {
+        loadAnonymous();
+        return;
+      }
+      stopLoading = loadUntilAnswered(
+        () => loadAccountCodeProgress(gameSlug, userId),
+        (accountUsedCodes) => void mergeAccount(userId, accountUsedCodes)
+      );
+    }
+
+    loadProgress();
 
     const refresh = () => {
-      if (document.visibilityState === "visible") {
-        void loadProgress(false);
-      }
+      // Until progress is ready, a read or its save is already on the way.
+      if (document.visibilityState === "visible" && progressReadyRef.current) loadProgress();
     };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
 
     return () => {
       cancelled = true;
+      stopLoading?.();
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [gameName, gameSlug, session.status, session.userId]);
-
-  useEffect(() => {
-    if (!progressReady) {
-      return;
-    }
-
-    const serializedCodes = Array.from(usedCodes);
-    writeLocalCodeProgress(gameSlug, gameName, serializedCodes);
-  }, [gameName, gameSlug, progressReady, usedCodes]);
+  }, [edits, gameName, gameSlug, session.status, session.userId, show]);
 
   const enriched = useMemo<EnrichedCode[]>(() => {
     return codes.map((code) => {
@@ -145,44 +173,40 @@ export function ActiveCodes({
     });
   }, [codes, nowMs]);
 
-  function markUsed(code: string) {
-    if (usedCodes.has(code)) {
+  function saveUsed(code: string, isUsed: boolean) {
+    const { owner, codes } = usedRef.current;
+    if (owner === null) {
+      // Signed-out codes stay in this browser, so save them now even while the session is checked again.
+      writeLocalCodeProgress(gameSlug, gameName, Array.from(codes));
       return;
     }
 
-    setUsedCodes((prev) => {
-      const next = new Set(prev);
-      next.add(code);
-      return next;
+    edits.set(code, isUsed);
+    if (!owner || !progressReadyRef.current) return;
+    writeLocalCodeProgress(gameSlug, gameName, Array.from(codes));
+    const mark = edits.mark();
+    void updateAccountCodeProgress(gameSlug, code, isUsed, owner).then((savedCodes) => {
+      // A read that is running now may have missed this save. The click then stays queued to go on top of it.
+      if (!savedCodes || usedRef.current.owner !== owner || !progressReadyRef.current) return;
+      edits.confirm(mark, code);
+      // A newer click or another account's visit makes this answer out of date.
+      if (edits.mark() !== mark) return;
+      claimLocalCodeProgressOwner(owner, gameSlug);
+      show(edits.applyTo(savedCodes));
+      writeLocalCodeProgress(gameSlug, gameName, Array.from(usedRef.current.codes));
     });
-    if (session.userId) {
-      void updateAccountCodeProgress(gameSlug, code, true).then((savedCodes) => {
-        if (savedCodes) {
-          setUsedCodes(new Set(savedCodes));
-        }
-      });
-    }
-    trackEvent("code_mark_used", { game_slug: gameSlug, code, used: true });
   }
 
-  function markUnused(code: string) {
-    if (!usedCodes.has(code)) {
-      return;
-    }
-
-    setUsedCodes((prev) => {
-      const next = new Set(prev);
-      next.delete(code);
-      return next;
-    });
-    if (session.userId) {
-      void updateAccountCodeProgress(gameSlug, code, false).then((savedCodes) => {
-        if (savedCodes) {
-          setUsedCodes(new Set(savedCodes));
-        }
-      });
-    }
-    trackEvent("code_mark_used", { game_slug: gameSlug, code, used: false });
+  function setCodeUsed(code: string, isUsed: boolean) {
+    // Copying takes a moment. Drop the click if another account took over since.
+    if (used.owner !== undefined && used.owner !== usedRef.current.owner) return;
+    const next = new Set(usedRef.current.codes);
+    if (next.has(code) === isUsed) return;
+    if (isUsed) next.add(code);
+    else next.delete(code);
+    show(next);
+    saveUsed(code, isUsed);
+    trackEvent("code_mark_used", { game_slug: gameSlug, code, used: isUsed });
   }
 
   return (
@@ -269,7 +293,7 @@ export function ActiveCodes({
                             type="button"
                             variant="outline"
                             size="icon"
-                            onClick={() => markUnused(code.code)}
+                            onClick={() => setCodeUsed(code.code, false)}
                             className="order-1 h-8 w-8 text-muted-foreground"
                             aria-label={`Uncheck code ${code.code}`}
                             title="Uncheck code"
@@ -281,7 +305,7 @@ export function ActiveCodes({
                           <CopyCodeButton
                             code={code.code}
                             tone="accent"
-                            onCopySuccess={() => markUsed(code.code)}
+                            onCopySuccess={() => setCodeUsed(code.code, true)}
                             analytics={{
                               event: "copy_code",
                               params: {

@@ -14,27 +14,6 @@ export type Mutation = {
   tags: string[];
 };
 
-export type FusionRule = {
-  name: string;
-  multiplier: number | null;
-  madeFrom: string[];
-  madeFromAlt?: string[];
-  requiresVerifiedComponents?: boolean;
-};
-
-export type UiRules = {
-  hideUnverifiedByDefault: boolean;
-  preventDuplicates: boolean;
-  autoUpgradeToFusion: boolean;
-  whenFusionSelectedRemoveComponents: boolean;
-};
-
-export const GAG_META = {
-  game: "Grow a Garden",
-  dataset: "mutations_cleaned",
-  dataLastUpdatedOn: "2025-12-06"
-};
-
 // Ripe removed per request; keep a single exclusive group for the metal variants.
 export const GAG_VARIANTS: Variant[] = [
   { name: "None", multiplier: 1, exclusiveGroup: "metal" },
@@ -211,34 +190,3 @@ export const GAG_MUTATIONS: Mutation[] = [
   { name: "Pestilent", multiplier: null, type: "admin", isVerified: false, conflicts: ["Umbral"], tags: ["admin", "unverified"] },
   { name: "CorruptChakra", multiplier: null, type: "limited", isVerified: false, conflicts: ["HarmonisedChakra"], tags: ["chakra", "unverified"] }
 ];
-
-export const GAG_FUSIONS: FusionRule[] = [
-  { name: "Clay", multiplier: 5, madeFrom: ["Wet", "Sandy"] },
-  { name: "Frozen", multiplier: 10, madeFrom: ["Chilled", "Wet"], madeFromAlt: ["Chilled", "Drenched"] },
-  { name: "OilBoil", multiplier: 30, madeFrom: ["Oil", "Boil"] },
-  { name: "Gloom", multiplier: 30, madeFrom: ["Bloom", "Rot"] },
-  { name: "Blazing", multiplier: 52, madeFrom: ["Molten", "Flaming"] },
-  { name: "Infernal", multiplier: 180, madeFrom: ["Meteoric", "Blazing"] },
-  { name: "Maelstrom", multiplier: 100, madeFrom: ["Tempestuous", "Cyclonic"] },
-  { name: "Stormcharged", multiplier: 180, madeFrom: ["Static", "Shocked", "Tempestuous"] },
-  { name: "HarmonisedChakra", multiplier: 35, madeFrom: ["Chakra", "CorruptChakra"] },
-  { name: "HarmonisedFoxfireChakra", multiplier: 190, madeFrom: ["FoxfireChakra", "CorruptFoxfireChakra"] },
-  { name: "AscendedChakra", multiplier: 230, madeFrom: ["HarmonisedChakra", "HarmonisedFoxfireChakra"] },
-  { name: "Cosmic", multiplier: 240, madeFrom: ["Celestial", "Aurora"] },
-  { name: "Abyssal", multiplier: 240, madeFrom: ["Eclipsed", "Voidtouched"] },
-  { name: "Astral", multiplier: 365, madeFrom: ["Cosmic", "Galactic"] },
-  { name: "Corrosive", multiplier: 40, madeFrom: ["Acidic", "Toxic"] },
-  { name: "Plagued", multiplier: 102, madeFrom: ["Infected", "Zombified"] },
-  { name: "Biohazard", multiplier: 157, madeFrom: ["Radioactive", "Plagued"] },
-  { name: "Contagion", multiplier: 205, madeFrom: ["Corrosive", "Biohazard"] },
-  { name: "Paradisal", multiplier: 100, madeFrom: ["Verdant", "Sundried"] },
-  { name: "Ceramic", multiplier: 50, madeFrom: ["Sundried", "Clay"] },
-  { name: "Slashbound", multiplier: 95, madeFrom: ["Sliced", "Severed"], requiresVerifiedComponents: false }
-];
-
-export const GAG_UI_RULES: UiRules = {
-  hideUnverifiedByDefault: true,
-  preventDuplicates: true,
-  autoUpgradeToFusion: true,
-  whenFusionSelectedRemoveComponents: true
-};

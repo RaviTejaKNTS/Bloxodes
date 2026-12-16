@@ -353,14 +353,6 @@ export function buildBudgetPlan(budget: number, hasPremium: boolean, bundles: Ro
   };
 }
 
-export function breakdownRobuxForPlatform(breakdown: PlanBreakdown[] | undefined, platform: PlatformOption, hasPremium: boolean): number {
-  if (!breakdown) return 0;
-  return breakdown.reduce((sum, entry) => {
-    const robux = robuxForBundle(entry.bundle, platform, hasPremium) ?? entry.robuxPerBundle;
-    return sum + robux * entry.count;
-  }, 0);
-}
-
 export function selectBestRobuxPlan(pcPlan: RobuxPlan | null, mobilePlan: RobuxPlan | null): PlanWithPlatform | null {
   const options = [
     pcPlan ? { plan: pcPlan, platform: "pc_web" as const } : null,

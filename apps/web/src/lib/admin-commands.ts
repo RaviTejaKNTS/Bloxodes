@@ -37,12 +37,6 @@ export type AdminCommandDataset = {
   categoryCount: number;
 };
 
-export type AdminCommandSummary = {
-  systemCount: number;
-  totalCommands: number;
-  latestUpdatedOn: string | null;
-};
-
 const ADMIN_COMMAND_SYSTEMS: AdminCommandSystemConfig[] = [
   {
     slug: "hd-admin",
@@ -276,10 +270,6 @@ function parseAdminCommandsMarkdown(markdown: string): Omit<AdminCommandDataset,
   };
 }
 
-export function getAdminCommandSystems(): AdminCommandSystemConfig[] {
-  return ADMIN_COMMAND_SYSTEMS;
-}
-
 export const loadAdminCommandDataset = requestCache(async function loadAdminCommandDataset(slug: string): Promise<AdminCommandDataset | null> {
   const system = ADMIN_COMMAND_SYSTEMS.find((entry) => entry.slug === slug);
   if (!system) return null;
@@ -294,28 +284,4 @@ export const loadAdminCommandDataset = requestCache(async function loadAdminComm
 export async function loadAdminCommandDatasets(): Promise<AdminCommandDataset[]> {
   const results = await Promise.all(ADMIN_COMMAND_SYSTEMS.map((system) => loadAdminCommandDataset(system.slug)));
   return results.filter(Boolean) as AdminCommandDataset[];
-}
-
-export async function loadAdminCommandSummary(): Promise<AdminCommandSummary> {
-  const datasets = await loadAdminCommandDatasets();
-  let latestTimestamp: number | null = null;
-  let latestUpdatedOn: string | null = null;
-
-  datasets.forEach((dataset) => {
-    if (!dataset.generatedOn) return;
-    const timestamp = Date.parse(dataset.generatedOn);
-    if (Number.isNaN(timestamp)) return;
-    if (latestTimestamp === null || timestamp > latestTimestamp) {
-      latestTimestamp = timestamp;
-      latestUpdatedOn = dataset.generatedOn;
-    }
-  });
-
-  const totalCommands = datasets.reduce((total, dataset) => total + dataset.commandCount, 0);
-
-  return {
-    systemCount: datasets.length,
-    totalCommands,
-    latestUpdatedOn
-  };
 }

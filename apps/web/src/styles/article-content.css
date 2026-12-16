@@ -682,16 +682,6 @@
   position: relative;
 }
 
-/* Hide scrollbars utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
 /* Flat markdown rendering for codes page: paragraphs keep the shared text rhythm. */
 #article-body > [data-md-copy] + p[data-md-copy] {
   margin-top: 1.75rem;

@@ -64,3 +64,27 @@ it("renders a missing-image fallback on initial client mount", async () => {
   expect(container.querySelector("img")).toBeNull();
   expect(container.textContent).toBe("fallback");
 });
+
+const ROBLOX_ICON = "https://tr.rbxcdn.com/180DAY-abc/512/512/Image/Png/noFilter";
+
+it("shows the smaller Roblox image, then the stored one, then the fallback", async () => {
+  await act(async () => {
+    root = createRoot(container);
+    root.render(<RemoteIcon {...props} src={ROBLOX_ICON} />);
+  });
+  const fail = () => act(async () => { container.querySelector("img")!.dispatchEvent(new Event("error")); });
+  expect(container.querySelector("img")?.src).toBe("https://tr.rbxcdn.com/180DAY-abc/150/150/Image/Webp/noFilter");
+  await fail();
+  expect(container.querySelector("img")?.src).toBe(ROBLOX_ICON);
+  await fail();
+  expect(container.querySelector("img")).toBeNull();
+  expect(container.textContent).toBe("fallback");
+});
+
+it("tries the stored Roblox image when the smaller one failed before hydration", async () => {
+  container.innerHTML = renderToString(<RemoteIcon {...props} src={ROBLOX_ICON} />);
+  const image = container.querySelector("img")!;
+  Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 0 } });
+  await act(async () => { root = hydrateRoot(container, <RemoteIcon {...props} src={ROBLOX_ICON} />); });
+  expect(container.querySelector("img")?.src).toBe(ROBLOX_ICON);
+});

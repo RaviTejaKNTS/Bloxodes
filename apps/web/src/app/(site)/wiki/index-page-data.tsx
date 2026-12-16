@@ -15,7 +15,7 @@ import { WikiCollectionCta } from "@/components/wiki/WikiCollectionCta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { buildAlternates, SITE_NAME, SITE_URL, serializeJsonLd } from "@/lib/seo";
 import { buildWikiCollectionPath } from "@/lib/wiki-collections";
 import {
   loadWikiOverview,
@@ -27,6 +27,7 @@ import {
 import { WIKI_PAGE_SIZE, wikiIndexQuery } from "@/lib/wiki-index-options";
 import { formatUpdatedLabel } from "@/lib/updated-label";
 import { StatsChartPanel } from "../stats/components/StatsChartPanel";
+import { compactStatsChart } from "../stats/components/compact-chart";
 import { WikiReference, wikiTopics, WIKI_INDEX_DESCRIPTION, WIKI_INDEX_TITLE } from "./index-content";
 import "@/styles/ads-hubs.css";
 
@@ -151,7 +152,7 @@ export function renderWikiDirectoryPage(data: AllWikiIndexPageData) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: serializeJsonLd({
               "@context": "https://schema.org",
               "@type": "CollectionPage",
               name: currentPage === 1 ? WIKI_DIRECTORY_TITLE : `${WIKI_DIRECTORY_TITLE} - Page ${currentPage}`,
@@ -169,7 +170,7 @@ export function renderWikiDirectoryPage(data: AllWikiIndexPageData) {
                   url: `${SITE_URL}${wiki.href}`
                 }))
               }
-            }).replace(/</g, "\\u003c")
+            })
           }}
         />
       </div>
@@ -231,7 +232,7 @@ async function WikiActivity({ overview, allPages }: { overview: Promise<WikiOver
       {hasTotals && activity.totals.lastUpdatedAt ? <div><dt className="text-sm text-muted">Stats refreshed</dt><dd className="mt-1 text-base text-foreground">{formatUpdatedLabel(activity.totals.lastUpdatedAt)}</dd></div> : null}
     </dl> : <p className="text-sm text-muted">No recent player observations are available in this data source.</p>}
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-      <StatsChartPanel title="Players over time" subtitle="Concurrent players across tracked Roblox games" initialChart={activity.chart} chartEndpoint="/api/stats/platform/chart" defaultMetric="players" defaultRange="1d" compact area />
+      <StatsChartPanel title="Players over time" subtitle="Concurrent players across tracked Roblox games" initialChart={compactStatsChart(activity.chart)} chartEndpoint="/api/stats/platform/chart" defaultMetric="players" defaultRange="1d" compact area />
       <div className="min-w-0 space-y-3">
         <h3 className="text-lg font-semibold text-foreground">Most-played games</h3>
         {activity.topGames.length ? <ol className="divide-y divide-border/60">{activity.topGames.slice(0, 5).map((game, index) => {
@@ -252,6 +253,8 @@ async function WikiActivity({ overview, allPages }: { overview: Promise<WikiOver
   </section>;
 }
 
+// Server HTML only. The form and the clear link load a new document, so a filter never edits
+// #article-body after Mediavine has placed ads in it.
 function Directory({ data, basePath }: { data: WikiIndexPageData; basePath: string }) {
   const { pages, total, totalPages, currentPage, options, genres } = data;
   const query = wikiIndexQuery(options);
@@ -265,9 +268,9 @@ function Directory({ data, basePath }: { data: WikiIndexPageData; basePath: stri
       <label className="space-y-2 text-sm font-medium text-foreground">Sort by<select name="sort" defaultValue={options.sort} className={selectClass}><option value="updated">Recently updated</option><option value="name">Game name A–Z</option><option value="players">Current players</option></select></label>
       <Button type="submit" className="col-span-2 h-10 xl:col-span-1"><Search className="mr-2 h-4 w-4" aria-hidden />Find games</Button>
     </form>
-    {query ? <p className="hubs-wiki-tight text-sm text-muted"><Link href={`${basePath}#game-wikis`} className={quietLink}>Clear search and filters</Link></p> : null}
+    {query ? <p className="hubs-wiki-tight text-sm text-muted"><a href={`${basePath}#game-wikis`} className={quietLink}>Clear search and filters</a></p> : null}
     {pages.length ? pages.map((page) => <div key={page.id} data-journey-item><WikiCard page={page} /></div>) : <p className="rounded-lg border border-dashed border-border/70 p-6 text-muted">{query ? "No game wikis match these filters. Try another name or choose all genres." : "No game wikis have been published yet."}</p>}
-    <PagePagination basePath={basePath} currentPage={currentPage} totalPages={totalPages} query={query ? `${query}#game-wikis` : ""} />
+    <PagePagination basePath={basePath} currentPage={currentPage} totalPages={totalPages} query={query ? `${query}#game-wikis` : ""} documentNavigation />
   </>;
 }
 
@@ -295,7 +298,7 @@ async function WikiUpdates({ overview, allPages }: { overview: Promise<WikiOverv
 }
 
 export function renderWikiIndexPage(data: WikiIndexPageData, basePath = "/games/roblox") {
-  const { pages, currentPage, options, allPages } = data;
+  const { pages, currentPage, options, allPages, totalPages } = data;
   const query = wikiIndexQuery(options);
   const showOverview = currentPage === 1 && !query;
   const canonicalPath = currentPage === 1 ? basePath : `${basePath}/page/${currentPage}`;
@@ -314,7 +317,7 @@ export function renderWikiIndexPage(data: WikiIndexPageData, basePath = "/games/
           <a href="#roblox-reference" className={quietLink}>Roblox reference</a>
         </nav>
       </header>
-    ) : <header className="space-y-3"><Link href={basePath} className={`text-sm text-muted ${quietLink}`}>Roblox Wiki</Link><h1 className="text-3xl font-semibold text-foreground">{query ? "Find a Roblox game wiki" : "Roblox game wikis"}</h1><p className="text-sm text-muted">Page {currentPage} of {data.totalPages}</p></header>}
+    ) : <header className="space-y-3"><a href={basePath} className={`text-sm text-muted ${quietLink}`}>Roblox Wiki</a><h1 className="text-3xl font-semibold text-foreground">{query ? "Find a Roblox game wiki" : "Roblox game wikis"}</h1><p className="text-sm text-muted">Page {currentPage} of {totalPages}</p></header>}
     <div id="article-body" className="journey-content-stream journey-content-stream--index hubs-wiki-stream">
       <Directory data={data} basePath={basePath} />
       {overview ? <>
@@ -344,12 +347,12 @@ export function renderWikiIndexPage(data: WikiIndexPageData, basePath = "/games/
         <p className="hubs-wiki-tail border-t border-border/60 pt-5 text-sm text-muted">Bloxodes is an independent Roblox reference. Platform explanations cite Roblox documentation; live figures describe games tracked by Bloxodes.</p>
       </> : null}
     </div>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({
       "@context": "https://schema.org", "@type": "CollectionPage", name: currentPage === 1 ? WIKI_INDEX_TITLE : `Roblox Game Wikis - Page ${currentPage}`,
       description: WIKI_INDEX_DESCRIPTION, url: `${SITE_URL}${canonicalPath}`, inLanguage: "en-US",
       about: { "@type": "SoftwareApplication", name: "Roblox", applicationCategory: "GameApplication", url: "https://www.roblox.com/" },
       isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
       mainEntity: { "@type": "ItemList", itemListElement: pages.map((page, index) => ({ "@type": "ListItem", position: (currentPage - 1) * WIKI_PAGE_SIZE + index + 1, name: page.title, url: `${SITE_URL}/wiki/${page.slug}` })) }
-    }).replace(/</g, "\\u003c") }} />
+    }) }} />
   </div>;
 }

@@ -9,7 +9,7 @@ export type EngagementIndexConfig = {
   description: string;
 };
 export type ChecklistConfig = EngagementIndexConfig & { progressNamespace: string };
-export type QuizProgressConfig = { sessionEndpoint: string; progressEndpoint: string };
+export type QuizProgressConfig = { progressEndpoint: string };
 export type QuizConfig = EngagementIndexConfig & {
   homePath: string;
   progressNamespace: string;

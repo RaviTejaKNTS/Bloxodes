@@ -1,3 +1,4 @@
+import "@/styles/ads-content.css";
 import { PageSidebar } from "@/components/PageSidebar";
 import { getGameLandingForLinks } from "@/lib/game-landing";
 import { gameBreadcrumbs } from "@/lib/game-root-page";
@@ -5,7 +6,7 @@ import { SocialShare } from "@/components/SocialShare";
 import { GameRelatedLinks } from "./GameRelatedLinks";
 import { Fragment } from "react";
 import { ContentCopyNodes } from "./ContentCopyNodes";
-import { safeJsonLd } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/seo";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
@@ -46,7 +47,7 @@ export async function GameCodePage({ page, namespaceTitle }: { page: CodePage; n
     </Fragment> : null;
   }
   return <div className="grid gap-8 content-sidebar-grid"><div className="min-w-0 space-y-8">
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd({ "@context": "https://schema.org", "@graph": [webPageJsonLd({ siteUrl: SITE_URL, slug: page.canonical_path.slice(1), title: page.title, description: gameCodeDescription(page, codeData), image: page.image, author: null, publishedAt: page.published_at, updatedAt: page.updated_at }), ...(validFaqs.length ? [{ "@type": "FAQPage", mainEntity: validFaqs.map(faq => ({ "@type": "Question", name: faq.q, acceptedAnswer: { "@type": "Answer", text: faq.a } })) }] : [])] }) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({ "@context": "https://schema.org", "@graph": [webPageJsonLd({ siteUrl: SITE_URL, slug: page.canonical_path.slice(1), title: page.title, description: gameCodeDescription(page, codeData), image: page.image, author: null, publishedAt: page.published_at, updatedAt: page.updated_at }), ...(validFaqs.length ? [{ "@type": "FAQPage", mainEntity: validFaqs.map(faq => ({ "@type": "Question", name: faq.q, acceptedAnswer: { "@type": "Answer", text: faq.a } })) }] : [])] }) }} />
     <header className="space-y-4"><PageBreadcrumb items={breadcrumbs} /><h1 className="text-4xl font-semibold md:text-5xl">{page.title}</h1><UpdatedTimestamp value={page.updated_at} /></header>
     <article id="article-body" className="journey-content-stream journey-content-stream--prose space-y-8">
       <ContentCopyNodes nodes={copy[0].nodes} group="game-codes-intro" className="" />

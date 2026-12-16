@@ -5,8 +5,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), cache: (fn: unknown) => fn }));
 const state = vi.hoisted(() => ({
   rows: {} as Record<string, unknown>,
+  errors: {} as Record<string, { code: string; message: string }>,
   calls: [] as string[],
-  route: { source: "game", page_type: "wiki", game_id: "gta5" } as { source: string; page_type: string; game_id: string } | null,
+  route: { source: "game", page_type: "wiki", game_id: "gta5" } as { source: string; page_type: string; game_id: string } | null | undefined,
   summary: null as unknown,
   menus: [] as GameMenu[]
 }));
@@ -14,7 +15,7 @@ vi.mock("../supabase", () => ({ supabaseAdmin: () => ({ from: (table: string) =>
   state.calls.push(table);
   const query: Record<string, unknown> = {};
   for (const name of ["select", "eq", "limit", "order", "not"]) query[name] = () => query;
-  const result = () => ({ data: state.rows[table] ?? null, error: null });
+  const result = () => ({ data: state.errors[table] ? null : state.rows[table] ?? null, error: state.errors[table] ?? null });
   query.maybeSingle = async () => result();
   query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve);
   return query;
@@ -29,6 +30,7 @@ import { listGameMenus } from "../game-site-data";
 beforeEach(() => {
   vi.clearAllMocks();
   state.calls = [];
+  state.errors = {};
   state.summary = { slug: "gta-5", namespace: "gta", gameId: "gta5" };
   state.route = { source: "game", page_type: "wiki", game_id: "gta5" };
   state.rows = {
@@ -104,6 +106,10 @@ describe("non-Roblox game bar", () => {
     state.route = null;
     expect(await getGameTopNavContext("/maps/missing")).toBeNull();
   });
+  it("throws when the route registry could not be read", async () => {
+    state.route = undefined;
+    await expect(getGameTopNavContext("/maps/gta5")).rejects.toThrow("Site route read failed");
+  });
 });
 
 it("preserves Roblox labels, order, active state and queries without the shared fallback", async () => {
@@ -136,4 +142,35 @@ it("preserves Roblox labels, order, active state and queries without the shared 
   expect(getLiveSiteRoute).not.toHaveBeenCalled();
   expect(listGameMenus).not.toHaveBeenCalled();
   expect(state.calls).not.toContain("games");
+});
+
+describe("failed Roblox reads", () => {
+  const timeout = { code: "57014", message: "canceling statement due to statement timeout" };
+  beforeEach(() => {
+    state.rows = {
+      wiki_pages_view: [{ universe_id: 994732206, slug: "blox-fruits" }],
+      roblox_universes: { universe_id: 994732206, slug: "blox-fruits", display_name: "Blox Fruits", icon_url: null },
+      code_pages_index_view: [{ slug: "blox-fruits" }]
+    };
+  });
+
+  it.each([
+    "roblox_universes", "code_pages_index_view", "wiki_pages_view", "events_pages",
+    "checklist_pages_view", "quiz_pages_view", "tools_view", "articles"
+  ])("throws instead of returning a bar without %s", async (table) => {
+    const path = "/stats/games/blox-fruits-994732206";
+    expect((await getGameTopNavContext(path))?.links.map((link) => link.type)).toEqual(["wiki", "stats", "codes"]);
+    state.errors = { [table]: timeout };
+    await expect(getGameTopNavContext(path)).rejects.toEqual(timeout);
+  });
+
+  it.each([
+    ["/codes/blox-fruits", "code_pages_index_view"],
+    ["/wiki/blox-fruits/swords", "wiki_pages_view"],
+    ["/articles/blox-fruits-guide", "articles"]
+  ])("throws when the page lookup for %s fails", async (path, table) => {
+    state.errors = { [table]: timeout };
+    await expect(getGameTopNavContext(path)).rejects.toEqual(timeout);
+    expect(getLiveSiteRoute).not.toHaveBeenCalled();
+  });
 });

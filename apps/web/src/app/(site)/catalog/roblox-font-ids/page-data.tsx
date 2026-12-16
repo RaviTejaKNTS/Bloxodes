@@ -1,4 +1,3 @@
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
@@ -6,7 +5,7 @@ import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import type { RobloxFontId } from "@/lib/roblox-font-ids";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 import { FontIdsBrowser } from "./FontIdsBrowser";
 
 export const CATALOG_CODE = "roblox-font-ids";
@@ -15,13 +14,6 @@ export const CANONICAL = `${SITE_URL.replace(/\/$/, "")}${BASE_PATH}`;
 export const FALLBACK_TITLE = "Roblox Font IDs";
 export const FALLBACK_DESCRIPTION =
   "Browse official Roblox Font Codes and FontFamily asset IDs, compare clear previews, and copy the ID you need for Roblox Studio.";
-
-function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, "\\u003c")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
-}
 
 function buildFontItemListSchema(title: string, description: string, fonts: RobloxFontId[]): string {
   return serializeJsonLd({
@@ -124,11 +116,9 @@ export function renderFontIdsPage({
           </p>
         )}
 
-        <CatalogAdSlot />
         {descriptionNodes.length ? descriptionNodes : null}
         {howNodes}
         {faqNodes.length ? <ContentFaq items={faqNodes} title="Roblox Font IDs FAQ" /> : null}
-        <CatalogAdSlot />
       </section>
 
       {contentHtml?.id ? <CommentsSection entityType="catalog" entityId={contentHtml.id} /> : null}

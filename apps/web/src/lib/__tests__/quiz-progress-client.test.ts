@@ -23,6 +23,29 @@ describe("quiz progress promise cache", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("never gives one account the progress of another", async () => {
+    let requests = 0;
+    const fetchMock = vi.fn(async () => Response.json({ progress: [{ code: "test", lastScore: ++requests, lastTotal: 15 }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const scoreFor = async (userId: string) => {
+      const state = await loadQuizProgressIndex("/test-account-progress", userId);
+      return state.status === "ready" ? state.progress.get("test")?.lastScore : null;
+    };
+    expect(await scoreFor("player")).toBe(1);
+    expect(await scoreFor("player")).toBe(1);
+    expect(await scoreFor("sibling")).toBe(2);
+    expect(await scoreFor("player")).toBe(3);
+  });
+
+  it("does not keep a signed-out answer", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("Unauthorized", { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ progress: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await loadQuizProgressIndex("/test-expired-progress", "player")).toEqual({ status: "signed-out" });
+    expect((await loadQuizProgressIndex("/test-expired-progress", "player")).status).toBe("ready");
+  });
+
   it("shares a pending request between callers", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ progress: [] }));
     vi.stubGlobal("fetch", fetchMock);

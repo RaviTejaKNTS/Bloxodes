@@ -29,19 +29,20 @@ export default async function WikiCollectionLayout({ children, params }: { child
   const { slug, collection } = await params;
   const page = await getWikiCollectionPageByPath(slug, collection);
   if (!page) return <>{children}</>;
-  const wiki = await getWikiPageBySlug(slug);
+  const [wiki, collections] = await Promise.all([getWikiPageBySlug(slug), listPublishedWikiCollectionPagesByWikiSlug(slug)]);
   const gameName = wiki?.universe_display_name || wiki?.universe_name || wiki?.title.replace(/ Wiki$/, "") || slug;
-  const collections = await listPublishedWikiCollectionPagesByWikiSlug(slug);
   const ordered = orderOtherCollections(collections.map(entry => ({ value: entry.code, label: entry.display_name?.trim() || entry.title, href: buildWikiCollectionPath(entry.wiki_slug, entry.collection_slug), count: entry.item_count })), page.code);
-  const railCollections = await Promise.all(ordered.map(async (entry, index) => {
-    if (index >= 3) return entry;
-    const collectionPage = collections.find(collection => collection.code === entry.value);
-    const images = collectionPage ? await listGameCollectionImageUrls(collectionPage.code, 1) : null;
-    return { ...entry, image: images?.[0] ?? null };
-  }));
   const universeId = page.universe_id ?? wiki?.universe_id;
-  // The same request-cached data GameDiscoverySidebar reads below, so the wiki card keeps the game's icon.
-  const sidebarData = typeof universeId === "number" ? await getGameSidebarData(universeId) : null;
+  const [railCollections, sidebarData] = await Promise.all([
+    Promise.all(ordered.map(async (entry, index) => {
+      if (index >= 3) return entry;
+      const collectionPage = collections.find(collection => collection.code === entry.value);
+      const images = collectionPage ? await listGameCollectionImageUrls(collectionPage.code, 1, { page: collectionPage, wiki }) : null;
+      return { ...entry, image: images?.[0] ?? null };
+    })),
+    // The same request-cached data GameDiscoverySidebar reads below, so the wiki card keeps the game's icon.
+    typeof universeId === "number" ? getGameSidebarData(universeId) : null
+  ]);
   const rail = <GameCollectionsRail gameName={gameName} collections={railCollections} />;
   return (
     <div className="grid gap-8 content-sidebar-grid">

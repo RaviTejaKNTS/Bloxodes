@@ -13,6 +13,14 @@ All page copy follows `bloxodes-voice` and [page standards](page-standards.md), 
 - **Publish:** `import:content-final` (`scripts/content/import-content-final.ts`), the `content-final` publisher.
 - **Live:** 53 published quizzes, last changed 2026-11-01.
 
+## Browser progress and account changes
+
+Codes, quizzes, checklists and collections share one in-memory session per tab. Other tabs signal account changes through browser storage. The server verifies the session cookie on every progress request. The web client also sends the account on screen in `x-progress-account`. A mismatch returns 409 before any progress read or write and the tab requests a fresh session. Older clients that omit the header still use the cookie.
+
+Unconfirmed code and checklist changes stay in session storage for that account and page until the server confirms the save. Returning to the page in the same tab reapplies them over the saved list. Closing the tab or blocking browser storage can lose unconfirmed changes.
+
+Quiz attempts use separate browser keys for guests and each account. An unfinished guest attempt can move to a signed-in account once. Older version 1 attempts have no owner, so the browser leaves them untouched and starts a new attempt. Account history in the database is unchanged.
+
 ## Standalone checklists
 
 - **Data:** `checklist_pages`, `checklist_items`, progress in `user_checklist_progress` (key `checklist:<slug>`). Every task needs a fact check.

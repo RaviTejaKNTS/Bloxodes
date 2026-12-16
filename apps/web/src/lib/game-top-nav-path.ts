@@ -66,6 +66,9 @@ const INDEX_ONLY_SEGMENTS = new Set([
   "wiki"
 ]);
 
+// Roblox-wide catalogs. Everything else under /catalog can belong to one game.
+const PLATFORM_CATALOG_SECTION = /^(?:roblox-|(?:admin-commands|avatar-marketplace|free-roblox-items)$)/;
+
 const NON_GAME_STATS_SECTIONS = new Set(["creators", "items", "reports", "roblox-platform"]);
 
 function isPaginatedIndexPath(segments: string[]): boolean {
@@ -86,7 +89,7 @@ function isPaginatedIndexPath(segments: string[]): boolean {
 
 /**
  * Whether a pathname can possibly have a game-specific top bar. Skips known
- * home, index, trust, author, puzzle, and platform-stats routes so the client
+ * home, index, trust, author, puzzle, platform-stats and platform-catalog routes so the client
  * does not fire wasted `/api/game-top-nav` fetches on pages that never have one.
  */
 export function canHaveGameTopNav(path: string | null | undefined): boolean {
@@ -96,6 +99,7 @@ export function canHaveGameTopNav(path: string | null | undefined): boolean {
   if (NON_GAME_TOP_LEVEL_SEGMENTS.has(first)) return false;
   if (segments.length === 1 && INDEX_ONLY_SEGMENTS.has(first)) return false;
   if (isPaginatedIndexPath(segments)) return false;
+  if (first === "catalog" && PLATFORM_CATALOG_SECTION.test(second ?? "")) return false;
   if (first === "stats") {
     if (segments.length === 2 && (second === "games" || NON_GAME_STATS_SECTIONS.has(second))) return false;
     if (NON_GAME_STATS_SECTIONS.has(second ?? "")) return false;

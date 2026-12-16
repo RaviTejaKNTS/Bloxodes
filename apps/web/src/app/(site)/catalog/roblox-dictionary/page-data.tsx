@@ -1,7 +1,6 @@
 import { requestCache } from "@/lib/request-cache";
 import fs from "node:fs/promises";
 import { repoPath } from "@/lib/paths";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
@@ -201,11 +200,7 @@ export function renderRobloxDictionaryPage({
       <section id="article-body" itemProp="articleBody" className="article-content md-copy-scope copy-with-sidebar-space catalog-stream journey-content-stream journey-content-stream--dictionary catalog-stream--sectioned">
         {introNodes}
 
-        <CatalogAdSlot />
-
         <RobloxDictionaryDirectory items={items} categories={DICTIONARY_CATEGORIES} filters={filters} />
-
-        <CatalogAdSlot />
 
         {hasDetails ? (
           <>

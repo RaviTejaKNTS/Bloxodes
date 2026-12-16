@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
+import { fetchAccountProgress } from "@/lib/progress-account-client";
+import { loadUntilAnswered, ProgressEdits } from "@/lib/progress-edits";
 
-export type CollectionChecklistSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
+export type CollectionChecklistSessionState = Pick<ClientSession, "status" | "userId">;
 
 export type CollectionChecklistProgressOptions = {
   code: string;
@@ -25,46 +25,7 @@ export type CollectionChecklistProgressState = {
   reset: () => void;
 };
 
-const SESSION_ENDPOINT = "/api/checklists/session";
 const MAX_CHECKED_IDS = 2000;
-
-let sessionState: CollectionChecklistSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-let sessionCheckedAt = 0;
-const sessionListeners = new Set<(state: CollectionChecklistSessionState) => void>();
-
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  if (!force && sessionState.status === "ready" && Date.now() - sessionCheckedAt < 15_000) return;
-
-  if (sessionState.status !== "ready") {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const response = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await response.json().catch(() => ({}));
-      sessionState = {
-        status: "ready",
-        userId: typeof payload?.userId === "string" ? payload.userId : null
-      };
-    } catch {
-      sessionState = { status: "ready", userId: null };
-    } finally {
-      sessionCheckedAt = Date.now();
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
-}
 
 function normalizeIds(value: unknown, normalizeId: (value: string) => string): string[] {
   if (!Array.isArray(value)) return [];
@@ -110,28 +71,55 @@ function writeLocal(options: CollectionChecklistProgressOptions, ids: string[]) 
   }
 }
 
-async function loadRemote(options: CollectionChecklistProgressOptions): Promise<string[]> {
-  const normalizeId = options.normalizeId ?? defaultNormalizeId;
+function localOwnerKey(options: CollectionChecklistProgressOptions): string {
+  return `${storageKey(options)}:owner`;
+}
+
+/**
+ * Signed-in progress is also kept in the browser. Only its own account may merge it back.
+ * Null for signed-out progress, and when storage is blocked and holds nobody's progress.
+ */
+function readLocalOwner(options: CollectionChecklistProgressOptions): string | null {
   try {
-    const response = await fetch(
-      `${options.endpoint}?${encodeURIComponent(options.requestKey)}=${encodeURIComponent(options.code)}`,
-      { credentials: "include" }
-    );
-    if (!response.ok) return [];
-    const payload = await response.json().catch(() => ({}));
-    return normalizeIds(payload?.checkedIds, normalizeId);
+    return window.localStorage.getItem(localOwnerKey(options)) || null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-async function saveRemote(options: CollectionChecklistProgressOptions, ids: string[]): Promise<boolean> {
+function claimLocal(options: CollectionChecklistProgressOptions, userId: string) {
+  try {
+    window.localStorage.setItem(localOwnerKey(options), userId);
+  } catch {
+    // Browser storage can be disabled or full.
+  }
+}
+
+/** Null when the read failed or the browser is now signed in to another account. Never treat it as empty progress. */
+async function loadRemote(options: CollectionChecklistProgressOptions, userId: string): Promise<string[] | null> {
   const normalizeId = options.normalizeId ?? defaultNormalizeId;
   try {
-    const response = await fetch(options.endpoint, {
+    const response = await fetchAccountProgress(
+      `${options.endpoint}?${encodeURIComponent(options.requestKey)}=${encodeURIComponent(options.code)}`,
+      userId
+    );
+    if (!response.ok) return null;
+    const payload = await response.json();
+    return Array.isArray(payload?.checkedIds) ? normalizeIds(payload.checkedIds, normalizeId) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveRemote(
+  options: CollectionChecklistProgressOptions,
+  ids: string[],
+  userId: string
+): Promise<boolean> {
+  const normalizeId = options.normalizeId ?? defaultNormalizeId;
+  try {
+    const response = await fetchAccountProgress(options.endpoint, userId, {
       method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         [options.requestKey]: options.code,
         checkedIds: normalizeIds(ids, normalizeId)
@@ -150,103 +138,129 @@ function mergeIds(primary: string[], secondary: string[], normalizeId: (value: s
 export function useCollectionChecklistProgress(
   options: CollectionChecklistProgressOptions
 ): CollectionChecklistProgressState {
-  const [session, setSession] = useState(sessionState);
+  const session = useClientSession();
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const changeVersionRef = useRef(0);
-  const pendingPersistRef = useRef(false);
+  const [edits] = useState(() => new ProgressEdits());
+  useEffect(() => () => edits.detach(), [edits]);
   const checkedRef = useRef(checked);
+  // Whose progress is on screen: an account, null for signed out, undefined before the first answer.
+  const progressOwnerRef = useRef<string | null | undefined>(undefined);
+  // True once the owner's saved ticks are on screen. Until then changes wait in `edits`.
+  const progressReadyRef = useRef(false);
   const normalizeId = options.normalizeId ?? defaultNormalizeId;
 
-  useEffect(() => {
-    sessionListeners.add(setSession);
-    void fetchSession(true);
-    return () => {
-      sessionListeners.delete(setSession);
-    };
-  }, []);
+  const show = (ids: Iterable<string>) => {
+    checkedRef.current = new Set(ids);
+    setChecked(checkedRef.current);
+  };
+
+  const keepInBrowser = (userId: string) => {
+    writeLocal(options, Array.from(checkedRef.current));
+    claimLocal(options, userId);
+  };
+
+  /** Saves the full list on screen. Only call it when that list includes the account's saved ticks. */
+  const saveToAccount = (userId: string) => {
+    const mark = edits.mark();
+    void saveRemote(options, Array.from(checkedRef.current), userId).then((saved) => {
+      // A read that is running now may have missed this save. Keep the changes to put them on top of it.
+      if (saved && progressReadyRef.current) edits.confirm(mark);
+    });
+  };
 
   useEffect(() => {
-    checkedRef.current = checked;
-  }, [checked]);
-
-  useEffect(() => {
-    pendingPersistRef.current = false;
-    changeVersionRef.current = 0;
-    const localChecked = new Set(readLocal(options));
-    checkedRef.current = localChecked;
-    setChecked(localChecked);
+    edits.discard();
+    progressOwnerRef.current = undefined;
+    progressReadyRef.current = false;
+    show(readLocal(options));
   }, [options.code, options.endpoint, options.requestKey, options.storageKeyPrefix]);
 
   useEffect(() => {
+    progressReadyRef.current = false;
     if (session.status !== "ready") return;
 
-    if (pendingPersistRef.current) {
-      const ids = Array.from(checkedRef.current);
-      if (session.userId) void saveRemote(options, ids);
-      else writeLocal(options, ids);
-      pendingPersistRef.current = false;
+    const { userId } = session;
+    const previousOwner = progressOwnerRef.current;
+    progressOwnerRef.current = userId;
+    // Another account took over. Never save the previous account's ticks to it.
+    if (previousOwner !== undefined && previousOwner !== userId) edits.discard();
+
+    if (!userId) {
+      show(edits.applyTo(readLocal(options)));
+      if (edits.waiting) writeLocal(options, Array.from(checkedRef.current));
+      edits.discard();
+      progressReadyRef.current = true;
       return;
     }
 
-    if (!session.userId) {
-      setChecked(new Set(readLocal(options)));
-      return;
+    const localOwner = readLocalOwner(options);
+    // Until now the screen showed signed-out or another account's progress. Unticking that, or resetting it,
+    // must not remove ticks this account has saved and the visitor has not seen yet.
+    if (previousOwner === undefined && localOwner !== userId) edits.discardRemovals();
+    edits.bind(userId, `collection:${options.endpoint}:${storageKey(options)}`);
+    const localIds = !localOwner || localOwner === userId ? readLocal(options) : [];
+    if (previousOwner !== userId) {
+      show(edits.applyTo(localIds));
+      if (edits.waiting) keepInBrowser(userId);
     }
 
-    let active = true;
-    const loadVersion = changeVersionRef.current;
-    const localIds = readLocal(options);
-    void loadRemote(options).then((remoteIds) => {
-      if (!active || changeVersionRef.current !== loadVersion) return;
-      const merged = mergeIds(remoteIds, localIds, normalizeId);
-      setChecked(new Set(merged));
-      if (localIds.length && merged.length !== remoteIds.length) {
-        void saveRemote(options, merged);
+    return loadUntilAnswered(
+      () => loadRemote(options, userId),
+      (remoteIds) => {
+        const merged = mergeIds(remoteIds, localIds, normalizeId);
+        show(edits.applyTo(merged));
+        progressReadyRef.current = true;
+        if (edits.waiting) {
+          keepInBrowser(userId);
+          saveToAccount(userId);
+          return;
+        }
+        if (localIds.length) claimLocal(options, userId);
+        if (localIds.length && merged.length !== remoteIds.length) saveToAccount(userId);
       }
-    });
-    return () => {
-      active = false;
-    };
+    );
   }, [options.code, options.endpoint, options.requestKey, options.storageKeyPrefix, session.status, session.userId]);
 
   useEffect(() => {
     const key = storageKey(options);
     const handleStorage = (event: StorageEvent) => {
-      if (session.userId || event.key !== key) return;
-      setChecked(new Set(readLocal(options)));
+      // While the session is checked, the change can come from another account.
+      if (session.status !== "ready" || session.userId || event.key !== key) return;
+      show(readLocal(options));
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, [options.code, options.storageKeyPrefix, session.userId]);
+  }, [options.code, options.storageKeyPrefix, session.status, session.userId]);
 
-  const persist = (ids: string[]) => {
-    // Save immediately so a quick navigation or reload cannot lose a click
-    // while the session request is still in flight.
-    writeLocal(options, ids);
-    if (session.status !== "ready") {
-      pendingPersistRef.current = true;
+  /** Saves in the browser at once, so a quick navigation or reload cannot lose a click. */
+  const persist = () => {
+    const owner = progressOwnerRef.current;
+    if (owner) {
+      keepInBrowser(owner);
+      if (progressReadyRef.current) saveToAccount(owner);
       return;
     }
-    if (session.userId) void saveRemote(options, ids);
+    // Before the first session answer, an account's browser copy may not be this visitor's. The click waits.
+    if (owner === undefined && readLocalOwner(options)) return;
+    writeLocal(options, Array.from(checkedRef.current));
   };
 
   const toggle = (id: string) => {
     const normalized = normalizeId(id);
     if (!normalized) return;
-    changeVersionRef.current += 1;
     const next = new Set(checkedRef.current);
-    if (next.has(normalized)) next.delete(normalized);
-    else next.add(normalized);
-    checkedRef.current = next;
-    setChecked(next);
-    persist(Array.from(next));
+    const on = !next.has(normalized);
+    if (on) next.add(normalized);
+    else next.delete(normalized);
+    show(next);
+    if (progressOwnerRef.current !== null) edits.set(normalized, on);
+    persist();
   };
 
   const reset = () => {
-    changeVersionRef.current += 1;
-    checkedRef.current = new Set();
-    setChecked(checkedRef.current);
-    persist([]);
+    show([]);
+    if (progressOwnerRef.current !== null) edits.reset();
+    persist();
   };
 
   return { session, checked, toggle, reset };

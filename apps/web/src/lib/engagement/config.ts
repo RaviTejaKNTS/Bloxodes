@@ -2,7 +2,6 @@ import { CHECKLISTS_DESCRIPTION, QUIZZES_DESCRIPTION } from "@/lib/seo";
 import type { ChecklistConfig, QuizConfig, QuizProgressConfig } from "./types";
 
 export const DEFAULT_QUIZ_PROGRESS: QuizProgressConfig = {
-  sessionEndpoint: "/api/quizzes/session",
   progressEndpoint: "/api/quizzes/progress"
 };
 export const ROBLOX_CHECKLISTS: ChecklistConfig = {

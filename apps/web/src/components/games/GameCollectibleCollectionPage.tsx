@@ -1,4 +1,4 @@
-import { safeJsonLd } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/seo";
 import { gameBreadcrumbs } from "@/lib/game-root-page";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CollectionFaq } from "@/components/game-collections/CollectionFaq";
@@ -126,7 +126,7 @@ export function renderGameCollectibleCollectionPage({
 
   return (
     <div className="catalog-surface space-y-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd({ "@context": "https://schema.org", "@graph": schema }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({ "@context": "https://schema.org", "@graph": schema }) }} />
       <header className="space-y-4">
         <PageBreadcrumb items={breadcrumbs} />
         <h1 className="text-4xl font-semibold leading-tight text-foreground md:text-5xl">{title}</h1>

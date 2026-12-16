@@ -1,30 +1,29 @@
 import { PageSidebar } from "@/components/PageSidebar";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { ContentCopyNodes } from "@/components/games/ContentCopyNodes";
 import { formatDistanceToNow } from "date-fns";
 import { FiClock } from "react-icons/fi";
 import "@/styles/article-content.css";
 import "@/styles/ads-tables.css";
 import { ChunkedTableScrollSync } from "@/components/ChunkedTableScrollSync";
-import { ContentSlot } from "@/components/ContentSlot";
 import { SocialShare } from "@/components/SocialShare";
 import { GameDiscoverySidebar } from "@/components/game-sidebar/GameDiscoverySidebar";
 import { MoreEvents } from "@/components/more-content";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { renderMarkdown, markdownToPlainText } from "@/lib/markdown";
-import { processHtmlLinks } from "@/lib/link-utils";
-import { renderHtmlAsReactNodes } from "@/lib/html-to-react";
+import { requestCache } from "@/lib/request-cache";
 import { supabaseAdmin } from "@/lib/supabase";
 import { SITE_NAME, SITE_URL, breadcrumbJsonLd, resolveSeoTitle, buildAlternates } from "@/lib/seo";
 import { EventTimePanel } from "./EventTimePanel";
 import { EventEndCountdown } from "./EventEndCountdown";
 import { buildEndCountdown, formatDateTimeLabel, formatDuration } from "./eventTimeFormat";
+import { renderPageContentNodes } from "@/lib/page-content";
 
 export const EVENTS_REVALIDATE_SECONDS = 3600;
+const THUMBNAIL_TIMEOUT_MS = 1500;
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -116,11 +115,6 @@ const PT_FORMATTER = new Intl.DateTimeFormat("en-US", {
   timeZone: PT_TIME_ZONE,
   timeZoneName: "short"
 });
-const EVENTS_IN_ARTICLE_AD_SLOT = "5764053793";
-
-function renderEventHtmlNodes(html: string, keyPrefix: string): ReactNode[] {
-  return renderHtmlAsReactNodes(processHtmlLinks(html).__html, { keyPrefix });
-}
 
 function normalizeText(value: string | null | undefined): string | null {
   if (typeof value !== "string") return null;
@@ -172,13 +166,6 @@ function latestTimestamp(values: Array<number | null>): number | null {
     }
   }
   return latest;
-}
-
-function formatLabel(value: string | null): string | null {
-  if (!value) return null;
-  const cleaned = value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!cleaned) return null;
-  return cleaned.replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function resolveImageUrl(value: string | null | undefined): string | null {
@@ -259,7 +246,9 @@ async function fetchThumbnailUrls(mediaIds: number[]): Promise<Map<number, strin
 
   try {
     const res = await fetch(`https://thumbnails.roblox.com/v1/assets?${params.toString()}`, {
-      next: { revalidate: EVENTS_REVALIDATE_SECONDS }
+      next: { revalidate: EVENTS_REVALIDATE_SECONDS },
+      // Event pages work without these images, so a slow Roblox API can't hold the page.
+      signal: AbortSignal.timeout(THUMBNAIL_TIMEOUT_MS)
     });
     if (!res.ok) return new Map();
     const payload = (await res.json()) as RobloxThumbnailResponse;
@@ -320,7 +309,8 @@ function classifyEvents(events: VirtualEvent[]) {
   return { current, upcoming, past };
 }
 
-export async function loadEventsPage(slug: string): Promise<EventsPageRow | null> {
+/** Metadata and the page both need this row, so one render reads it once. */
+export const loadEventsPage = requestCache(async (slug: string): Promise<EventsPageRow | null> => {
   const sb = supabaseAdmin();
   const normalized = slug.trim().toLowerCase();
   const { data, error } = await sb
@@ -340,7 +330,7 @@ export async function loadEventsPage(slug: string): Promise<EventsPageRow | null
     ...raw,
     universe: normalizeUniverse(raw.universe)
   };
-}
+});
 
 async function loadEvents(universeId: number): Promise<VirtualEvent[]> {
   const sb = supabaseAdmin();
@@ -397,8 +387,10 @@ async function hydrateUpcoming(events: VirtualEvent[]): Promise<UpcomingEventVie
     withThumbnails.map(async (event) => {
       const summary_md = normalizeText(event.event_summary_md);
       const details_md = normalizeText(event.event_details_md);
-      const summary_html = summary_md ? await renderMarkdown(summary_md) : null;
-      const details_html = details_md ? await renderMarkdown(details_md) : null;
+      const [summary_html, details_html] = await Promise.all([
+        summary_md ? renderMarkdown(summary_md) : null,
+        details_md ? renderMarkdown(details_md) : null
+      ]);
       return {
         ...event,
         summary_html,
@@ -465,98 +457,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function EventFacts({ event }: { event: VirtualEvent }) {
-  const featuringLabel = formatLabel(event.featuring_status);
-  const hostLabel = event.host_name ? `${event.host_name}${event.host_type ? ` (${event.host_type})` : ""}` : null;
-  const startLabel = formatPtDateTime(event.start_utc) ?? "TBA";
-  const endLabel = formatPtDateTime(event.end_utc) ?? "TBA";
-  const createdLabel = formatPtDateTime(event.created_utc);
-  const updatedLabel = formatPtDateTime(event.updated_utc);
-
-  return (
-    <dl className="grid gap-3 text-xs text-muted sm:grid-cols-2 lg:grid-cols-3">
-      <div>
-        <dt className="font-semibold uppercase tracking-wide text-foreground/70">Starts (PT)</dt>
-        <dd className="mt-1 text-foreground">{startLabel}</dd>
-      </div>
-      <div>
-        <dt className="font-semibold uppercase tracking-wide text-foreground/70">Ends (PT)</dt>
-        <dd className="mt-1 text-foreground">{endLabel}</dd>
-      </div>
-      {featuringLabel ? (
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-foreground/70">Featuring</dt>
-          <dd className="mt-1 text-foreground">{featuringLabel}</dd>
-        </div>
-      ) : null}
-      {hostLabel ? (
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-foreground/70">Host</dt>
-          <dd className="mt-1 text-foreground">{hostLabel}</dd>
-        </div>
-      ) : null}
-      {typeof event.place_id === "number" ? (
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-foreground/70">Place ID</dt>
-          <dd className="mt-1 text-foreground">{event.place_id}</dd>
-        </div>
-      ) : null}
-      <div>
-        <dt className="font-semibold uppercase tracking-wide text-foreground/70">Event ID</dt>
-        <dd className="mt-1 text-foreground">{event.event_id}</dd>
-      </div>
-      {createdLabel ? (
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-foreground/70">Created (PT)</dt>
-          <dd className="mt-1 text-foreground">{createdLabel}</dd>
-        </div>
-      ) : null}
-      {updatedLabel ? (
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-foreground/70">Updated (PT)</dt>
-          <dd className="mt-1 text-foreground">{updatedLabel}</dd>
-        </div>
-      ) : null}
-    </dl>
-  );
-}
-
-async function ThumbnailGrid({ event, limit = 4 }: { event: VirtualEvent; limit?: number }) {
-  const mediaIds = sortByRank(event.thumbnails ?? [])
-    .map((entry) => entry.media_id)
-    .filter((entry): entry is number => typeof entry === "number")
-    .slice(0, limit);
-
-  if (!mediaIds.length) return null;
-
-  const urlMap = await fetchThumbnailUrls(mediaIds);
-  const thumbnails = mediaIds
-    .map((mediaId) => ({ mediaId, url: urlMap.get(mediaId) }))
-    .filter((entry): entry is { mediaId: number; url: string } => typeof entry.url === "string");
-
-  if (!thumbnails.length) return null;
-
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      {thumbnails.map(({ mediaId, url }) => (
-        <div
-          key={mediaId}
-          className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border/60 bg-surface-muted"
-        >
-          <Image
-            src={url}
-            alt="Event media"
-            fill
-            sizes="(max-width: 768px) 50vw, 320px"
-            className="object-cover"
-            loading="lazy"
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function EventGuideLink({ guideSlug, eventId }: { guideSlug: string | null; eventId: string }) {
   if (!guideSlug) return null;
   return (
@@ -575,10 +475,10 @@ function EventGuideLink({ guideSlug, eventId }: { guideSlug: string | null; even
 function UpcomingEventBlock({ event }: { event: UpcomingEventView }) {
   const eventName = getEventDisplayName(event);
   const summaryNodes = event.summary_html
-    ? renderEventHtmlNodes(event.summary_html, `upcoming-summary-${event.event_id}`)
+    ? renderPageContentNodes(event.summary_html, `upcoming-summary-${event.event_id}`)
     : null;
   const detailNodes = event.details_html
-    ? renderEventHtmlNodes(event.details_html, `upcoming-details-${event.event_id}`)
+    ? renderPageContentNodes(event.details_html, `upcoming-details-${event.event_id}`)
     : null;
 
   return (
@@ -631,7 +531,7 @@ function UpcomingEventBlock({ event }: { event: UpcomingEventView }) {
 function CurrentEventCard({ event }: { event: CurrentEventView }) {
   const eventName = getEventDisplayName(event);
   const summaryNodes = event.summary_html
-    ? renderEventHtmlNodes(event.summary_html, `current-summary-${event.event_id}`)
+    ? renderPageContentNodes(event.summary_html, `current-summary-${event.event_id}`)
     : null;
   const startLabel = formatPtLongDateTime(event.start_utc);
   const endLabel = formatPtLongDateTime(event.end_utc);
@@ -819,14 +719,16 @@ export async function renderEventsPage({ slug }: { slug: string }) {
   const events = await loadEvents(page.universe_id);
   const grouped = classifyEvents(events);
   const pastEvents = grouped.past;
-  const currentEvents = await hydrateCurrent(grouped.current);
-  const upcomingEvents = await hydrateUpcoming(grouped.upcoming);
+  const [currentEvents, upcomingEvents, introHtmlRaw] = await Promise.all([
+    hydrateCurrent(grouped.current),
+    hydrateUpcoming(grouped.upcoming),
+    page.content_md ? renderMarkdown(page.content_md) : ""
+  ]);
   const firstUpcomingName = upcomingEvents[0] ? getEventNameForTitle(upcomingEvents[0]) : null;
   const dynamicTitle = buildDynamicTitle(universeName, firstUpcomingName);
   const headingTitle = normalizeText(page.title) ?? dynamicTitle;
-  const introHtmlRaw = page.content_md ? await renderMarkdown(page.content_md) : "";
   const introHtml = introHtmlRaw?.trim() ? introHtmlRaw : null;
-  const introNodes = introHtml ? renderEventHtmlNodes(introHtml, "events-intro") : null;
+  const introNodes = introHtml ? renderPageContentNodes(introHtml, "events-intro") : null;
   const universeId = page.universe_id;
   const universeLabel = page.universe?.display_name ?? page.universe?.name ?? universeName;
   const canonicalSlug = page.slug ?? slug;
@@ -992,8 +894,6 @@ export async function renderEventsPage({ slug }: { slug: string }) {
                 : `Right now, there are ${upcomingEvents.length} upcoming events for ${universeName}.`}
             </p>
           ) : null}
-
-          <ContentSlot slot={EVENTS_IN_ARTICLE_AD_SLOT} className="my-8" />
 
               {upcomingEvents.length ? (
                 <>

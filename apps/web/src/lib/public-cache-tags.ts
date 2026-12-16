@@ -442,10 +442,6 @@ export function cacheTagsForEvent(type: PublicCacheEventType, slug: string) {
   }
 }
 
-export function cacheTagsForEvents(events: PublicCacheEvent[]) {
-  return unique(events.flatMap((event) => cacheTagsForEvent(event.type, event.slug)));
-}
-
 export function serializeCacheTags(tags: string[]) {
   return unique(tags).join(",");
 }

@@ -79,10 +79,6 @@ export function shouldReadWikiCollectionDatabase(): boolean {
   return true;
 }
 
-export function wikiCollectionDatabaseRequiredCodes(): Set<string> {
-  return new Set();
-}
-
 export function requiresWikiCollectionDatabase(_code: string): boolean {
   return true;
 }

@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StatsItemDetailView, StatsPageShell } from "../../components/StatsViews";
+import { StatsItemDetailView } from "../../components/StatsItemDetailView";
+import { StatsPageShell } from "../../components/StatsViewPrimitives";
 import { getStatsItemDetail } from "@/lib/stats";
 import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 3600;
+
+// An empty list makes Next cache each item page for `revalidate` seconds the
+// first time it's requested. Without it, Next renders the page on every
+// request and sends `private, no-store`, so Cloudflare never caches it either.
+export async function generateStaticParams() {
+  return [];
+}
 
 type PageProps = {
   params: Promise<{ assetId: string }>;

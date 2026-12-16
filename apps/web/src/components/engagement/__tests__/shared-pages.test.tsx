@@ -15,7 +15,7 @@ vi.mock("@/components/QuizRunner", () => ({ QuizRunner: (props: { quizCode: stri
 }) }));
 
 // A fixture-only franchise proves new routes need configuration, not another UI.
-const otherQuiz: QuizConfig = { ...ROBLOX_QUIZZES, basePath: "/example/quizzes", title: "Example Quizzes", description: "Test your Example game knowledge.", heading: "Example quizzes", homePath: "/example", progressNamespace: "example", progress: { sessionEndpoint: "/api/example/session", progressEndpoint: "/api/example/progress" } };
+const otherQuiz: QuizConfig = { ...ROBLOX_QUIZZES, basePath: "/example/quizzes", title: "Example Quizzes", description: "Test your Example game knowledge.", heading: "Example quizzes", homePath: "/example", progressNamespace: "example", progress: { progressEndpoint: "/api/example/progress" } };
 function quizData(): QuizTemplateData {
   const questions = (level: string) => Array.from({ length: 10 }, (_, i) => ({ id: `${level}-${i}`, question: "Question", correctOptionId: "a", options: ["a", "b", "c", "d"].map(id => ({ id, text: id })) }));
   return { page: { code: "sample", title: "Sample Quiz", gameName: "Sample", description_md: "Test your knowledge." }, questions: { easy: questions("easy"), medium: questions("medium"), hard: questions("hard") } };

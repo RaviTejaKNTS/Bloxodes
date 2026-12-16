@@ -1,13 +1,12 @@
 import { finalizeCatalogMetadata } from "@/lib/catalog-metadata";
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveCatalogGameRoute } from "@/components/games/routes/catalog-route";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "@/styles/article-content.css";
-import { getCatalogPageContentByCodes, listPublishedCatalogCodes, type CatalogFaqEntry } from "@/lib/catalog";
+import { getCatalogPageContentByCodes } from "@/lib/catalog";
 import { CATALOG_DESCRIPTION, SITE_NAME, SITE_URL, resolveSeoTitle, buildAlternates } from "@/lib/seo";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
-import { splitPathToSlug } from "@/lib/static-params";
 import { buildPageContentHtml, renderPageContentNodes } from "@/lib/page-content";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
@@ -78,7 +77,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const catalog = await getCatalogPageContentByCodes([code]);
   if (!catalog) {
-    const gameRoute = await resolvePageTypeGameRoute(`/catalog/${(await params).slug.join("/")}`);
+    const gameRoute = await resolveCatalogGameRoute(`/catalog/${(await params).slug.join("/")}`);
     if (gameRoute) return gameRoute.metadata();
 
     notFound();
@@ -115,7 +114,7 @@ export default async function CatalogFallbackPage({ params }: PageProps) {
 
   const { contentHtml } = await buildCatalogContent(code);
   if (!contentHtml) {
-    const gameRoute = await resolvePageTypeGameRoute(`/catalog/${(await params).slug.join("/")}`);
+    const gameRoute = await resolveCatalogGameRoute(`/catalog/${(await params).slug.join("/")}`);
     if (gameRoute) return gameRoute.render();
 
     notFound();

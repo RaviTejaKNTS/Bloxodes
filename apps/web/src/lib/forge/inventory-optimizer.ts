@@ -1,13 +1,11 @@
 import type { Ore, Weapon, ArmorPiece } from "./data";
 import {
-    calculateTotalMultiplier,
-    calculateTraitActivations,
-    calculateWeaponOutcomes,
-    calculateArmorOutcomes,
-    aggregateOreSelections,
-    type OreSelection,
-    type WeaponOutcome,
-    type ArmorOutcome
+  calculateTotalMultiplier,
+  calculateTraitActivations,
+  calculateWeaponOutcomes,
+  calculateArmorOutcomes,
+  aggregateOreSelections,
+  type OreSelection
 } from "./calculator";
 
 export type InventoryEntry = {

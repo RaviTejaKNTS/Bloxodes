@@ -4,17 +4,18 @@ import {
   loadTheForgeCollectionDataset
 } from "@/app/(site)/wiki/collections/games/the-forge";
 import type { Ore, TraitType } from "./data";
+import {
+  parseDropChance,
+  resolveSource,
+  resolveUpdatedAt,
+  toSlug,
+  type ForgeDatasetSource
+} from "./dataset-utils";
 
 export type ForgeOreDataset = {
   ores: Ore[];
   dataLastUpdatedOn: string | null;
   source: string | null;
-};
-
-type ForgeOreSource = {
-  label?: string | null;
-  url?: string | null;
-  accessed?: string | null;
 };
 
 type ForgeOreRow = {
@@ -33,7 +34,7 @@ type ForgeOreRow = {
 type ForgeOreJson = {
   meta?: {
     updatedAt?: string | null;
-    sources?: ForgeOreSource[] | null;
+    sources?: ForgeDatasetSource[] | null;
   } | null;
   items?: ForgeOreRow[] | null;
 };
@@ -56,13 +57,6 @@ async function readOresJson(): Promise<ForgeOreJson> {
   return loadTheForgeCollectionDataset(config) as Promise<ForgeOreJson>;
 }
 
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
 function parseNumber(value: string): number | null {
   const cleaned = value.replace(/[$,]/g, "").replace(/\s+/g, "").trim();
   if (!cleaned) return null;
@@ -72,13 +66,6 @@ function parseNumber(value: string): number | null {
 
 function parseMultiplier(value: string): number | null {
   return parseNumber(value.replace(/x/i, ""));
-}
-
-function parseDropChance(value: string): number | null {
-  const cleaned = value.replace(/\s+/g, "").trim();
-  const match = cleaned.match(/^1\/(.+)$/);
-  if (!match) return null;
-  return parseNumber(match[1]);
 }
 
 function inferTraitType(trait: string): TraitType {
@@ -116,17 +103,6 @@ function normalizeRarity(value: string): Ore["rarity"] {
   return match ?? "Common";
 }
 
-function resolveSource(sources: ForgeOreSource[] | null | undefined): string | null {
-  if (!sources || sources.length === 0) return null;
-  const primary = sources.find((source) => (source.label ?? "").toLowerCase() === "source" && source.url);
-  return primary?.url ?? sources.find((source) => source.url)?.url ?? null;
-}
-
-function resolveUpdatedAt(sources: ForgeOreSource[] | null | undefined, updatedAt?: string | null): string | null {
-  if (updatedAt) return updatedAt;
-  return sources?.find((source) => source.accessed)?.accessed ?? null;
-}
-
 export async function loadForgeOreDataset(): Promise<ForgeOreDataset> {
   const json = await readOresJson();
   const items = unwrapDatasetItems<ForgeOreRow>(json);
@@ -149,7 +125,7 @@ export async function loadForgeOreDataset(): Promise<ForgeOreDataset> {
     const trait = row.trait?.trim() ?? "";
     const hasTrait = Boolean(trait && trait.toLowerCase() !== "none");
 
-    const dropChanceRatio = parseDropChance(dropChance) ?? 0;
+    const dropChanceRatio = parseDropChance(dropChance, parseNumber) ?? 0;
     const parsedMultiplier = parseMultiplier(multiplier) ?? 0;
     const sellPrice = parseNumber(price);
 

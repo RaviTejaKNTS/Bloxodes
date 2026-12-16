@@ -1,4 +1,3 @@
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogSelectNav } from "@/components/CatalogSelectNav";
 import { processHtmlLinks } from "@/lib/link-utils";
@@ -789,26 +788,6 @@ export function prepareGameCollectionDocument(
   return buildGameDatasetPreparedCollection(config, parseGameCollectionDatasetDocument(document));
 }
 
-export function buildGameCollectionSidebarSections(
-  config: GameCollectionRenderConfig,
-  dataset: GameCollectionDataset
-): Array<{ id: string; label: string; count: number }> {
-  const prepared = buildGameDatasetPreparedCollection(config, dataset);
-  return prepared.groupedSections.map((section) => ({
-    id: section.id,
-    label: section.label,
-    count: section.items.length
-  }));
-}
-
-export function getGameCollectionPageCount(config: GameCollectionRenderConfig, dataset: GameCollectionDataset) {
-  return buildGameDatasetPreparedCollection(config, dataset).totalPages;
-}
-
-function pickFirstExistingKey(columns: string[], keys: string[]): string | null {
-  return keys.find((key) => columns.includes(key)) ?? null;
-}
-
 function resolveDataUpdatedAt(meta: GameDatasetMeta | null): string | null {
   if (!meta) return null;
   if (meta.updatedAt) return meta.updatedAt;
@@ -1105,8 +1084,6 @@ export function renderGameCollectionPage({
         {!useStream ? (<>
         {pagination.info.currentPage === 1 && introNodes ? introNodes : null}
 
-        <CatalogAdSlot />
-
         {finderEntries.length ? <CollectionItemFinder entries={finderEntries} /> : null}
 
         </>) : null}
@@ -1156,8 +1133,6 @@ export function renderGameCollectionPage({
           }
         />
         {!useStream ? (<>
-
-        <CatalogAdSlot />
 
 
         {hasDetails ? (

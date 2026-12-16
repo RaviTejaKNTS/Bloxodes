@@ -1,9 +1,6 @@
 import {
-  GAG_FUSIONS,
   GAG_MUTATIONS,
-  GAG_UI_RULES,
   GAG_VARIANTS,
-  type FusionRule,
   type Mutation,
   type Variant
 } from "./mutations";
@@ -39,61 +36,6 @@ function uniqueList(values: string[]): string[] {
 
 function resolveVariant(name: string): Variant {
   return variantMap.get(name) ?? GAG_VARIANTS[0];
-}
-
-function conflictsFor(name: string): string[] {
-  const mut = mutationMap.get(name);
-  return mut?.conflicts ?? [];
-}
-
-function stripConflicts(selected: Set<string>): Set<string> {
-  const result = new Set<string>(selected);
-  selected.forEach((name) => {
-    conflictsFor(name).forEach((conflict) => {
-      if (conflict !== name && result.has(conflict)) {
-        result.delete(conflict);
-      }
-    });
-  });
-  return result;
-}
-
-function componentsSatisfied(rule: FusionRule, selected: Set<string>): boolean {
-  const all = rule.madeFrom.every((name) => selected.has(name));
-  const alt = rule.madeFromAlt ? rule.madeFromAlt.every((name) => selected.has(name)) : false;
-  return all || alt;
-}
-
-function applyFusionUpgrades(selected: Set<string>): Set<string> {
-  if (!GAG_UI_RULES.autoUpgradeToFusion) return selected;
-  let changed = true;
-  const current = new Set(selected);
-
-  while (changed) {
-    changed = false;
-    for (const rule of GAG_FUSIONS) {
-      const hasFusion = current.has(rule.name);
-      const hasComponents = componentsSatisfied(rule, current);
-      if (!hasComponents && !hasFusion) continue;
-
-      if (hasFusion && GAG_UI_RULES.whenFusionSelectedRemoveComponents) {
-        rule.madeFrom.forEach((name) => current.delete(name));
-        rule.madeFromAlt?.forEach((name) => current.delete(name));
-        continue;
-      }
-
-      if (hasComponents && !hasFusion) {
-        current.add(rule.name);
-        if (GAG_UI_RULES.whenFusionSelectedRemoveComponents) {
-          rule.madeFrom.forEach((name) => current.delete(name));
-          rule.madeFromAlt?.forEach((name) => current.delete(name));
-        }
-        changed = true;
-      }
-    }
-  }
-
-  return current;
 }
 
 export function normalizeMutations(selectedNames: string[]): { names: string[] } {

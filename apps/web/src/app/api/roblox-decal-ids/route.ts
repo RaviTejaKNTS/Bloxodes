@@ -8,6 +8,7 @@ import { normalizeCategorySlug } from "@/lib/decal-id-categories";
 import { normalizeSearchQuery, normalizeSortKey } from "@/lib/decal-ids-search";
 import { getDecalGameIdPage, type DecalGameDatasetPreset } from "@/lib/game-specific-id-pages";
 import { DECAL_IDS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
+import { buildLoosePattern } from "@/lib/search-pattern";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,12 +17,6 @@ const PAGE_SIZE = DECAL_IDS_PAGE_SIZE;
 const DECAL_SOURCE_TABLE = "roblox_decal_ids";
 const BASE_SELECT_FIELDS =
   "asset_id, texture_id, name, description, creator_id, creator_type, creator_name, creator_verified, roblox_created_at, roblox_updated_at, is_public_domain, is_for_sale, price_in_robux, sales, purchasable, vote_count, upvote_percent, thumbnail_url, thumbnail_state, thumbnail_checked_at, source, first_seen_at, last_seen_at, verified_at, popularity_score, categories, primary_category, curated_score, curated_rank, curated_tier, curated_reason";
-
-function buildLoosePattern(value: string): string {
-  const cleaned = value.replace(/[%_]/g, " ").trim();
-  const pattern = cleaned.replace(/[^a-z0-9]+/gi, "%").replace(/%{2,}/g, "%");
-  return `%${pattern}%`;
-}
 
 function normalizePage(value: string | null): number {
   const parsed = Number(value);

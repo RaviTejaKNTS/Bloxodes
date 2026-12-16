@@ -3,7 +3,6 @@ import { catalogTitleCount } from "@/lib/catalog-title-count";
 import { requestCache } from "@/lib/request-cache";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
 import { PagePagination } from "@/components/PagePagination";
@@ -14,8 +13,6 @@ import {
   DEFAULT_SORT,
   SORT_OPTIONS,
   buildSearchQueryString,
-  normalizeSearchQuery,
-  normalizeSortKey,
   type FreeItemsSortKey
 } from "@/lib/free-items-search";
 import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
@@ -29,8 +26,6 @@ import { FREE_ITEMS_PAGE_SIZE } from "@/lib/catalog-page-sizes";
 const PAGE_SIZE = FREE_ITEMS_PAGE_SIZE;
 
 export const FREE_ITEMS_CATALOG_CODE = "free-roblox-items";
-export const LEGACY_FREE_ITEMS_CATALOG_CODE = "roblox-free-items";
-export const FREE_ITEMS_CATALOG_CODES = [FREE_ITEMS_CATALOG_CODE, LEGACY_FREE_ITEMS_CATALOG_CODE] as const;
 export const BASE_PATH = `/catalog/${FREE_ITEMS_CATALOG_CODE}`;
 export const CANONICAL = `${SITE_URL.replace(/\/$/, "")}${BASE_PATH}`;
 
@@ -71,29 +66,6 @@ type FreeItemsPageFilters = {
   search?: string;
   sort?: "featured" | "newest" | "popular" | "updated";
 };
-
-export type SearchParamsInput =
-  | Promise<Record<string, string | string[] | undefined>>
-  | Record<string, string | string[] | undefined>
-  | undefined;
-
-export type FreeItemsResolvedSearch = {
-  search: string;
-  sort: FreeItemsSortKey;
-};
-
-function firstSearchParam(value: string | string[] | undefined): string | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
-
-export async function resolveFreeItemsSearch(searchParams: SearchParamsInput): Promise<FreeItemsResolvedSearch> {
-  const params = searchParams ? await searchParams : {};
-  return {
-    search: normalizeSearchQuery(firstSearchParam(params.q)),
-    sort: normalizeSortKey(firstSearchParam(params.sort))
-  };
-}
 
 function normalizeKey(value: string): string {
   return value
@@ -335,77 +307,6 @@ export function buildFreeItemsItemListSchema({
   });
 }
 
-export function buildSimpleItemListSchema({
-  title,
-  description,
-  url,
-  items,
-  itemType = "Thing"
-}: {
-  title: string;
-  description: string;
-  url: string;
-  items: Array<{ name: string; url: string }>;
-  itemType?: string;
-}) {
-  const itemListElement = items.map((item, index) => ({
-    "@type": "ListItem",
-    position: index + 1,
-    item: {
-      "@type": itemType,
-      name: item.name,
-      url: item.url
-    }
-  }));
-
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    name: title,
-    description,
-    url,
-    numberOfItems: items.length,
-    itemListElement
-  });
-}
-
-export function buildCategoryCards(categories: CategoryOption[]) {
-  if (!categories.length) {
-    return (
-      <div className="rounded-lg border border-dashed border-border/60 bg-surface/60 p-8 text-center text-muted">
-        No categories are available yet. Check back soon.
-      </div>
-    );
-  }
-
-  return (
-    <div className="catalog-navigation-grid">
-      {categories.map((category) => (
-        <Link
-          key={category.slug}
-          href={buildFreeItemCategoryPath(category.slug)}
-          className="group block h-full"
-        >
-          <article className="relative h-full overflow-hidden rounded-lg border border-border/70 bg-surface p-5 transition hover:border-accent/55">
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(255,255,255,0.3),transparent_55%)]"
-            />
-            <div className="relative space-y-3">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-muted">Category</div>
-              <h2 className="text-xl font-semibold text-foreground">{formatTaxonomyLabel(category.label)}</h2>
-              <div className="flex items-center justify-between text-sm text-muted">
-                <span>{formatItemCount(category.count)}</span>
-                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-accent/80">Explore</span>
-              </div>
-            </div>
-          </article>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 function FreeItemsFilterForm({
   basePath,
   search,
@@ -597,8 +498,6 @@ export async function renderRobloxFreeItemsPage({
       <section id="article-body" itemProp="articleBody" className="article-content md-copy-scope copy-with-sidebar-space catalog-stream journey-content-stream journey-content-stream--catalog-items">
         {introNodes && showHero ? introNodes : null}
 
-        <CatalogAdSlot />
-
         <FreeItemsNav active={navActive ?? categorySlug ?? "all"} categories={navCategories} />
 
         {subcategories?.length && categorySlug ? (
@@ -659,8 +558,6 @@ export async function renderRobloxFreeItemsPage({
             }
           />
         </Suspense>
-
-        <CatalogAdSlot />
 
         {showHero && hasDetails ? (
           <>

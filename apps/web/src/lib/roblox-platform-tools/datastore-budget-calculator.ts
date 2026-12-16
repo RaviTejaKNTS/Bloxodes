@@ -1,5 +1,4 @@
 export const DATASTORE_LIMITS_VERIFIED_DATE = "2026-08-31";
-export const DEFAULT_SAFETY_PERCENT = 80;
 
 export type DataStoreBucket =
   | "standardRead" | "standardWrite" | "standardList" | "standardRemove"

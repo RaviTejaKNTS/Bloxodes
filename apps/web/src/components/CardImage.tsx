@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRobloxImage } from "@/hooks/use-roblox-image";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_FALLBACK = "/Bloxodes.png";
@@ -21,6 +21,8 @@ type CardImageProps = {
   priority?: boolean;
   /** Image used when src is missing or fails to load. */
   fallback?: string;
+  /** Widest the image is drawn, in device pixels. Small slots get a smaller Roblox file. */
+  maxWidth?: number;
   className?: string;
 };
 
@@ -29,25 +31,20 @@ type CardImageProps = {
  * `unoptimized: true`, so a plain <img> behaves identically while letting us
  * fall back to the site OG image when a remote thumbnail 404s.
  */
-export function CardImage({ src, alt, priority, fallback = DEFAULT_FALLBACK, className }: CardImageProps) {
-  const resolved = resolveSrc(src) ?? fallback;
-  const [current, setCurrent] = useState(resolved);
-
-  useEffect(() => {
-    setCurrent(resolveSrc(src) ?? fallback);
-  }, [src, fallback]);
+export function CardImage({ src, alt, priority, fallback = DEFAULT_FALLBACK, maxWidth, className }: CardImageProps) {
+  const image = useRobloxImage(resolveSrc(src), maxWidth);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={current}
+      ref={image.imageRef}
+      src={image.src ?? fallback}
       alt={alt}
       loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       className={cn("h-full w-full object-cover", className)}
-      onError={() => {
-        if (current !== fallback) setCurrent(fallback);
-      }}
+      onError={image.onError}
     />
   );
 }

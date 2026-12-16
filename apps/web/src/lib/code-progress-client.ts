@@ -1,58 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useClientSession, type ClientSession } from "@/lib/auth/client-session";
+import { fetchAccountProgress } from "@/lib/progress-account-client";
 
-type CodeSessionState = {
-  status: "loading" | "ready";
-  userId: string | null;
-};
-
-const SESSION_ENDPOINT = "/api/codes/session";
 const PROGRESS_ENDPOINT = "/api/codes/progress";
 const PROGRESS_OWNER_KEY = "code-progress-account-owner";
 
-let sessionState: CodeSessionState = { status: "loading", userId: null };
-let sessionPromise: Promise<void> | null = null;
-const sessionListeners = new Set<(state: CodeSessionState) => void>();
-let sessionCheckedAt = 0;
-
 const MAX_USED_CODES = 1000;
-
-function notifySession() {
-  sessionListeners.forEach((listener) => listener(sessionState));
-}
-
-async function fetchSession(force = false) {
-  if (sessionPromise) return sessionPromise;
-  const now = Date.now();
-  if (!force && sessionState.status === "ready" && now - sessionCheckedAt < 15000) {
-    return Promise.resolve();
-  }
-
-  const keepReady = sessionState.status === "ready";
-  if (!keepReady) {
-    sessionState = { ...sessionState, status: "loading" };
-    notifySession();
-  }
-
-  sessionPromise = (async () => {
-    try {
-      const res = await fetch(SESSION_ENDPOINT, { credentials: "include" });
-      const payload = await res.json().catch(() => ({}));
-      const userId = typeof payload?.userId === "string" ? payload.userId : null;
-      sessionState = { status: "ready", userId };
-      sessionCheckedAt = Date.now();
-    } catch {
-      sessionState = { status: "ready", userId: null };
-      sessionCheckedAt = Date.now();
-    } finally {
-      sessionPromise = null;
-      notifySession();
-    }
-  })();
-
-  return sessionPromise;
-}
 
 function normalizeUsedCodes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -71,19 +25,8 @@ function normalizeUsedCodes(raw: unknown): string[] {
   return result;
 }
 
-export function useCodeProgressSession(): CodeSessionState {
-  const [state, setState] = useState(sessionState);
-
-  useEffect(() => {
-    sessionListeners.add(setState);
-    void fetchSession(true);
-
-    return () => {
-      sessionListeners.delete(setState);
-    };
-  }, []);
-
-  return state;
+export function useCodeProgressSession(): ClientSession {
+  return useClientSession();
 }
 
 export function getCodeProgressStorageKey(gameSlug: string) {
@@ -99,20 +42,29 @@ function getCodeProgressMigrationStorageKey(userId: string, gameSlug: string) {
   return `code-progress-migrated:${userId.trim()}:${gameSlug.trim().toLowerCase()}`;
 }
 
-export function canMigrateLocalCodeProgress(userId: string): boolean {
+function ownerKey(gameSlug: string) {
+  return `${PROGRESS_OWNER_KEY}:${gameSlug.trim().toLowerCase()}`;
+}
+
+function readOwner(gameSlug: string) {
+  // Older versions used one owner for every game. Leave it intact for unmigrated games.
+  return window.localStorage.getItem(ownerKey(gameSlug)) ?? window.localStorage.getItem(PROGRESS_OWNER_KEY);
+}
+
+export function canMigrateLocalCodeProgress(userId: string, gameSlug: string): boolean {
   if (typeof window === "undefined") return false;
   try {
-    const owner = window.localStorage.getItem(PROGRESS_OWNER_KEY);
+    const owner = readOwner(gameSlug);
     return !owner || owner === userId;
   } catch {
     return false;
   }
 }
 
-export function claimLocalCodeProgressOwner(userId: string) {
+export function claimLocalCodeProgressOwner(userId: string, gameSlug: string) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PROGRESS_OWNER_KEY, userId);
+    window.localStorage.setItem(ownerKey(gameSlug), userId);
   } catch {
     // ignore storage errors
   }
@@ -121,7 +73,7 @@ export function claimLocalCodeProgressOwner(userId: string) {
 export function prepareAnonymousCodeProgress(gameSlug: string) {
   if (typeof window === "undefined") return;
   try {
-    const owner = window.localStorage.getItem(PROGRESS_OWNER_KEY);
+    const owner = readOwner(gameSlug);
     if (owner) {
       window.localStorage.removeItem(getCodeProgressMigrationStorageKey(owner, gameSlug));
     }
@@ -179,31 +131,32 @@ export function writeLocalCodeProgress(gameSlug: string, gameName: string, usedC
   }
 }
 
-export async function loadAccountCodeProgress(gameSlug: string): Promise<string[] | null> {
+/** Null when the read failed. Never treat it as empty progress. */
+export async function loadAccountCodeProgress(gameSlug: string, userId: string): Promise<string[] | null> {
   const trimmed = gameSlug.trim();
   if (!trimmed) return null;
 
   try {
-    const res = await fetch(`${PROGRESS_ENDPOINT}?slug=${encodeURIComponent(trimmed)}`, {
-      credentials: "include"
-    });
+    const res = await fetchAccountProgress(`${PROGRESS_ENDPOINT}?slug=${encodeURIComponent(trimmed)}`, userId);
     if (!res.ok) return null;
-    const payload = await res.json().catch(() => ({}));
-    return normalizeUsedCodes(payload?.usedCodes);
+    const payload = await res.json();
+    return Array.isArray(payload?.usedCodes) ? normalizeUsedCodes(payload.usedCodes) : null;
   } catch {
     return null;
   }
 }
 
-export async function saveAccountCodeProgress(gameSlug: string, usedCodes: string[]): Promise<boolean> {
+export async function saveAccountCodeProgress(
+  gameSlug: string,
+  usedCodes: string[],
+  userId: string
+): Promise<boolean> {
   const trimmed = gameSlug.trim();
   if (!trimmed) return false;
 
   try {
-    const res = await fetch(PROGRESS_ENDPOINT, {
+    const res = await fetchAccountProgress(PROGRESS_ENDPOINT, userId, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({
         slug: trimmed,
         usedCodes: normalizeUsedCodes(usedCodes)
@@ -218,17 +171,16 @@ export async function saveAccountCodeProgress(gameSlug: string, usedCodes: strin
 export async function updateAccountCodeProgress(
   gameSlug: string,
   code: string,
-  used: boolean
+  used: boolean,
+  userId: string
 ): Promise<string[] | null> {
   const trimmedSlug = gameSlug.trim();
   const trimmedCode = code.trim();
   if (!trimmedSlug || !trimmedCode) return null;
 
   try {
-    const res = await fetch(PROGRESS_ENDPOINT, {
+    const res = await fetchAccountProgress(PROGRESS_ENDPOINT, userId, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({
         slug: trimmedSlug,
         code: trimmedCode,
@@ -236,8 +188,8 @@ export async function updateAccountCodeProgress(
       })
     });
     if (!res.ok) return null;
-    const payload = await res.json().catch(() => ({}));
-    return normalizeUsedCodes(payload?.usedCodes);
+    const payload = await res.json();
+    return Array.isArray(payload?.usedCodes) ? normalizeUsedCodes(payload.usedCodes) : null;
   } catch {
     return null;
   }

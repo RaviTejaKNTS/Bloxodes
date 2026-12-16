@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 import type { ArmorPiece, Ore, Weapon } from "@/lib/forge/data";
-import { optimizeInventory, type InventoryEntry, type ItemSuggestion, type OptimizationGoal } from "@/lib/forge/inventory-optimizer";
+import { optimizeInventory, type InventoryEntry, type OptimizationGoal } from "@/lib/forge/inventory-optimizer";
 
 export function ForgeInventoryOptimizerClient({
     ores,

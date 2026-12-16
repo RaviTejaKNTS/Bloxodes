@@ -26,7 +26,7 @@ export function RobloxGameCard({ data }: { data: RobloxGameCardBlockData }) {
     >
       <div className="flex items-center gap-4 p-3 sm:gap-5 sm:p-4">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-surface-muted sm:h-24 sm:w-24">
-          <CardImage src={data.image} alt={`${data.name} Roblox game icon`} className="aspect-square" />
+          <CardImage src={data.image} alt={`${data.name} Roblox game icon`} maxWidth={192} className="aspect-square" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <h3 className="m-0 truncate text-lg font-bold leading-tight text-foreground sm:text-xl">{data.name}</h3>

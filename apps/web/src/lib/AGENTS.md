@@ -22,8 +22,9 @@ The shared schema is applied in managed development and production. Roblox keeps
 - `catalog.ts`, `tools.ts`, and `wiki.ts`: Supabase-backed content helpers, related-content aggregators, and index readers.
 - `shared-game-reader.ts`, `game-registry.ts` and `game-extra-pages.ts` own shared published content reads. Use stored canonical paths. GTA maps and Minecraft calculators keep their own adapters.
 - `wiki-collections.ts`: shared Roblox collection page/list reads, including the explicit `database` or `collectible` page type and compatibility fallbacks for older schemas.
-- `collection-checklist-progress-client.ts` and `wiki-collection-progress.ts`: shared local-first/account-synced checklist progress behavior for collection pages. Non-Roblox games use the same client renderer with `/api/games/[namespace]/collections/progress`.
+- `collection-checklist-progress-client.ts` and `wiki-collection-progress.ts`: shared local-first/account-synced checklist progress behavior for collection pages. Check the browser copy’s owner before merging ticks into an account. Non-Roblox games use the same client renderer with `/api/games/[namespace]/collections/progress`.
 - `seo.ts`, `site-config.ts`, `sitemap.ts`, `content-dates.ts`, `updated-label.ts`: metadata, canonical URLs, sitemap shaping, and freshness labels.
+- `auth/client-session.ts`: public components share one session request. Other tabs signal changes through browser storage. Always verify the session on the server before a write.
 - `auth/*`: session cookies, Roblox OAuth helpers, navigation safety, and current-user lookup.
 - `auth/extension-session.ts`: validated Chromium identity callback handling and short-lived, redirect-bound extension login handoffs.
 - `security/*`: request origin checks, IP extraction, CSP, and rate limiting.

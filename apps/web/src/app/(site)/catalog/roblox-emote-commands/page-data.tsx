@@ -1,4 +1,3 @@
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
@@ -6,7 +5,7 @@ import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import type { RobloxEmoteCommand } from "@/lib/roblox-emote-commands";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 import { CommandCards } from "./CommandCards";
 
 export const CATALOG_CODE = "roblox-emote-commands";
@@ -15,13 +14,6 @@ export const CANONICAL = `${SITE_URL.replace(/\/$/, "")}${BASE_PATH}`;
 export const FALLBACK_TITLE = "Roblox Emote Commands";
 export const FALLBACK_DESCRIPTION =
   "Copy Roblox emote commands for waving, pointing, cheering, laughing, and dancing. Learn how to enter /e commands and why they may not work.";
-
-function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, "\\u003c")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
-}
 
 function buildCommandItemListSchema(
   title: string,
@@ -132,11 +124,9 @@ export function renderEmoteCommandsPage({
           </p>
         )}
 
-        <CatalogAdSlot />
         {descriptionNodes.length ? descriptionNodes : null}
         {howNodes}
         {faqNodes.length ? <ContentFaq items={faqNodes} title="Roblox Emote Commands FAQ" /> : null}
-        <CatalogAdSlot />
       </section>
 
       {contentHtml?.id ? <CommentsSection entityType="catalog" entityId={contentHtml.id} /> : null}

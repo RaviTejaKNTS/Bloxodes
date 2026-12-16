@@ -3,6 +3,7 @@ import Link from "next/link";
 import { KeyRound, LogIn, MessageCircle, SquareCheckBig, Trophy, UserCircle } from "lucide-react";
 import { getCurrentAppUser } from "@/lib/auth/app-session";
 import { sanitizeNextPath } from "@/lib/auth/navigation";
+import { SignedOutNotice } from "./SignedOutNotice";
 import { signOut } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
 
   return (
     <div className="max-w-4xl space-y-9">
+      {!appUser && successMessage === "Signed out." ? <SignedOutNotice /> : null}
       <section className="space-y-6">
         <header className="space-y-4">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted">Roblox Login</p>

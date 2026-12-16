@@ -1,35 +1,27 @@
 import { activeCodeLabel, normalizeActiveCodeTitle, codePageLastChecked, robloxCodePageDescription } from "@/lib/code-page-seo";
-import { resolvePageTypeGameRoute } from "@/lib/page-type-game-route";
+import { resolveCodeGameRoute } from "@/components/games/routes/code-route";
 import { PageSidebar } from "@/components/PageSidebar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import { FiClock } from "react-icons/fi";
 import { FaFacebook, FaTelegramPlane, FaTwitch, FaUsers, FaYoutube, FaDiscord } from "react-icons/fa";
 import { RiTwitterXLine } from "react-icons/ri";
 import { SiGooglechrome, SiGuilded, SiRoblox } from "react-icons/si";
-import { formatDistanceToNow } from "date-fns";
 import "@/styles/article-content.css";
 import { renderMarkdown, markdownToPlainText } from "@/lib/markdown";
-import { processHtmlLinks } from "@/lib/link-utils";
-import { renderHtmlAsReactNodes } from "@/lib/html-to-react";
 import { logger } from "@/lib/logger";
 import { ActiveCodes } from "@/components/ActiveCodes";
 import { ExpiredCodes } from "@/components/ExpiredCodes";
 import { SocialShare } from "@/components/SocialShare";
-import { ContentSlot } from "@/components/ContentSlot";
 import { GameDiscoverySidebar } from "@/components/game-sidebar/GameDiscoverySidebar";
 import { MoreCodes } from "@/components/more-content";
 import { CodeBlockEnhancer } from "@/components/CodeBlockEnhancer";
 import { monthYear } from "@/lib/date";
 import { sortCodesByFirstSeenDesc } from "@/lib/code-utils";
-import {
-  getCodePageBySlug,
-  listCodePagesWithActiveCounts,
-} from "@/lib/db";
-import type { Code, CodePageWithCounts } from "@/lib/db";
+import { getCodePageBySlug } from "@/lib/db";
+import type { Code } from "@/lib/db";
 import {
   SITE_NAME,
   SITE_URL,
@@ -42,69 +34,14 @@ import { keepLiveCodePageLinks } from "@/lib/code-page-interlinks-live";
 import { extractHowToSteps } from "@/lib/how-to";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { resolveModifiedAt, resolvePublishedAt } from "@/lib/content-dates";
+import { renderPageContentNodes } from "@/lib/page-content";
 
 export const revalidate = 3600;
-
-const CODES_IN_ARTICLE_AD_SLOT = "6147197177";
 
 export type Params = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
   return [];
-}
-
-interface FaqEntry {
-  question: string;
-  answer: string;
-}
-
-function renderProcessedHtmlNodes(html: string, keyPrefix: string): ReactNode[] {
-  return renderHtmlAsReactNodes(processHtmlLinks(html).__html, { keyPrefix });
-}
-
-function extractFaqEntries(markdown?: string | null): FaqEntry[] {
-  if (!markdown) return [];
-
-  const lines = markdown.split(/\r?\n/);
-  const entries: FaqEntry[] = [];
-  let currentQuestion: string | null = null;
-  let answerLines: string[] = [];
-
-  function pushCurrent() {
-    if (!currentQuestion) return;
-    const question = markdownToPlainText(currentQuestion).trim();
-    const answer = markdownToPlainText(answerLines.join("\n")).trim();
-    if (question && answer) {
-      entries.push({ question, answer });
-    }
-    currentQuestion = null;
-    answerLines = [];
-  }
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-    const headingMatch = line.match(/^##\s+(.+)$/);
-    if (headingMatch) {
-      pushCurrent();
-      currentQuestion = headingMatch[1].trim();
-      continue;
-    }
-
-    if (!currentQuestion) {
-      continue;
-    }
-
-    if (/^#\s+/.test(line)) {
-      pushCurrent();
-      continue;
-    }
-
-    answerLines.push(rawLine);
-  }
-
-  pushCurrent();
-
-  return entries.slice(0, 8);
 }
 
 /**
@@ -143,16 +80,6 @@ function normalizeUrl(value?: string | null): string | null {
   return isValidUrl(trimmed) ? trimmed : null;
 }
 
-function summarize(text: string | null | undefined, fallback: string): string {
-  if (!text) return fallback;
-  const plain = markdownToPlainText(text).trim();
-  if (!plain) return fallback;
-  if (plain.length <= 160) return plain;
-  const slice = plain.slice(0, 157);
-  const lastSpace = slice.lastIndexOf(" ");
-  return `${lastSpace > 120 ? slice.slice(0, lastSpace) : slice}…`;
-}
-
 function normalizeLinkForDedup(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -169,51 +96,6 @@ function normalizeLinkForDedup(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-function normalizeCategory(value?: string | null): string | null {
-  if (!value) return null;
-  const trimmed = value.trim().toLowerCase();
-  return trimmed || null;
-}
-
-function pickSuggestedCodes(
-  allGames: CodePageWithCounts[],
-  currentGameId: string,
-  genreL1: string | null,
-  genreL2: string | null
-): CodePageWithCounts[] {
-  const pool = allGames.filter((g) => g.id !== currentGameId);
-  const sorted = [...pool].sort((a, b) => {
-    const aDate = a.content_updated_at || a.updated_at || a.created_at;
-    const bDate = b.content_updated_at || b.updated_at || b.created_at;
-    const aTime = aDate ? new Date(aDate).getTime() : 0;
-    const bTime = bDate ? new Date(bDate).getTime() : 0;
-    return bTime - aTime;
-  });
-
-  const result: CodePageWithCounts[] = [];
-  const seen = new Set<string>();
-  const add = (items: CodePageWithCounts[]) => {
-    for (const item of items) {
-      if (seen.has(item.id)) continue;
-      result.push(item);
-      seen.add(item.id);
-      if (result.length >= 3) break;
-    }
-  };
-
-  if (genreL2) {
-    add(sorted.filter((g) => normalizeCategory((g as any).genre_l2 ?? null) === genreL2));
-  }
-  if (result.length < 3 && genreL1) {
-    add(sorted.filter((g) => normalizeCategory((g as any).genre_l1 ?? null) === genreL1));
-  }
-  if (result.length < 3) {
-    add(sorted);
-  }
-
-  return result.slice(0, 3);
 }
 
 type UniverseSocialLink = {
@@ -334,7 +216,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const game = await getCodePageBySlug(slug);
 
   if (!game || !game.is_published) {
-    const gameRoute = await resolvePageTypeGameRoute(`/codes/${(await params).slug}`);
+    const gameRoute = await resolveCodeGameRoute(`/codes/${(await params).slug}`);
     if (gameRoute) return gameRoute.metadata();
 
     notFound();
@@ -404,7 +286,7 @@ export default async function GamePage({ params }: Params) {
   const result = await fetchGameData(slug);
 
   if (result.error === 'NOT_FOUND') {
-    const gameRoute = await resolvePageTypeGameRoute(`/codes/${(await params).slug}`);
+    const gameRoute = await resolveCodeGameRoute(`/codes/${(await params).slug}`);
     if (gameRoute) return gameRoute.render();
 
     notFound();
@@ -467,10 +349,6 @@ export default async function GamePage({ params }: Params) {
   });
 
   const lastChecked = codePageLastChecked(codes, game.updated_at) ?? lastContentUpdate;
-  const allCodePages = await listCodePagesWithActiveCounts();
-  const currentGenreL2 = normalizeCategory(universe?.genre_l2 ?? (game as any).genre_l2 ?? null);
-  const currentGenreL1 = normalizeCategory(universe?.genre_l1 ?? (game as any).genre_l1 ?? null);
-  const suggestedCodes = pickSuggestedCodes(allCodePages, game.id, currentGenreL1, currentGenreL2);
 
   const lastCheckedDate = new Date(lastChecked);
   const lastCheckedDatePart = lastCheckedDate.toLocaleDateString("en-US", {
@@ -529,11 +407,6 @@ export default async function GamePage({ params }: Params) {
     })
     .filter((link): link is SocialLinkButton => Boolean(link));
 
-  const robloxSocialButtons: SocialLinkButton[] = [
-    ...(creatorProfileLink ? [creatorProfileLink] : []),
-    ...normalizedUniverseSocialLinks
-  ];
-
   const fallbackSocialLinks: SocialLinkButton[] = [
     linkMap.community_link
       ? { key: "community", url: linkMap.community_link, label: "Community", Icon: FaUsers }
@@ -587,12 +460,12 @@ export default async function GamePage({ params }: Params) {
     findCodesMarkdown ? renderMarkdown(findCodesMarkdown) : ""
   ]);
   const hasSupplemental = Boolean(troubleshootHtml || rewardsHtml);
-  const introNodes = introHtml ? renderProcessedHtmlNodes(introHtml, "codes-intro") : null;
-  const redeemNodes = redeemHtml ? renderProcessedHtmlNodes(redeemHtml, "codes-redeem") : null;
-  const interlinkNodes = interlinkHtml ? renderProcessedHtmlNodes(interlinkHtml, "codes-interlink") : null;
-  const troubleshootNodes = troubleshootHtml ? renderProcessedHtmlNodes(troubleshootHtml, "codes-troubleshoot") : null;
-  const rewardsNodes = rewardsHtml ? renderProcessedHtmlNodes(rewardsHtml, "codes-rewards") : null;
-  const findCodesNodes = findCodesHtml ? renderProcessedHtmlNodes(findCodesHtml, "codes-find-codes") : null;
+  const introNodes = introHtml ? renderPageContentNodes(introHtml, "codes-intro") : null;
+  const redeemNodes = redeemHtml ? renderPageContentNodes(redeemHtml, "codes-redeem") : null;
+  const interlinkNodes = interlinkHtml ? renderPageContentNodes(interlinkHtml, "codes-interlink") : null;
+  const troubleshootNodes = troubleshootHtml ? renderPageContentNodes(troubleshootHtml, "codes-troubleshoot") : null;
+  const rewardsNodes = rewardsHtml ? renderPageContentNodes(rewardsHtml, "codes-rewards") : null;
+  const findCodesNodes = findCodesHtml ? renderPageContentNodes(findCodesHtml, "codes-find-codes") : null;
 
   const canonicalUrl = `${SITE_URL}/codes/${game.slug}`;
   const coverImage = game.cover_image?.startsWith("http")
@@ -600,17 +473,14 @@ export default async function GamePage({ params }: Params) {
     : game.cover_image
       ? `${SITE_URL.replace(/\/$/, "")}/${game.cover_image.replace(/^\//, "")}`
       : `${SITE_URL}/Bloxodes.png`;
-  const metaDescription = robloxCodePageDescription(game, codes);
   const publishedAt = resolvePublishedAt(game) ?? game.created_at;
   const publishedIso = new Date(publishedAt).toISOString();
   const updatedIso = new Date(lastContentUpdate).toISOString();
-  const siteBaseUrl = SITE_URL.replace(/\/$/, "");
   const breadcrumbs = [
     { name: "Home", url: SITE_URL },
     { name: "Codes", url: `${SITE_URL.replace(/\/$/, "")}/codes` },
     { name: game.name ?? "Roblox", url: canonicalUrl }
   ];
-  const breadcrumbData = JSON.stringify(breadcrumbJsonLd(breadcrumbs));
   const breadcrumbNavItems = [
     { label: "Home", href: "/" },
     { label: "Codes", href: "/codes" },
@@ -698,13 +568,8 @@ export default async function GamePage({ params }: Params) {
           />
         </div>
 
-        <ContentSlot slot={CODES_IN_ARTICLE_AD_SLOT} className="mb-8" />
-
         {redeemNodes ? (
-          <>
-            {redeemNodes}
-            <ContentSlot slot={CODES_IN_ARTICLE_AD_SLOT} className="mb-8" />
-          </>
+          redeemNodes
         ) : null}
         {interlinkNodes ? (
           interlinkNodes
@@ -716,10 +581,7 @@ export default async function GamePage({ params }: Params) {
         {hasSupplemental ? (
           <>
             {troubleshootNodes ? (
-              <>
-                {troubleshootNodes}
-                <ContentSlot slot={CODES_IN_ARTICLE_AD_SLOT} className="mb-8" />
-              </>
+              troubleshootNodes
             ) : null}
 
             {rewardsNodes ? (
@@ -884,15 +746,6 @@ export default async function GamePage({ params }: Params) {
             title={`${game.name} Codes (${monthYear()})`}
             analytics={{ contentType: "code_page", itemId: game.slug }}
           />
-          <ContentSlot
-            slot="4767824441"
-            className="w-full"
-            adLayout={null}
-            adFormat="auto"
-            fullWidthResponsive
-            minHeight="clamp(280px, 40vw, 600px)"
-          />
-
           <GameDiscoverySidebar universeId={universeId} universeName={universeLabel} currentType="codes" />
         </PageSidebar>
       </div>

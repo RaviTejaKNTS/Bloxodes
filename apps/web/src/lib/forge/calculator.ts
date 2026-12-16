@@ -574,10 +574,6 @@ export function calculateArmorOutcomes(
   return { pieceProbabilities, armor };
 }
 
-export function clampTotalCount(totalCount: number): number {
-  return totalCount;
-}
-
 export function getOreComposition(usages: OreUsage[]): Array<{ ore: Ore; share: number; count: number }> {
   return usages
     .map(({ ore, share, count }) => ({ ore, share, count }))

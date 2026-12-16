@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import "@/styles/ads-checklists.css";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { SITE_NAME, SITE_URL, serializeJsonLd } from "@/lib/seo";
 import { ChecklistCard } from "@/components/ChecklistCard";
 import { ChecklistRelatedList, type ChecklistRelatedLink } from "@/components/checklists/ChecklistRelatedList";
 import { PageSidebar } from "@/components/PageSidebar";
@@ -112,7 +112,7 @@ export function ChecklistIndexPage({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: serializeJsonLd({
               "@context": "https://schema.org",
               "@type": "CollectionPage",
               name: currentPage === 1 ? config.title : `${config.title} - Page ${currentPage}`,
@@ -130,7 +130,7 @@ export function ChecklistIndexPage({
                   url: `${SITE_URL}${card.href}`
                 }))
               }
-            }).replace(/</g, "\\u003c")
+            })
           }}
         />
       </article>

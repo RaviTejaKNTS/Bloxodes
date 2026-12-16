@@ -82,6 +82,7 @@ Shared comments resolve their exact published canonical paths. Search returns sh
 
 ## Mutation Safety
 
+- Web progress clients send the account on screen with `fetchAccountProgress`. Call `rejectOtherAccount` after verifying the session and before accessing progress. Only the session identifies the account to read or update.
 - Keep trusted-origin checks for browser-originated writes.
 - Preserve rate limits on comment or auth-related endpoints unless there is a clear reason to adjust them.
 - Prefer shared normalization helpers over bespoke parsing inside each route.

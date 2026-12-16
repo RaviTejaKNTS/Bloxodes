@@ -20,16 +20,3 @@ export function getGtaMapRouteForWikiSlug(wikiSlug: string): string | null {
   );
   return definition?.route ?? null;
 }
-
-export function getGtaMapRoutesForWikiSlug(wikiSlug: string): string[] {
-  const paths = new Set<string>();
-  const direct = getGtaMapRouteForWikiSlug(wikiSlug);
-  if (direct) paths.add(direct);
-  for (const definition of GTA_INTERACTIVE_MAPS) {
-    if (definition.layers.some((layer) => layer.collection?.wikiSlug === wikiSlug)
-      || definition.guideOnly.some((guide) => guide.wikiSlug === wikiSlug)) {
-      paths.add(definition.route);
-    }
-  }
-  return Array.from(paths);
-}

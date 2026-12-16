@@ -254,6 +254,10 @@ export async function POST(request: Request) {
     }
 
     const sessionUser = await getSessionUser();
+    // A draft can outlive the cookie that was active when the form was opened.
+    if (payload.expectedUserId !== undefined && payload.expectedUserId !== (sessionUser?.id ?? null)) {
+      return NextResponse.json({ error: "Your account changed. Reload the page before posting." }, { status: 409 });
+    }
     if (!sessionUser) {
       if (!guestName || guestName.length < 2 || guestName.length > MAX_GUEST_NAME_LENGTH) {
         return NextResponse.json({ error: "Please enter a valid name to comment." }, { status: 400 });

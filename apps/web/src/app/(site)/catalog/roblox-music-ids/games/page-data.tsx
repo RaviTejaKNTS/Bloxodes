@@ -1,6 +1,5 @@
 import { catalogIdTitle } from "@/lib/catalog-id-title";
 import { GameIdCard } from "../../GameIdCard";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
@@ -11,7 +10,7 @@ import {
   type MusicGameIdPage
 } from "@/lib/game-specific-id-pages";
 import { buildPageContentHtml, renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 import {
   BASE_PATH,
   buildMusicItemListSchema,
@@ -21,11 +20,6 @@ import {
 import { MusicIdsBrowser } from "../MusicIdsBrowser";
 
 export const MUSIC_GAMES_PATH = `${BASE_PATH}/games`;
-
-function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-}
-
 
 export async function buildMusicGameContentHtml(catalog: CatalogPageContent | null) {
   return buildPageContentHtml(catalog);
@@ -172,11 +166,9 @@ export function renderMusicGamePage({
         />
         {currentPage === 1 ? (
           <>
-            <CatalogAdSlot />
             {descriptionNodes}
             {howNodes}
             {faqNodes.length ? <ContentFaq items={faqNodes} title={`${baseTitle} FAQ`} /> : null}
-            <CatalogAdSlot />
           </>
         ) : null}
       </section>

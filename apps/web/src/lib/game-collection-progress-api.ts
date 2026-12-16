@@ -3,6 +3,7 @@ import { reconcileGameProgress, normalizeStoredGameProgress } from "./game-progr
 import { NextResponse } from "next/server";
 import { getSessionUser } from "./auth/session-user";
 import { supabaseAdmin } from "./supabase";
+import { rejectOtherAccount } from "./progress-account";
 import { isTrustedMutationOrigin } from "./security/request";
 import { checkRateLimit } from "./security/rate-limit";
 import { normalizeGameCollectionCode as normalizeCode, normalizeGameCollectionItemSlugs as normalizeSlugs } from "./game-collection-progress";
@@ -39,6 +40,8 @@ export function gameCollectionProgressApi(namespace: string) {
    try {
     const user = await getSessionUser();
     if (!user) return response({ error: "Unauthorized" }, 401);
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
     const rawCode = new URL(request.url).searchParams.get("code");
     const code = normalizeCode(rawCode);
     if (rawCode !== null && !code) return response({ error: "Invalid collection code." }, 400);
@@ -67,6 +70,8 @@ export function gameCollectionProgressApi(namespace: string) {
     if (!isTrustedMutationOrigin(request)) return response({ error: "Invalid request origin." }, 403);
     const user = await getSessionUser();
     if (!user) return response({ error: "Unauthorized" }, 401);
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
     if (!checkRateLimit({ key: `game-progress:${user.id}:${namespace}`, limit: 60, windowMs: 60000 }).allowed) return response({ error: "Too many requests." }, 429);
     const payload = await request.json().catch(() => null);
     const code = normalizeCode(payload?.code);

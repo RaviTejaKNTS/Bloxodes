@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import React, { type ReactNode, type FunctionComponent } from "react";
+import React, { type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -97,7 +97,7 @@ async function resolveTree(node: unknown): Promise<unknown> {
   if (Array.isArray(resolved)) return Promise.all(resolved.map((child: unknown) => resolveTree(child)));
   if (!React.isValidElement<{ children?: ReactNode }>(resolved)) return resolved;
   if (typeof resolved.type === "function") {
-    const render = resolved.type as FunctionComponent<{ children?: ReactNode }>;
+    const render = resolved.type as (props: { children?: ReactNode }) => unknown;
     return resolveTree(await render(resolved.props));
   }
   return React.cloneElement(resolved, {}, (await resolveTree(resolved.props.children)) as ReactNode);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session-user";
+import { rejectOtherAccount } from "@/lib/progress-account";
 import { isTrustedMutationOrigin } from "@/lib/security/request";
 import { supabaseAdmin } from "@/lib/supabase";
 import {
@@ -35,6 +36,8 @@ export async function GET(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return noStore({ error: "Unauthorized" }, { status: 401 });
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const code = normalizeWikiCollectionCode(new URL(request.url).searchParams.get("code"));
     if (code) {
@@ -59,6 +62,8 @@ export async function PUT(request: Request) {
 
     const user = await getSessionUser();
     if (!user) return noStore({ error: "Unauthorized" }, { status: 401 });
+    const otherAccount = rejectOtherAccount(request, user.id);
+    if (otherAccount) return otherAccount;
 
     const payload = await request.json().catch(() => ({}));
     const code = normalizeWikiCollectionCode(payload?.code);

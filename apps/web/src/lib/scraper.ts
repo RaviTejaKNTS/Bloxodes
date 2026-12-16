@@ -1,17 +1,12 @@
 import { URL } from "node:url";
 import { scrapeRobloxdenPage } from "./robloxden";
 import { scrapeBeebomPage } from "./beebom";
-import { scrapeProGameGuidesPage } from "./progameguides";
-import { scrapeDestructoidPage } from "./destructoid";
 import type { ScrapeResult, ScrapedCode, ScrapedExpiredCode } from "./scraper-types";
 import { normalizeCodeKey, stripPastedCopySuffix, stripTrailingCopyButtonText } from "./code-normalization";
 
 const SCRAPER_MAP = {
   robloxden: scrapeRobloxdenPage,
   beebom: scrapeBeebomPage,
-  // Temporarily disabled
-  // progameguides: scrapeProGameGuidesPage,
-  // destructoid: scrapeDestructoidPage,
 } as const;
 
 type Provider = keyof typeof SCRAPER_MAP;

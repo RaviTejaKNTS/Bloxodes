@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "@/styles/article-content.css";
 import { getCatalogPageContentByCodes } from "@/lib/catalog";
 import { buildPageContentHtml } from "@/lib/page-content";
-import { buildAlternates, resolveSeoTitle, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { buildAlternates, resolveSeoTitle, SITE_NAME } from "@/lib/seo";
 import { CANONICAL, loadFreeItemsPreview, loadPromoRewards, renderPromoRewardsPage } from "./page-data";
 
 export const revalidate = 21600;

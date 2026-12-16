@@ -1,11 +1,10 @@
 import { requestCache } from "@/lib/request-cache";
 import fs from "node:fs/promises";
 import { repoPath } from "@/lib/paths";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
 import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
-import { PageBreadcrumb, type PageBreadcrumbItem } from "@/components/PageBreadcrumb";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { renderPageContentNodes } from "@/lib/page-content";
@@ -94,8 +93,6 @@ export type CatalogContentHtml = {
   publishedAt?: string | null;
   updatedAt?: string | null;
 };
-
-export type BreadcrumbItem = PageBreadcrumbItem;
 
 export const loadRobloxErrorsPageData = requestCache(async function loadRobloxErrorsPageData(): Promise<RobloxErrorsDataset> {
   try {
@@ -220,11 +217,7 @@ export function renderRobloxErrorsPage({
       <section id="article-body" itemProp="articleBody" className="article-content md-copy-scope copy-with-sidebar-space catalog-stream journey-content-stream journey-content-stream--errors catalog-stream--sectioned">
         {introNodes ? introNodes : null}
 
-        <CatalogAdSlot />
-
         <ErrorsBrowser items={items} sections={ERROR_SECTIONS} />
-
-        <CatalogAdSlot />
 
         {hasDetails ? (
           <>

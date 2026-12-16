@@ -109,7 +109,6 @@ export function GrowGardenCropValueCalculatorClient({
   const [variantName, setVariantName] = useState<string>(variants[0]?.name ?? "None");
   const [tempMutation, setTempMutation] = useState<TempMutation>("default");
   const [selectedMutations, setSelectedMutations] = useState<string[]>([]);
-  const [showUnverified, setShowUnverified] = useState(false);
 
   const trackInteraction = (
     action: string,
@@ -171,8 +170,8 @@ export function GrowGardenCropValueCalculatorClient({
     () =>
       mutations
         .filter((m) => !["Wet", "Chilled", "Drenched", "Frozen"].includes(m.name))
-        .filter((m) => (showUnverified ? true : m.isVerified)),
-    [mutations, showUnverified]
+        .filter((m) => m.isVerified),
+    [mutations]
   );
 
   const calculation = useMemo(() => {

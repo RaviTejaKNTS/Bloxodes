@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { resolveContentDates } from "@/lib/content-dates";
+import { escapeXml } from "@/lib/sitemap";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -64,15 +65,6 @@ type PuzzleRow = {
 const FEED_LIMIT = 120;
 const FEED_DESCRIPTION =
   "Roblox codes, guides, stats, puzzles and events, GTA wikis, collections and completion checklists, and Minecraft wiki collections and tools from Bloxodes.";
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
 
 function toFeedItem(input: {
   title: string;

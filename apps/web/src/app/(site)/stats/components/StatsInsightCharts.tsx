@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, Scatter, ScatterChart, XAxis, YAxis, ZAxis, LabelList } from "recharts";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatCompactNumber, formatFullNumber, formatPercent } from "@/lib/stats-format";
 import {
   DAY_MS, dayTime, passPriceAxis, scatterLabels,
   type GenreScatter, type PassInsight, type SessionPoint, type UpdateMarker, type VotePoint
 } from "@/lib/stats-insights";
-import { chartTabsListClass, chartTabsTriggerClass } from "./stats-chart-styles";
+import { SessionPeriodTabs } from "./SessionPeriodTabs";
 
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ payload?: unknown }> };
 
@@ -23,17 +21,6 @@ function HoverBox({ children }: { children: ReactNode }) {
     <div className="max-w-64 rounded-md border border-border bg-surface px-3 py-2 text-xs text-foreground shadow-md">
       {children}
     </div>
-  );
-}
-
-export function InsightTip({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent className="max-w-72">{label}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }
 
@@ -100,13 +87,7 @@ export function SessionChart({ points, markers, asOf }: { points: SessionPoint[]
   const visibleMarkers = markers.filter(marker => Date.parse(marker.date) >= start && Date.parse(marker.date) < today);
   return (
     <>
-      <Tabs value={days} onValueChange={setDays} className="mb-3">
-        <TabsList aria-label="Session length period" className={chartTabsListClass}>
-          {["7", "30", "90"].map(value => (
-            <TabsTrigger key={value} value={value} className={chartTabsTriggerClass}>{value}D</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <SessionPeriodTabs days={days} onDaysChange={setDays} />
       <ChartContainer config={{ minutes: { label: "Minutes per visit", color: "rgb(var(--color-accent))" } }} className={plotClass}>
         <AreaChart data={data} margin={{ left: 0, right: 8, top: 20, bottom: 0 }}>
           <CartesianGrid vertical={false} />

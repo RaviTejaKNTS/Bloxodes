@@ -127,13 +127,15 @@ export function createGameIndexPolicyCache(load: (signal: AbortSignal) => Promis
 }
 export async function loadGameIndexPolicyRows(signal: AbortSignal): Promise<RedirectRoute[]> {
   const client = supabaseAdmin();
-  const rows: RedirectRoute[] = [];
-  for (const kind of MOVED_PAGE_KINDS) {
+  // Every kind loads at the same time, so a cold process has the policy after
+  // the slowest kind instead of after all of them in turn.
+  const byKind = await Promise.all(MOVED_PAGE_KINDS.map(async (kind) => {
+    const rows: RedirectRoute[] = [];
     const pages = await loadPublishedMovedGamePages(client, kind, signal).catch(() => {
       throw new SnapshotLoadError(`Published game pages unavailable (${kind})`);
     });
     if (signal.aborted) throw new SnapshotLoadError("Game policy timed out");
-    if (!pages.length) continue;
+    if (!pages.length) return rows;
     const published = new Map(pages.map(page => [page.canonical_path, page.id]));
     // Read every live route of this kind page by page. Filtering by a list of
     // paths put them all in the URL, and 200 long collection paths passed the
@@ -146,9 +148,9 @@ export async function loadGameIndexPolicyRows(signal: AbortSignal): Promise<Redi
       for (const route of data ?? []) {
         if (published.get(route.path) === route.page_id) rows.push({ path: route.path, status: "live", match_type: "exact", indexableGamePath: true } as RedirectRoute);
       }
-      if (!data || data.length < PAGE_SIZE) break;
+      if (!data || data.length < PAGE_SIZE) return rows;
     }
-  }
-  return rows;
+  }));
+  return byKind.flat();
 }
 export const readGameIndexPaths = createGameIndexPolicyCache(loadGameIndexPolicyRows);

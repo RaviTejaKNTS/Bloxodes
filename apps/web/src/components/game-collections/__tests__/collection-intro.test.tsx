@@ -7,7 +7,6 @@ import type { WikiCollectionPageContent } from "@/lib/wiki-collections";
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), cache: (fn: unknown) => fn }));
-vi.mock("@/components/CatalogAdSlot", () => ({ CatalogAdSlot: () => null }));
 vi.mock("@/components/CatalogSelectNav", () => ({ CatalogSelectNav: () => null }));
 vi.mock("@/components/game-collections/GameCollectionView", () => ({
   GameCollectionView: ({ beforeToolbar, afterContent }: { beforeToolbar?: ReactNode; afterContent?: ReactNode }) => <>{beforeToolbar}<p>Item roster</p>{afterContent}</>

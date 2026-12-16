@@ -2,7 +2,6 @@ export type GroupPayoutMode = "percentage" | "weight" | "fixed";
 
 export const GROUP_PAYOUT_MAX_RECIPIENTS = 100;
 export const GROUP_PAYOUT_MAX_POOL_DIGITS = 18;
-export const GROUP_PAYOUT_MAX_DECIMALS = 6;
 
 export type GroupPayoutRecipientInput = {
   name: string;

@@ -1,7 +1,5 @@
 import fs from "node:fs/promises";
 import { repoPath } from "@/lib/paths";
-import Link from "next/link";
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { MoreCatalogs } from "@/components/more-content";
 import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
@@ -212,8 +210,6 @@ export function renderRobloxColorCodesPage({
           can quickly find the one you want. If you need a preset Roblox color, this is the section to use.
         </p>
 
-        <CatalogAdSlot />
-
         <ColorCodesGrid items={items} />
 
         <h2 data-md-copy className="md-copy-node md-copy-heading md-copy-h2">Hex Color Picker (Color3)</h2>
@@ -281,8 +277,6 @@ export function renderRobloxColorCodesPage({
           With the hex picker and the <code>BrickColor</code> list on this page, you can quickly find and copy the
           color codes you need while building in Roblox.
         </p>
-
-        <CatalogAdSlot />
 
         {hasDetails ? (
           <>

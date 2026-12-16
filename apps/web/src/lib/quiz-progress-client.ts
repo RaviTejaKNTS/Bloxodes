@@ -1,3 +1,5 @@
+import { fetchAccountProgress } from "@/lib/progress-account-client";
+
 type QuizProgress = {
   code: string;
   lastScore: number | null;
@@ -11,10 +13,16 @@ export type QuizProgressState =
   | { status: "error" };
 
 const quizProgressPromises = new Map<string, Promise<QuizProgressState>>();
+let quizProgressUserId: string | null = null;
 
-export async function loadQuizProgressIndex(endpoint: string): Promise<QuizProgressState> {
+/** Every card shares one answer per endpoint. It is kept only for `userId`, the account it belongs to. */
+export async function loadQuizProgressIndex(endpoint: string, userId: string | null = null): Promise<QuizProgressState> {
+  if (quizProgressUserId !== userId) {
+    quizProgressUserId = userId;
+    quizProgressPromises.clear();
+  }
   if (!quizProgressPromises.has(endpoint)) {
-    const promise: Promise<QuizProgressState> = fetch(endpoint, { credentials: "include" })
+    const promise: Promise<QuizProgressState> = fetchAccountProgress(endpoint, userId)
       .then(async (res) => {
         if (res.status === 401) return { status: "signed-out" } as QuizProgressState;
         if (!res.ok) return { status: "error" } as QuizProgressState;
@@ -34,7 +42,7 @@ export async function loadQuizProgressIndex(endpoint: string): Promise<QuizProgr
       })
       .catch(() => ({ status: "error" }) as QuizProgressState)
       .then((state) => {
-        if (state.status === "error" && quizProgressPromises.get(endpoint) === promise) {
+        if (state.status !== "ready" && quizProgressPromises.get(endpoint) === promise) {
           quizProgressPromises.delete(endpoint);
         }
         return state;

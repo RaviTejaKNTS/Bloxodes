@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { StatsHomeView } from "./components/StatsViews";
+import { StatsHomeView } from "./components/StatsHomeView";
 import { getStatsHome } from "@/lib/stats";
 import { buildAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 

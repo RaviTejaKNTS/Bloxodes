@@ -14,7 +14,7 @@ export function UmamiAnalytics({ hostUrl, websiteId }: UmamiAnalyticsProps) {
     <Script
       id="umami-analytics"
       src={`${normalizedHost}/script.js`}
-      strategy="afterInteractive"
+      strategy="lazyOnload"
       data-website-id={websiteId}
       data-domains="bloxodes.com,www.bloxodes.com"
       data-exclude-search="true"

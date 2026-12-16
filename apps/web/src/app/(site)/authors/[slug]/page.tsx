@@ -5,11 +5,7 @@ import { AuthorSocialLinks } from "@/components/AuthorSocialLinks";
 import { ArticleCard } from "@/components/ArticleCard";
 import { HubsSidebarLayout, POPULAR_LINKS } from "@/components/hubs/HubsSidebar";
 import { authorAvatarUrl } from "@/lib/avatar";
-import {
-  getAuthorBySlug,
-  listAuthorSlugs,
-  listPublishedArticlesByAuthor
-} from "@/lib/db";
+import { getAuthorBySlug, listPublishedArticlesByAuthor } from "@/lib/db";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,

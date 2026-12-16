@@ -1,18 +1,6 @@
 import "server-only";
-export async function specializedMinecraftToolRoute(namespace: string, slug: string) {
-  if (namespace !== "minecraft") return null;
-  const adapter = await import("@/components/games/specialized/minecraft/MinecraftTool");
-  const props = { params: Promise.resolve({ tool: slug }) };
-  return { render: () => adapter.default(props), metadata: () => adapter.generateMetadata(props) };
-}
 
-export async function specializedGtaMapRoute(namespace: string, slug: string) {
-  if (namespace !== "gta") return null;
-  if (slug === "gta5") {
-    const adapter = await import("@/components/games/specialized/Gta5Map");
-    return { render: () => adapter.default(), metadata: () => adapter.generateMetadata() };
-  }
-  const adapter = await import("@/components/games/specialized/GtaMap");
-  const props = { params: Promise.resolve({ slug }) };
-  return { render: () => adapter.default(props), metadata: () => adapter.generateMetadata(props) };
-}
+// Import the single-purpose file when a route needs only one of these. Next bundles
+// the components behind both dynamic imports into any route that reaches this file.
+export { specializedMinecraftToolRoute } from "./specialized-minecraft-tool-route";
+export { specializedGtaMapRoute } from "./specialized-gta-map-route";

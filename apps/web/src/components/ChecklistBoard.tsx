@@ -12,6 +12,7 @@ import {
   useChecklistSession,
   writeLocalChecklistProgress
 } from "@/lib/checklist-progress-client";
+import { loadUntilAnswered, ProgressEdits } from "@/lib/progress-edits";
 
 type SubSection = {
   code: string;
@@ -192,10 +193,14 @@ type ChecklistBoardProps = {
  */
 export function ChecklistBoard({ slug, items }: ChecklistBoardProps) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [edits] = useState(() => new ProgressEdits());
+  useEffect(() => () => edits.detach(), [edits]);
   const session = useChecklistSession();
   const checkedRef = useRef(checked);
-  const pendingPersistRef = useRef(false);
-  const changeVersionRef = useRef(0);
+  // Whose progress is on screen: an account, null for signed out, undefined before the first answer.
+  const progressOwnerRef = useRef<string | null | undefined>(undefined);
+  // True once the owner's saved ticks are on screen. Until then ticks wait in `edits`.
+  const progressReadyRef = useRef(false);
 
   const sections = useMemo(() => buildSections(items), [items]);
   const totalLeafItems = useMemo(
@@ -203,91 +208,92 @@ export function ChecklistBoard({ slug, items }: ChecklistBoardProps) {
     [items]
   );
 
-  useEffect(() => {
-    checkedRef.current = checked;
-  }, [checked]);
+  const show = useCallback((ids: Iterable<string>) => {
+    checkedRef.current = new Set(ids);
+    setChecked(checkedRef.current);
+  }, []);
+
+  /** Saves the full list on screen. Only call it when that list includes the account's saved ticks. */
+  const saveToAccount = useCallback(
+    (userId: string) => {
+      const ids = Array.from(checkedRef.current);
+      const mark = edits.mark();
+      updateChecklistProgressCount(userId, slug, ids.length);
+      void saveAccountChecklistProgress(slug, ids, userId).then((saved) => {
+        // A read that is running now may have missed this save. Keep the ticks to put them on top of it.
+        if (saved && progressReadyRef.current) edits.confirm(mark);
+      });
+    },
+    [edits, slug]
+  );
 
   useEffect(() => {
-    pendingPersistRef.current = false;
-    changeVersionRef.current = 0;
-  }, [slug]);
+    edits.discard();
+    progressOwnerRef.current = undefined;
+    progressReadyRef.current = false;
+    if (checkedRef.current.size) show([]);
+  }, [edits, show, slug]);
 
   useEffect(() => {
+    progressReadyRef.current = false;
     if (session.status !== "ready") return;
 
-    if (pendingPersistRef.current) {
-      const ids = Array.from(checkedRef.current);
-      if (session.userId) {
-        void saveAccountChecklistProgress(slug, ids);
-        updateChecklistProgressCount(session.userId, slug, ids.length);
-      } else {
-        const merged = new Set(readLocalChecklistProgress(slug));
-        ids.forEach((id) => merged.add(id));
-        const mergedIds = Array.from(merged);
-        setChecked(new Set(mergedIds));
-        writeLocalChecklistProgress(slug, mergedIds);
+    const { userId } = session;
+    if (progressOwnerRef.current !== undefined && progressOwnerRef.current !== userId) {
+      // Another account took over. Never save the previous account's ticks to it.
+      edits.discard();
+      show([]);
+    }
+    progressOwnerRef.current = userId;
+
+    if (!userId) {
+      const ids = edits.applyTo(readLocalChecklistProgress(slug));
+      if (edits.waiting) writeLocalChecklistProgress(slug, ids);
+      edits.discard();
+      show(ids);
+      progressReadyRef.current = true;
+      return;
+    }
+
+    edits.bind(userId, `checklist:${slug}`);
+    return loadUntilAnswered(
+      () => loadAccountChecklistProgress(slug, userId),
+      (savedIds) => {
+        show(edits.applyTo(savedIds));
+        progressReadyRef.current = true;
+        if (edits.waiting) saveToAccount(userId);
+        else updateChecklistProgressCount(userId, slug, savedIds.length);
       }
-      pendingPersistRef.current = false;
-      return;
-    }
-
-    if (!session.userId) {
-      setChecked(new Set(readLocalChecklistProgress(slug)));
-      return;
-    }
-
-    let isActive = true;
-    void (async () => {
-      const loadVersion = changeVersionRef.current;
-      const ids = await loadAccountChecklistProgress(slug);
-      if (!isActive) return;
-      if (changeVersionRef.current !== loadVersion) return;
-      setChecked(new Set(ids));
-      updateChecklistProgressCount(session.userId, slug, ids.length);
-    })();
-
-    return () => {
-      isActive = false;
-    };
-  }, [session.status, session.userId, slug]);
+    );
+  }, [edits, saveToAccount, session.status, session.userId, show, slug]);
 
   const lastMilestoneRef = useRef(0);
   const milestonesInitialized = useRef(false);
 
   const toggleItem = useCallback(
     (item: ChecklistItem) => {
-      const sessionReady = session.status === "ready";
-      changeVersionRef.current += 1;
-      setChecked((prev) => {
-        const next = new Set(prev);
-        const nextChecked = !next.has(item.id);
-        if (nextChecked) {
-          next.add(item.id);
-        } else {
-          next.delete(item.id);
-        }
-        const nextIds = Array.from(next);
+      const next = new Set(checkedRef.current);
+      const nextChecked = !next.has(item.id);
+      if (nextChecked) next.add(item.id);
+      else next.delete(item.id);
+      show(next);
 
-        if (sessionReady) {
-          if (session.userId) {
-            void saveAccountChecklistProgress(slug, nextIds);
-            updateChecklistProgressCount(session.userId, slug, nextIds.length);
-          } else {
-            writeLocalChecklistProgress(slug, nextIds);
-          }
-        } else {
-          pendingPersistRef.current = true;
-        }
-        trackEvent("checklist_item_toggle", {
-          checklist_slug: slug,
-          item_id: item.id,
-          section_code: item.section_code,
-          checked: nextChecked
-        });
-        return next;
+      const owner = progressOwnerRef.current;
+      if (owner === null) {
+        // Signed-out ticks stay in this browser, so save them now even while the session is checked again.
+        writeLocalChecklistProgress(slug, Array.from(next));
+      } else {
+        edits.set(item.id, nextChecked);
+        if (owner && progressReadyRef.current) saveToAccount(owner);
+      }
+      trackEvent("checklist_item_toggle", {
+        checklist_slug: slug,
+        item_id: item.id,
+        section_code: item.section_code,
+        checked: nextChecked
       });
     },
-    [session.status, session.userId, slug]
+    [edits, saveToAccount, show, slug]
   );
 
   useEffect(() => {

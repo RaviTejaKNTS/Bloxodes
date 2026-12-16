@@ -18,7 +18,7 @@ export function PageBreadcrumb({
         {items.map((item, index) => (
           <li key={`${item.label}-${index}`} className="flex items-center gap-2">
             {item.href ? (
-              <Link href={item.href} className="font-semibold text-muted transition hover:text-accent">
+              <Link href={item.href} prefetch={false} className="font-semibold text-muted transition hover:text-accent">
                 {item.label}
               </Link>
             ) : (

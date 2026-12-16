@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatCompactNumber, formatFullNumber, formatPercent, formatDeltaPercent } from "@/lib/stats-format";
 import type { BadgeInsight, CalendarDay, Mover, StatsGameInsights } from "@/lib/stats-insights";
 import { cn } from "@/lib/utils";
-import { GenreScatterChart, InsightTip, PassPriceChart, SessionChart, VotesChart } from "./StatsInsightCharts";
+import { InsightTip } from "./InsightTip";
+import { GenreScatterChart, PassPriceChart, SessionChart, VotesChart } from "./LazyInsightCharts";
 
 const date = (value: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) => new Date(value).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 

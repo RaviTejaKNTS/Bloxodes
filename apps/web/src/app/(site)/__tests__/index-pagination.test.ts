@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/games/OtherGamesSection", () => ({ OtherGamesSection: () => null }));
+const request = vi.hoisted(() => ({ headers: new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
   permanentRedirect: (path: string) => { throw new Error(`REDIRECT:${path}`); }
@@ -22,6 +24,8 @@ vi.mock("../wiki/index-page-data", () => ({
 import CodesPage, { generateMetadata as codesMetadata } from "../codes/page/[page]/page";
 import WikiPage, { generateMetadata as wikiMetadata } from "../wiki/page/[page]/page";
 import RobloxGamePage, { generateMetadata as robloxGameMetadata } from "../games/roblox/page/[page]/page";
+import FilteredRobloxGamePage, { dynamic, generateMetadata as filteredMetadata } from "../games/roblox/page/[page]/filtered/page";
+import { loadWikiIndexPageData } from "../wiki/index-page-data";
 
 describe.each([
   { family: "codes", basePath: "/codes", render: CodesPage, metadata: codesMetadata, unwrap: (result: unknown) => (result as { props: { children: unknown[] } }).props.children[0] },
@@ -52,13 +56,27 @@ describe.each([
   });
 });
 
-it("keeps Roblox hub search filters in the page-one redirect", async () => {
-  await expect(
-    RobloxGamePage({ params: Promise.resolve({ page: "1" }), searchParams: Promise.resolve({ q: "Fish & friends", sort: "name" }) })
-  ).rejects.toThrow("REDIRECT:/games/roblox?q=Fish+%26+friends&sort=name#game-wikis");
-});
+describe("filtered Roblox hub route", () => {
+  const props = (page: string) => ({ params: Promise.resolve({ page }), searchParams: Promise.resolve({ q: "fish" }) });
+  beforeEach(() => { request.headers = new Headers({ "x-bloxodes-wiki-filter": "1" }); });
 
-it("keeps filtered Roblox hub pagination out of the search index", async () => {
-  const result = await robloxGameMetadata({ params: Promise.resolve({ page: "2" }), searchParams: Promise.resolve({ genre: "RPG" }) });
-  expect(result.robots).toEqual({ index: false, follow: true });
+  it("is a 404 without the proxy's mark", async () => {
+    request.headers = new Headers();
+    await expect(FilteredRobloxGamePage(props("1"))).rejects.toThrow("NOT_FOUND");
+    await expect(filteredMetadata(props("1"))).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("renders every request on the server with the URL's filters", async () => {
+    expect(dynamic).toBe("force-dynamic");
+    expect(await FilteredRobloxGamePage(props("2"))).toMatchObject({ currentPage: 2 });
+    expect(loadWikiIndexPageData).toHaveBeenLastCalledWith(2, { q: "fish" });
+    await expect(FilteredRobloxGamePage(props("4"))).rejects.toThrow("NOT_FOUND");
+  });
+
+  it.each([["1", "/games/roblox"], ["2", "/games/roblox/page/2"]])("keeps page %s out of search under its public URL", async (page, path) => {
+    const metadata = await filteredMetadata(props(page));
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(String(metadata.alternates?.canonical)).toMatch(new RegExp(`${path}$`));
+    expect(JSON.stringify(metadata)).not.toContain("/filtered");
+  });
 });

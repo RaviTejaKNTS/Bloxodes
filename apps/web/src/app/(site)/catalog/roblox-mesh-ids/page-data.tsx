@@ -1,4 +1,3 @@
-import { CatalogAdSlot } from "@/components/CatalogAdSlot";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { CatalogFaq as ContentFaq } from "@/components/catalog/CatalogFaq";
 import { MoreCatalogs } from "@/components/more-content";
@@ -6,7 +5,7 @@ import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { UpdatedTimestamp } from "@/components/UpdatedTimestamp";
 import { renderPageContentNodes, type PageContentHtml } from "@/lib/page-content";
 import type { RobloxMeshId } from "@/lib/roblox-mesh-ids";
-import { breadcrumbJsonLd, SITE_URL, webPageJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, SITE_URL, webPageJsonLd, serializeJsonLd } from "@/lib/seo";
 import { MeshIdsBrowser } from "./MeshIdsBrowser";
 
 export const CATALOG_CODE = "roblox-mesh-ids";
@@ -16,13 +15,6 @@ export const FALLBACK_TITLE = "Roblox Mesh IDs";
 export const FALLBACK_SEO_TITLE = "Roblox Mesh IDs [1,000 3D Mesh Assets]";
 export const FALLBACK_DESCRIPTION =
   "Browse 1,000 public Roblox mesh IDs, compare official 3D previews, and copy the exact Mesh ID you need for Roblox Studio.";
-
-function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, "\\u003c")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
-}
 
 function buildItemListSchema({
   title,
@@ -148,11 +140,9 @@ export function renderMeshIdsPage({
         />
         {currentPage === 1 ? (
           <>
-            <CatalogAdSlot />
             {descriptionNodes}
             {howNodes}
             {faqNodes.length ? <ContentFaq items={faqNodes} title="Roblox Mesh IDs FAQ" /> : null}
-            <CatalogAdSlot />
           </>
         ) : null}
       </section>

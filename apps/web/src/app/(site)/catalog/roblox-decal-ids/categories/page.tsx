@@ -11,7 +11,6 @@ import {
 
 export const revalidate = 21600;
 
-const TITLE = "Roblox Decal ID Categories";
 const SEO_TITLE = "Roblox Decal ID Categories [Image Codes]";
 const DESCRIPTION =
   "Browse Roblox decal IDs by category, including anime, memes, aesthetic images, faces, logos, textures, and more.";

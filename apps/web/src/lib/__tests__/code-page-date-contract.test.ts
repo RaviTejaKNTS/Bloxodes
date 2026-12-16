@@ -8,7 +8,7 @@ describe("code page date read contract", () => {
     const source = readFileSync(DB_SOURCE, "utf8");
     const detailLoader = source.slice(
       source.indexOf("export async function getCodePageBySlug"),
-      source.indexOf("const cachedGetRobloxUniverseById")
+      source.indexOf("const CODE_FIELDS =")
     );
 
     expect(detailLoader).toContain('.from("code_pages")');

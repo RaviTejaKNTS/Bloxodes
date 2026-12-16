@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { listCodePagesWithActiveCountsPage, type CodePageWithCounts } from "@/lib/db";
-import { SITE_NAME, SITE_URL, buildAlternates } from "@/lib/seo";
+import { SITE_NAME, SITE_URL, buildAlternates, serializeJsonLd } from "@/lib/seo";
 import { GameCard } from "@/components/GameCard";
 import { IndexPageStats } from "@/components/IndexPageStats";
 import { PagePagination } from "@/components/PagePagination";
@@ -102,7 +102,7 @@ function CodesPageView({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: serializeJsonLd({
             "@context": "https://schema.org",
             "@type": "CollectionPage",
             name: showHero ? "Roblox Game Codes" : `Roblox Game Codes - Page ${currentPage}`,
@@ -119,7 +119,7 @@ function CodesPageView({
                 url: `${SITE_URL}/codes/${game.slug}`
               }))
             }
-          }).replace(/</g, "\\u003c")
+          })
         }}
       />
     </div>

@@ -7,6 +7,7 @@ import { YAxis } from "recharts/es6/cartesian/YAxis";
 import { LineChart } from "recharts/es6/chart/LineChart";
 import { Bar, BarChart, Cell, LabelList, ReferenceLine } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { Figure, linePatterns, SeriesLegend, shortDate } from "./chart-primitives";
 import type {
   DailyChartPoint,
   EventMarker,
@@ -17,38 +18,9 @@ import type {
 const accent = "#84a9ff";
 const positive = "#0f766e";
 const negative = "#c2410c";
-const linePatterns = [undefined, "8 4", "3 3", "10 3 2 3", "2 4"] as const;
 
 const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-
-function shortDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-function Figure({
-  title,
-  caption,
-  source,
-  children
-}: {
-  title: string;
-  caption: string;
-  source?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <figure className="my-8 rounded-lg border border-border/70 bg-card p-4 sm:p-6">
-      <figcaption className="mb-4 space-y-1.5">
-        <h3 className="text-base font-semibold text-foreground sm:text-lg">{title}</h3>
-        <p className="text-sm leading-6 text-muted">{caption}</p>
-      </figcaption>
-      {children}
-      {source ? <p className="mt-3 text-xs text-muted">{source}</p> : null}
-    </figure>
-  );
-}
 
 const murderMystery2Config = {
   players: { label: "Players online at the same time", color: accent }
@@ -193,29 +165,6 @@ function IndexedLineChart({
         ))}
       </LineChart>
     </ChartContainer>
-  );
-}
-
-function SeriesLegend({ series }: { series: readonly IndexedGameSeries[] }) {
-  return (
-    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-3 text-xs">
-      {series.map((game, index) => (
-        <span key={game.slug} className="inline-flex items-center gap-1.5 text-muted">
-          <svg className="h-2 w-5" viewBox="0 0 20 8" aria-hidden>
-            <line
-              x1="0"
-              y1="4"
-              x2="20"
-              y2="4"
-              stroke={game.color}
-              strokeWidth="2"
-              strokeDasharray={linePatterns[index % linePatterns.length]}
-            />
-          </svg>
-          {game.name}
-        </span>
-      ))}
-    </div>
   );
 }
 

@@ -53,12 +53,6 @@ export function getGrowGardenCollectionConfig(slug: string): GrowGardenCollectio
   return GROW_GARDEN_COLLECTIONS.find((entry) => entry.slug === normalized) ?? null;
 }
 
-export function buildGrowGardenCollectionCodeCandidates(config: GrowGardenCollectionConfig): string[] {
-  const primary = `grow-a-garden-${config.slug}`;
-  const legacy = `grow-a-garden/${config.slug}`;
-  return [primary, legacy];
-}
-
 export function buildGrowGardenCollectionFlatCode(slug: string): string {
   return `grow-a-garden-${slug.trim().toLowerCase()}`;
 }
@@ -416,21 +410,6 @@ function buildGroupedSections(
     }));
 }
 
-export function buildGrowGardenCollectionSidebarSections(
-  config: GrowGardenCollectionConfig,
-  dataset: GrowGardenCollectionDataset
-): Array<{ id: string; label: string; count: number }> {
-  return buildGrowGardenPreparedCollection(config, dataset).groupedSections.map((section) => ({
-    id: section.id,
-    label: section.label,
-    count: section.items.length
-  }));
-}
-
-export function getGrowGardenCollectionPageCount(config: GrowGardenCollectionConfig, dataset: GrowGardenCollectionDataset) {
-  return buildGrowGardenPreparedCollection(config, dataset).totalPages;
-}
-
 export async function loadGrowGardenCollectionDataset(config: GrowGardenCollectionConfig): Promise<GrowGardenCollectionDataset> {
   const code = buildGrowGardenCollectionFlatCode(config.slug);
   const runtime = await getPublishedWikiCollectionRuntimeByCode(code);
@@ -603,7 +582,6 @@ export function renderGrowGardenCollectionPage({
   const preparedCollection = prepared ?? buildGrowGardenPreparedCollection(config, dataset);
   const fieldLabels = getCollectionFieldLabels(preparedCollection.dataset.meta?.display);
   const viewConfig = Object.keys(fieldLabels).length ? { ...config, fieldLabels: { ...config.fieldLabels, ...fieldLabels } } : config;
-  const items = preparedCollection.dataset.items;
   const itemCount = preparedCollection.itemCount;
   const pageTitle = `All ${itemCount.toLocaleString("en-US")} ${config.label} in Grow a Garden`;
   const pageDescription = config.description;
