@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-import { itemClaimBatches } from "../item-stats-utils";
+import { itemClaimBatches, type ItemStatsSourceRow } from "../item-stats-utils";
 import { statsRefreshRunStatus } from "../../shared/stats-job-run";
 
 import { internalCatalogItemId, robloxCatalogSortParams, useLiveLegacyBundleIds } from "../../catalog/catalog-discovery-db";
@@ -10,6 +10,7 @@ import {
   assignItemStatsTier,
   fetchCatalogItemDetailsBatch,
   fetchResaleDataResult,
+  hourlyRowFromUpdate,
   resetRobloxRequestStateForTests,
   robloxTargetId,
   RobloxRateLimitError
@@ -200,4 +201,35 @@ test("item audit retries a timed-out health read and enrichment survives one fai
   const enrich = readFileSync(new URL("../../catalog/enrich-roblox-catalog-items.ts", import.meta.url), "utf8");
   assert.doesNotMatch(enrich, /runDataApiOperation\(`Finish catalog refresh claim/, "the finish write is not retried");
   assert.match(enrich, /acknowledged = await finishQueue\(queueRow, result\);\s+\} catch \(error\) \{[\s\S]{0,200}failed \+= 1;[\s\S]{0,200}continue;/);
+});
+
+test("hourly item rows keep their stats but do not copy the raw Roblox replies", () => {
+  const update = {
+    item_type: "Asset",
+    price_robux: 50,
+    favorite_count: 10,
+    raw_catalog_json: { id: 10, name: "Hat" },
+    raw_economy_json: { AssetId: 10 }
+  };
+  const row = hourlyRowFromUpdate(
+    { asset_id: 10 } as ItemStatsSourceRow,
+    update,
+    "https://example.com/hat.png",
+    "Completed",
+    "2026-12-16T10:30:00.000Z",
+    "2026-12-16T10:00:00.000Z"
+  );
+  assert.deepEqual(row.raw_snapshot_json, {});
+  assert.equal(row.asset_id, 10);
+  assert.equal(row.hour_start, "2026-12-16T10:00:00.000Z");
+  assert.equal(row.sampled_at, "2026-12-16T10:30:00.000Z");
+  assert.equal(row.price_robux, 50);
+  assert.equal(row.favorite_count, 10);
+  assert.equal(row.thumbnail_url, "https://example.com/hat.png");
+  assert.deepEqual(update.raw_catalog_json, { id: 10, name: "Hat" }, "the catalog item update keeps its raw reply");
+  assert.deepEqual(update.raw_economy_json, { AssetId: 10 });
+
+  const source = readFileSync(new URL("../update-item-hourly-stats.ts", import.meta.url), "utf8");
+  assert.match(source, /raw_catalog_json: rawCatalog/);
+  assert.match(source, /update\.raw_economy_json = economy/);
 });
